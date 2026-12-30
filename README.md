@@ -1,0 +1,85 @@
+# aksara-import
+
+Streams the monthly [Discogs data dump](https://data.discogs.com/) and keeps only the releases on one label. By default that is [Aksara Records](https://www.discogs.com/label/180441-Aksara-Records), Discogs label 180441.
+
+This is step 1 of the Aksara atlas. It answers one question: is the real data good enough to replace the prototype's hand-collected credits?
+
+## Run it
+
+You need Node.js 22.18 or newer. There is no build step.
+
+```sh
+npm install
+npm test
+```
+
+**Option A: keep the dump.** Best if you will run this more than once. The file is about 10.5 GB, and the server can't resume a broken download.
+
+```sh
+mkdir -p dumps
+curl -fL -o dumps/releases.xml.gz 'https://data.discogs.com/?download=data%2F2026%2Fdiscogs_20261201_releases.xml.gz'
+npm run extract -- --input dumps/releases.xml.gz
+```
+
+**Option B: read it while it downloads.** Uses almost no disk space, but every run downloads everything again.
+
+```sh
+curl -fL 'https://data.discogs.com/?download=data%2F2026%2Fdiscogs_20261201_releases.xml.gz' | npm run extract -- --input -
+```
+
+For a later month, change both dates in the address.
+
+Then compare the result with the prototype:
+
+```sh
+npm run compare
+```
+
+For each record it lists the credits Discogs confirms, the ones Discogs doesn't have, and people the prototype missed.
+
+## Options
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `--input` | required | A `.xml.gz` or `.xml` file, or `-` for standard input (gzip) |
+| `--label-id` | `180441` | Discogs label ID. Repeat it for several labels |
+| `--out` | `out` | Folder for the results |
+| `--checksum` | none | SHA-256 from that month's `CHECKSUM.txt`. A mismatch writes nothing |
+
+## Output
+
+- `out/releases.jsonl`: one release per line, sorted by ID
+- `out/summary.json`: counts, time, peak memory, the dump's SHA-256 and any records that could not be read
+
+## How it works
+
+```
+.xml.gz -> SHA-256 -> gunzip -> split on </release> -> byte search for the label ID -> parse XML -> check label -> JSONL
+```
+
+**Search before parsing.** Nearly all of the dump is irrelevant, so the importer cuts it into records as raw bytes and only parses the ones containing `id="180441"`. That search can hit an unrelated ID, so the parsed label is checked again.
+
+**Memory doesn't grow with the file.** Only the current chunk and the matching releases are held.
+
+**Safe to run again.** Output is sorted, written to a temporary file and then renamed. The same dump always gives the same `releases.jsonl`.
+
+**Cut-off downloads fail loudly.** A dump that ends early is an error, never a smaller result.
+
+## Benchmark
+
+`npm run bench` streams made-up releases. Measured in a cloud container, without gzip:
+
+| Releases | XML | Time | Peak memory |
+| --- | --- | --- | --- |
+| 200,000 | 0.6 GB | 1.5 s | 146 MB |
+| 1,000,000 | 3.1 GB | 7.5 s | 146 MB |
+
+Real dumps add decompression and disk time. Replace this table with your own numbers from `out/summary.json`.
+
+## Known limits
+
+- The label filter also keeps foreign albums that Aksara released locally, such as The Whitest Boy Alive's *Dreams*. The atlas has to decide whether to show them.
+- Reissues on other labels, such as the Demajors LPs, are not included.
+- Band membership is not in the releases dump. It is in the artists dump, which a later step will read.
+
+Uses Discogs data but is not affiliated with, sponsored or endorsed by Discogs.

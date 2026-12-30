@@ -1,0 +1,37 @@
+# Aksara atlas
+
+A website that maps how Indonesian bands, records and people connect, built on Discogs data. It is a fun project and a portfolio piece. The first version covers Aksara Records only.
+
+A clickable prototype exists as a claude.ai artifact, with hand-collected credits: https://claude.ai/artifact/PbnAhWgXUTGu1RY7t6x4RA
+`data/prototype.json` holds those credits. Some are unverified, so treat the Discogs dump as the source of truth.
+
+## Commands
+
+- `npm test`, `npm run typecheck`, `npm run bench`
+- `npm run extract -- --input dumps/releases.xml.gz`
+- `npm run compare`
+
+Node 22.18+ runs the TypeScript directly, so there is no build step. Use only erasable TypeScript syntax and `.ts` import paths.
+
+## Status
+
+- [x] Step 1: importer written and tested on made-up releases. **Not yet run on a real dump.**
+- [ ] Run it on the December 2026 dump, then `npm run compare`
+- [ ] Step 2: MySQL tables `artists`, `releases`, `labels`, `credits`, `artist_aliases`, keyed on Discogs IDs
+- [ ] Step 3: repeatable monthly import. Same result when run twice, and manual fixes survive updates
+- [ ] Step 4: Fastify API with three endpoints: search, node details, route between two names
+- [ ] Step 5: Vue site on that API, then put it online
+- [ ] Step 6: all Indonesian releases
+
+## Proposed approach
+
+- MySQL recursive queries for the route finder, rather than a graph database.
+- No Kafka, microservices or user accounts for now.
+- `artist_aliases` is for people with two separate Discogs profiles. Name variations on one profile already share an ID.
+- In step 6, `country = Indonesia` alone misses foreign pressings. Collect the artists first, then make a second pass for their other releases.
+
+## Open questions
+
+- Should foreign albums that Aksara released locally appear in the atlas?
+- Should reissues on other labels, such as the Demajors LPs, be linked to the Aksara originals through `masterId`?
+- Is rumahsakit in scope? The prototype marks their 1997 debut as independent, not Aksara.

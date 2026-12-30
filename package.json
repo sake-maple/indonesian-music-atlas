@@ -1,0 +1,17 @@
+{
+  "name": "aksara-import",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Streams the monthly Discogs releases dump and keeps one label's releases.",
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+    "extract": "node src/cli.ts",
+    "compare": "node src/compare-cli.ts",
+    "test": "node --test 'test/*.test.ts'",
+    "typecheck": "tsc",
+    "bench": "node test/bench.ts"
+  },
+  "dependencies": { "saxes": "^6.0.0" },
+  "devDependencies": { "@types/node": "^22.20.0", "typescript": "^7.1.2" }
+}

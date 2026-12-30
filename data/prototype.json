@@ -1,0 +1,129 @@
+{
+  "aliases": {
+    "Gusti Pramudya": "Bemby Gusti",
+    "Bemby Gusti Pramudya": "Bemby Gusti",
+    "Ramondo Gascaro": "Mondo Gascaro",
+    "Ade Firza Paloh": "Ade Paloh",
+    "Adi Permana": "Adhy Permana",
+    "Leo Ringo": "Leonardo Ringo",
+    "Ricky Surya Virgana": "Ricky Virgana",
+    "Saleh bin Husein": "Saleh Husein",
+    "Gigih Suryoprayogo Setiadi": "Gigih Suryoprayogo",
+    "Retiara Haswidya Nasution": "Retiara Haswidya",
+    "Aghi Narotama": "Aghi Narottama",
+    "J. Vanco": "Jonathan Vanco"
+  },
+  "records": [
+    {
+      "title": "JKT: SKRG",
+      "releaseId": 5227378,
+      "people": [
+        "Fay Ismail",
+        "Adhy Permana",
+        "Indra Ameng",
+        "David Tarigan",
+        "Hanindito Sidharta",
+        "Leonardo Ringo"
+      ]
+    },
+    {
+      "title": "Janji Joni (soundtrack)",
+      "releaseId": 5515462,
+      "people": [
+        "Fay Ismail",
+        "Adhy Permana",
+        "Ario Hendarwan",
+        "David Tarigan",
+        "Hanindito Sidharta",
+        "Leonardo Ringo",
+        "Aghi Narottama",
+        "Jimi Multhazam",
+        "Bin Harlan Boer",
+        "Ade Paloh",
+        "Bemby Gusti",
+        "Zeke Khaseli",
+        "Marcel Thee",
+        "Henry Foundation",
+        "Iman Fattah",
+        "Rebecca Theodora"
+      ]
+    },
+    {
+      "title": "Centralismo",
+      "releaseId": 5224981,
+      "people": [
+        "Fay Ismail",
+        "Adhy Permana",
+        "Hanindito Sidharta",
+        "Mayumi Haryoto",
+        "Aghi Narottama",
+        "Ade Paloh",
+        "Mondo Gascaro",
+        "Awan Garnida",
+        "Bemby Gusti",
+        "Reza Dwiputranto"
+      ]
+    },
+    {
+      "title": "The Adams (album)",
+      "masterId": 3112857,
+      "people": [
+        "Ario Hendarwan",
+        "Saleh Husein",
+        "Bawono Adhiantoro",
+        "Bimo Dwipoalam"
+      ]
+    },
+    {
+      "title": "White Shoes & The Couples Company (album)",
+      "releaseId": 2670487,
+      "people": [
+        "Fay Ismail",
+        "Adhy Permana",
+        "Indra Ameng",
+        "Ario Hendarwan",
+        "Saleh Husein",
+        "David Tarigan",
+        "Mian Tiara",
+        "Harry Winanto",
+        "Aprilia Apsari",
+        "Yusmario Farabi",
+        "Ricky Virgana",
+        "John Navid",
+        "Aprimela Prawidiyanti"
+      ]
+    },
+    {
+      "title": "v2.05",
+      "releaseId": 10257952,
+      "people": [
+        "Ario Hendarwan",
+        "Saleh Husein",
+        "Jimi Multhazam",
+        "Bin Harlan Boer",
+        "Arfan",
+        "Gigih Suryoprayogo",
+        "Retiara Haswidya"
+      ]
+    },
+    {
+      "title": "Ports of Lima",
+      "releaseId": 7909491,
+      "people": [
+        "Ario Hendarwan",
+        "David Tarigan",
+        "Mian Tiara",
+        "Harry Winanto",
+        "Mayumi Haryoto",
+        "Ade Paloh",
+        "Mondo Gascaro",
+        "Awan Garnida",
+        "Bemby Gusti",
+        "Reza Dwiputranto",
+        "Dono Firman",
+        "Jonathan Vanco",
+        "Indra Q"
+      ]
+    }
+  ]
+}
