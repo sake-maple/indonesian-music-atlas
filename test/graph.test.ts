@@ -5,7 +5,7 @@ import { columns, layOut, type Dot } from '../web/src/map/map.ts';
 import { chart } from '../web/src/map/chart.ts';
 import { buildGraph } from '../web/src/map/graph.ts';
 import type { Credit } from '../web/src/lib/api.ts';
-import { hop, listen, songs } from '../web/src/lib/credits.ts';
+import { editions, hop, listen, medium, songs } from '../web/src/lib/credits.ts';
 import { keys, parts, stories } from '../web/src/lib/stories.ts';
 
 test('dots and lines keep what the server knows about the whole atlas', () => {
@@ -55,29 +55,6 @@ test('no dot sits on a line between two others, and fixed dots stay put', () => 
   assert.deepEqual([records[0]!.x, records[1]!.x, shared[0]!.x, shared[0]!.y], [-200, 200, 0, 0]);
 });
 
-/** A record by artist 1, with one more person per year given: null is on the record itself, a number a later edition. */
-const record = (years: (number | null)[], members: { bandId: number; memberId: number }[] = []) => {
-  const graph = buildGraph({
-    albums: [{ id: 1, title: 'Satu', year: 1977, versions: [1] }], members,
-    artists: [null, ...years].map((_, i) => ({ id: i + 1, name: `Orang ${i + 1}`, type: 'act' as const, links: 2 })),
-    links: [null, ...years].map((edition, i) => ({ artistId: i + 1, albumId: 1, main: i === 0, track: false, roles: [], verified: true, edition })),
-  });
-  return { graph, dots: graph.nodes.map((n) => ({ n, r: 13, x: 0, y: 0 }) as Dot) };
-};
-
-test('a record has its own credits on the left and those from later editions on the right', () => {
-  const { graph, dots } = record([null, 2024, 1990]), side = (left: boolean) => dots.filter((d) => (left ? d.x < 0 : d.x > 0)).map((d) => d.n.id);
-  assert.ok(columns(dots, graph.edges, 'r1'));
-  assert.deepEqual([side(true), side(false)], [[1, 2], [3, 4]]);
-  const all = record([null, null, null]);
-  assert.ok(columns(all.dots, all.graph.edges, 'r1'));
-  assert.equal(all.dots.filter((d) => d.x < 0).length, 2); // no later editions: half on each side
-  // Too many later credits for one side are split over both, and more than 52 people don't fit at all.
-  const many = record(Array(30).fill(2024)), crowd = record(Array(60).fill(null));
-  assert.ok(columns(many.dots, many.graph.edges, 'r1') && !columns(crowd.dots, crowd.graph.edges, 'r1'));
-  assert.equal(many.dots.filter((d) => d.x > 0).length, 15);
-});
-
 test('an act has its records from old to new, then its members', () => {
   const graph = buildGraph({
     albums: [[1, null], [2, 1999], [3, 1977]].map(([id, year]) => ({ id: id!, title: `Album ${id}`, year: year!, versions: [id!] })),
@@ -86,6 +63,8 @@ test('an act has its records from old to new, then its members', () => {
   }), dots = graph.nodes.map((n) => ({ n, r: 13, x: 0, y: 0 }) as Dot);
   assert.ok(columns(dots, graph.edges, 'a1')); // the member's own credit doesn't matter here
   assert.deepEqual(dots.filter((d) => d.x).sort((a, b) => a.x - b.x || a.y - b.y).map((d) => d.n.key), ['r3', 'r2', 'r1', 'a2']);
+  const crowd = Array.from({ length: 54 }, (_, i) => ({ id: i + 1, title: `Album ${i + 1}`, year: 2000, versions: [i + 1] })), big = buildGraph({ albums: crowd, artists: [graph.nodes.find((n) => n.key === 'a1')!].map(({ id, name }) => ({ id, name, type: 'act' as const, links: 54 })), members: [], links: crowd.map(({ id }) => ({ artistId: 1, albumId: id, main: true, track: false, roles: [], verified: true, edition: null })) });
+  assert.ok(!columns(big.nodes.map((n) => ({ n, r: 13, x: 0, y: 0 }) as Dot), big.edges, 'a1')); // too many for two columns
 });
 
 test('a route reads as one sentence in both directions', () => {
@@ -95,6 +74,14 @@ test('a route reads as one sentence in both directions', () => {
   assert.deepEqual([true, false].map((way) => hop(link({ roles: ['Bass', 'Performer', 'Drums'] }), way)), ['is credited with Bass, Drums on', 'with Bass, Drums by']);
   assert.deepEqual([true, false].map((way) => hop(link({ track: true }), way)), ['performed on', 'with a performance by']);
   assert.equal(hop(link({ roles: ['Vocals', 'Arranged By'] }), false), 'with Vocals, Arranged By');
+});
+
+test('the editions of a record run from old to new, with who came in at each', () => {
+  const version = (id: number, year: number | null) => ({ id, year, country: 'Indonesia', formats: ['CD, Album'] });
+  const person = (id: number, edition: number | null) => ({ id, name: `Orang ${id}`, link: { artistId: id, albumId: 1, main: false, track: false, roles: [], verified: true, edition } });
+  const all = editions({ ...version(1, 1990), versions: [version(2, null), version(3, 1977), version(4, 1990)] }, [person(5, null), person(6, 1990)]);
+  assert.deepEqual(all.map((e) => [e.year, e.versions.map((v) => v.id), e.people.map((p) => p.id)]), [[1977, [3], []], [1990, [1, 4], [6]], [null, [2], []]]);
+  assert.deepEqual([['Cassette, Album'], ['Box Set'], []].map(medium), ['cassette', 'release', 'release']);
 });
 
 test('each song has who sings and who writes it, and unclear credits are left out', () => {

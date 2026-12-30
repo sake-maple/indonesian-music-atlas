@@ -1,13 +1,12 @@
 <script setup lang="ts">
 import { computed, useTemplateRef } from 'vue';
 import CreditMarks from '../components/CreditMarks.vue';
+import EditionTape from '../components/EditionTape.vue';
 import SongTable from '../components/SongTable.vue';
 import TagLinks from '../components/TagLinks.vue';
 import type { Credit, ReleaseDetail } from '../lib/api.ts';
-import { linkRoles, listen, roles, songs } from '../lib/credits.ts';
-import { link } from '../state/address.ts';
+import { editions, linkRoles, listen, medium, roles, songs } from '../lib/credits.ts';
 import { graph, key } from '../state/atlas.ts';
-import { wide } from '../state/screen.ts';
 
 const props = defineProps<{ release: ReleaseDetail }>();
 const table = useTemplateRef('table');
@@ -23,55 +22,102 @@ const people = computed(() => {
 });
 const songList = computed(() => songs(props.release));
 const songCount = computed(() => songList.value.filter((s) => !s.heading).length);
-const links = computed(() => graph.value?.byKey.get(key({ type: 'release', id: props.release.id }))?.links ?? []);
-const lateCredits = computed(() => links.value.some((e) => e.link?.edition));
-/** On the map because of another version of this record. */
+const everyone = computed(() => (graph.value?.byKey.get(key({ type: 'release', id: props.release.id }))?.links ?? []).flatMap((e) => (e.link ? [{ id: e.artist.id, name: e.artist.name, link: e.link }] : [])));
+/** Credited on another version of this record, but not from a later year on. Those are on the tape below. */
 const elsewhere = computed(() => {
   const here = new Set(props.release.credits.map((c) => c.artistId));
-  return links.value.filter((e) => e.link && !here.has(e.artist.id));
+  return everyone.value.filter((p) => !p.link.edition && !here.has(p.id));
 });
 const listening = computed(() => listen(props.release.credits.find((c) => c.kind === 'main' && c.artistId)?.name ?? '', props.release.title));
+/** Big, but the title fits in a few lines and its longest word on one. */
+const size = computed(() => {
+  const { title } = props.release, longest = Math.max(...title.split(/[\s-]/).map((w) => w.length));
+  return Math.round(Math.max(40, Math.min(title.length < 26 ? 104 : title.length < 60 ? 68 : 40, 800 / longest)));
+});
 </script>
 
 <template>
-  <section>
-    <i class="sleeve" aria-hidden="true">{{ release.year ?? '?' }}</i>
-    <h2>{{ release.title }}</h2>
-    <p class="small">
-      {{ [release.year, release.country, release.formats.join(' + ')].filter(Boolean).join(' · ') }} ·
-      <a :href="`https://www.discogs.com/release/${release.id}`" target="_blank" rel="noopener">Open on Discogs</a>
-    </p>
-    <nav class="tags" aria-label="Listen">
-      <a v-for="s in listening" :key="s.name" :href="s.url" target="_blank" rel="noopener">Search on {{ s.name }}</a>
-      <button v-if="songCount" @click="table?.go()">See {{ songCount === 1 ? 'the song' : `${songCount} songs` }}</button>
-    </nav>
-    <p class="small">
-      <template v-for="(l, i) in release.labels" :key="i">{{ i ? ', ' : 'Label: ' }}<a v-if="l.id" :href="`#/label/${l.id}`">{{ l.name }}</a><template v-else>{{ l.name }}</template>{{ l.catalogNumber === 'none' ? '' : ` ${l.catalogNumber}` }}</template>
-    </p>
-    <TagLinks aria-label="Genres and styles" :genres="release.genres" :styles="release.styles" />
-    <p v-if="lateCredits && wide" class="small">A year on a line means the person is only credited from that edition on.</p>
-    <ul class="rows rail">
-      <li v-for="c in people" :key="c[0]!.artistId ?? c[0]!.name">
-        <a v-if="c[0]!.artistId" :href="`#/artist/${c[0]!.artistId}`">{{ c[0]!.name }}</a><b v-else>{{ c[0]!.name }}</b>
-        <CreditMarks :unverified="c.every((x) => !x.verified)" />
-        <span class="small">{{ roles(c) }}</span>
-      </li>
-      <li v-if="!people.length">Discogs lists no credits for this version.</li>
-    </ul>
-    <template v-if="elsewhere.length">
-      <h2>Only credited on other versions</h2>
-      <ul class="rows rail">
-        <li v-for="e in elsewhere" :key="e.key">
-          <a :href="link(e.artist)">{{ e.artist.name }}</a>
-          <CreditMarks :unverified="!e.link!.verified" :edition="e.link!.edition" />
-          <span class="small">{{ linkRoles(e.link!).join(', ') }}</span>
-        </li>
-      </ul>
-    </template>
-    <SongTable v-if="songList.length" ref="table" :songs="songList" />
-    <details v-if="release.versions.length" class="small versions" :open="release.versions.length < 8">
-      <summary>{{ release.versions.length }} other {{ release.versions.length === 1 ? 'version' : 'versions' }}</summary>
-      <ul><li v-for="v in release.versions" :key="v.id"><a :href="`#/release/${v.id}`">{{ [v.country, v.year].filter(Boolean).join(', ') || 'Unknown country' }}</a> {{ v.formats.join(' + ') }}</li></ul>
-    </details>
-  </section>
+  <article :key="release.id">
+    <div class="card">
+      <div class="spine" aria-hidden="true"><b>{{ release.title }}</b><span>{{ release.labels[0]?.name }}</span></div>
+      <section class="front">
+        <b v-if="release.year" class="year">{{ release.year }}</b>
+        <h2 :style="{ '--size': `${size}px` }">{{ release.title }}</h2>
+        <p>
+          {{ [release.country, release.formats.join(' + ')].filter(Boolean).join(' · ') }}<br>
+          <template v-for="(l, i) in release.labels" :key="i">{{ i ? ', ' : 'Label: ' }}<a v-if="l.id" :href="`#/label/${l.id}`">{{ l.name }}</a><template v-else>{{ l.name }}</template>{{ l.catalogNumber === 'none' ? '' : ` ${l.catalogNumber}` }}</template>
+        </p>
+        <nav class="row" aria-label="Listen">
+          <a v-for="s in listening" :key="s.name" class="go" :href="s.url" target="_blank" rel="noopener">Search on {{ s.name }}</a>
+          <button v-if="songCount" class="go" @click="table?.go()">See {{ songCount === 1 ? 'the song' : `${songCount} songs` }}</button>
+        </nav>
+        <TagLinks aria-label="Genres and styles" :genres="release.genres" :styles="release.styles" />
+        <p><a :href="`https://www.discogs.com/release/${release.id}`" target="_blank" rel="noopener">Open on Discogs</a></p>
+      </section>
+      <section class="credited">
+        <h2>On this {{ release.year }} {{ medium(release.formats) }}</h2>
+        <ul v-if="people.length">
+          <li v-for="c in people" :key="c[0]!.artistId ?? c[0]!.name">
+            <a v-if="c[0]!.artistId" :href="`#/artist/${c[0]!.artistId}`">{{ c[0]!.name }}</a><b v-else>{{ c[0]!.name }}</b>
+            <CreditMarks :unverified="c.every((x) => !x.verified)" />
+            <span class="small">{{ roles(c) }}</span>
+          </li>
+        </ul>
+        <p v-else>Discogs lists no credits for this version.</p>
+        <template v-if="elsewhere.length">
+          <h2>Only credited on other versions</h2>
+          <ul>
+            <li v-for="p in elsewhere" :key="p.id">
+              <a :href="`#/artist/${p.id}`">{{ p.name }}</a>
+              <CreditMarks :unverified="!p.link.verified" />
+              <span class="small">{{ linkRoles(p.link).join(', ') }}</span>
+            </li>
+          </ul>
+        </template>
+      </section>
+    </div>
+    <EditionTape v-if="release.versions.length" :release="release" :editions="editions(release, everyone)" />
+    <div v-if="songList.length" class="tracks"><SongTable ref="table" :songs="songList" /></div>
+  </article>
 </template>
+
+<style>
+.card{display:grid}
+.spine{display:none}
+.front{padding:18px 16px;background:var(--night);color:#fff}
+.front .year{font:900 40px/1 var(--big);color:#ffb3cf}
+.front h2{font-size:calc(var(--size)*.62);line-height:.9;margin:8px 0 14px}
+.front p{margin:0 0 12px;font-size:17px;overflow-wrap:break-word}
+.front p a{font-weight:700}
+.front .go~.go{background:#fff}
+.front .tags{margin:16px 0}
+.front .tags a:hover{background:#fff;border-color:#fff;color:#1c1358}
+.front :focus-visible{outline-color:#fff}
+.credited{padding:18px 16px 24px;background:var(--card);border-radius:0 0 6px 6px}
+.panel :is(.credited,.tracks) h2{font-size:34px;margin:0 0 10px}
+.credited ul{list-style:none;margin:0 0 24px;padding:0;columns:300px 2;column-gap:32px}
+.credited li{break-inside:avoid;padding:9px 0;border-bottom:2px solid var(--line);overflow-wrap:break-word}
+.credited :is(li>a,li>b){font-size:19px;font-weight:800;text-decoration-thickness:1.5px}
+.credited li .small{display:block}
+.tracks{margin-top:28px;padding:16px 16px 12px;background:var(--card);border-radius:6px}
+.front,.credited{transform-origin:top;animation:unfold .4s ease-out backwards}
+.credited{animation-delay:.18s}
+@keyframes unfold{from{transform:perspective(1400px) rotateX(-88deg)}}
+@media(min-width:860px){
+.card{grid-template-columns:340px minmax(0,1fr)}
+.front{padding:26px 28px}
+.front .year{font-size:60px}
+.front h2{font-size:calc(var(--size)*.8)}
+.front{border-radius:6px 0 0 6px}
+.credited{padding:26px 30px;border-radius:0 0 6px 0}
+.tracks{padding:22px 28px}
+.front,.credited{transform-origin:left;animation-name:unfold-side}
+@keyframes unfold-side{from{transform:perspective(1600px) rotateY(88deg)}}}
+@media(min-width:1180px){
+.card{grid-template-columns:76px 420px minmax(0,1fr);min-height:520px}
+.spine{display:flex;align-items:center;justify-content:space-between;gap:24px;box-sizing:border-box;height:0;min-height:100%;padding:22px 0;writing-mode:vertical-rl;background:var(--hot);color:#1c1358;font-weight:800;border-radius:6px 0 0 6px;white-space:nowrap;overflow:hidden}
+.spine b{font:900 46px/1 var(--big);overflow:hidden;text-overflow:ellipsis}
+.spine span{flex:none;max-width:40%;overflow:hidden;text-overflow:ellipsis}
+.front{border-radius:0}
+.front h2{font-size:var(--size)}}
+</style>

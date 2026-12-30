@@ -47,8 +47,6 @@ const wide = computed(() => ({
 .route.empty .reel .mark::before{animation:none}
 .route.turning .reel .mark::before{animation:turn 1.1s linear infinite}
 @keyframes turn{from{transform:rotate(-360deg)}}
-@keyframes down{from{clip-path:inset(0 -4px 100%)}to{clip-path:inset(0 -4px)}}
-@keyframes along{from{clip-path:inset(-4px 100% -4px 0)}to{clip-path:inset(-4px 0)}}
 @keyframes unwind{from{transform:scale(1.09)}}
 @keyframes wound{from{transform:scale(.86)}}
 
