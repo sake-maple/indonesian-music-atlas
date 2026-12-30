@@ -40,7 +40,8 @@ before(async () => {
 after(async () => {
   await app.close();
   await db.end();
-  await admin.query(`drop database if exists ${NAME}`);
+  // force: the Vercel entry point keeps its own connection open for a few seconds.
+  await admin.query(`drop database if exists ${NAME} with (force)`);
   await admin.end();
 });
 
