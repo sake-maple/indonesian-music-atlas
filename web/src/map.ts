@@ -147,7 +147,10 @@ export function createMap(el: SVGSVGElement, onOpen: (n: Node) => void) {
     if (left) paint();
   }
   const paint = () => { if (!queued) queued = requestAnimationFrame(draw); };
-  const zoomer = d3zoom<SVGSVGElement, unknown>().scaleExtent([0.1, 3]).on('zoom', (ev) => { view = ev.transform; paint(); });
+  // On a small screen the page scrolls, so one finger or the wheel is for the page. Two fingers, or Ctrl and the wheel, are for the map.
+  const roomy = matchMedia('(min-width:860px)');
+  const forMap = (ev: MouseEvent & Partial<TouchEvent>) => !ev.button && (ev.type === 'wheel' ? roomy.matches || ev.ctrlKey : !ev.ctrlKey && (roomy.matches || !ev.touches || ev.touches.length > 1));
+  const zoomer = d3zoom<SVGSVGElement, unknown>().filter(forMap).scaleExtent([0.1, 3]).on('zoom', (ev) => { view = ev.transform; paint(); });
   svg.call(zoomer).on('dblclick.zoom', null);
 
   function fit() {

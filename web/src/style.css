@@ -1,24 +1,28 @@
 :root{color-scheme:light dark;--red:light-dark(#c4271d,#4a100d);--bg:light-dark(#fff,#1b0d0b);--ink:light-dark(#1a0f0d,#fbeeea);--soft:light-dark(#6d5752,#c9aaa3);--line:light-dark(#ead9d5,#432420);--fill:light-dark(#fbefec,#2b1613);--accent:light-dark(#c4271d,#ff7a68);--sun:#ffd63d}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
+html,.panel{scroll-padding-top:76px} /* keeps what has the focus clear of the tabs */
 body{margin:0;color:var(--ink);font:16px/1.45 Gabarito,"Trebuchet MS",sans-serif}
-#app{height:100%;background:var(--red);display:grid;grid-template:auto 42% minmax(0,1fr)/minmax(0,1fr);overflow:hidden}
+/* Small or zoomed in: the whole page scrolls. Wide: the map stays, and only the panel scrolls. */
+#app{min-height:100%;background:var(--red);display:grid;grid-template:auto max(180px,42svh) 1fr/minmax(0,1fr)}
 button,input{font:inherit;color:inherit}
 button{cursor:pointer}
 [hidden]{display:none!important}
 :focus-visible{outline:3px solid var(--sun);outline-offset:2px}
 .panel :focus-visible{outline-color:var(--accent)}
+[tabindex="-1"]:focus{outline:0}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-@media(min-width:860px){#app{grid-template:auto minmax(0,1fr)/minmax(0,1fr) 410px}header{grid-column:1}.panel{grid-column:2;grid-row:1/3}}
+@media(min-width:860px){#app{height:100%;grid-template:auto minmax(0,1fr)/minmax(0,1fr) 410px;overflow:hidden}header{grid-column:1}.panel{grid-column:2;grid-row:1/3;overflow-y:auto;overscroll-behavior:contain}}
 
-header{color:#fff;padding:14px 16px 4px;display:flex;flex-wrap:wrap;align-items:baseline;gap:0 14px}
-.by{color:inherit;font-size:15px;font-weight:600;text-underline-offset:3px;padding:6px 0}
-h1{font-size:clamp(28px,4.4vw,46px);line-height:1;font-weight:800;margin:0;letter-spacing:-.02em}
+header{color:#fff;padding:12px 16px 4px;display:flex;flex-wrap:wrap;align-items:baseline;gap:0 14px}
+.by{color:inherit;font-size:14px;font-weight:600;text-underline-offset:3px;padding:6px 0}
+h1{font-size:clamp(20px,4.4vw,46px);line-height:1;font-weight:800;margin:0;letter-spacing:-.02em}
 header p{flex-basis:100%;margin:5px 0 0;font-size:15px;max-width:62ch}
 
 .map{position:relative;overflow:hidden}
 .map canvas{background:var(--red)}
 .map svg,.map canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+@media(max-width:859.9px){.map svg{touch-action:pan-y}}
 .edge{stroke:#fff;stroke-opacity:.26;stroke-width:1.2}
 .edge.unsure{stroke-dasharray:5 5}
 .edge.member{stroke-opacity:.8;stroke-width:3;stroke-dasharray:0 7;stroke-linecap:round}
@@ -36,7 +40,7 @@ header p{flex-basis:100%;margin:5px 0 0;font-size:15px;max-width:62ch}
 .tools{position:absolute;right:12px;bottom:12px;display:flex;gap:8px}
 .tools>*{min-height:44px;border:0;border-radius:22px;padding:0 16px;background:#160c0a;color:#fff;font-weight:600;font-size:15px;display:grid;place-items:center;text-decoration:none}
 
-.panel{background:var(--bg);overflow-y:auto;overscroll-behavior:contain;padding:0 16px 28px}
+.panel{background:var(--bg);padding:0 16px 28px}
 .tabs{position:sticky;top:0;z-index:1;background:var(--bg);display:flex;gap:4px;padding:10px 0 8px;border-bottom:1px solid var(--line);margin-bottom:14px}
 .tabs a{flex:1;min-height:44px;border-radius:10px;font-weight:600;color:var(--soft);display:grid;place-items:center;text-decoration:none}
 .tabs [aria-current]{background:var(--ink);color:var(--bg)}
@@ -53,9 +57,9 @@ h2{font-size:22px;line-height:1.15;margin:8px 0 10px;font-weight:800;overflow-wr
 .steps li::after{content:"";position:absolute;left:10px;top:19px;bottom:-7px;width:2px;background:var(--line)}
 .steps li:last-child::after{display:none}
 .steps a,.rows a,a.name{color:inherit;font-weight:600;text-decoration-color:var(--accent);text-underline-offset:3px}
-.go{min-height:46px;border-radius:10px;padding:0 16px;background:#c4271d;color:#fff;font-weight:600;display:grid;place-items:center;text-decoration:none}
+.go{min-height:46px;border:0;border-radius:10px;padding:0 16px;background:#c4271d;color:#fff;font-weight:600;display:grid;place-items:center;text-decoration:none}
 .go.alt{background:var(--fill);color:var(--ink)}
-.row{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:12px 0}
 .rows{list-style:none;margin:0 0 20px;padding:0}
 .rows li{padding:9px 0;border-bottom:1px solid var(--line)}
 .rows .small{display:block}
