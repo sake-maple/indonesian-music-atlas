@@ -1,14 +1,17 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
-import { buildGraph, eras, get, phrase, roles, starters, type ArtistDetail, type Credit, type Graph, type GraphData, type Node, type Pair, type ReleaseDetail, type Step } from './graph.ts';
+import { buildGraph, eras, get, group, phrase, recordsBy, roles, starters, type ArtistDetail, type Credit, type Graph, type GraphData, type Node, type Pair, type ReleaseDetail, type Step } from './graph.ts';
 import { createMap } from './map.ts';
 
 // The address holds the page's state, so links can be shared and the back button works.
-//   #/explore (the opening page)   #/route/<from>/<to>[/all]   #/artist/<id>   #/release/<id>   #/era/<decade or unknown>   #/map   #/duplicates
+//   #/explore (the opening page)   #/route/<from>/<to>[/all]   #/artist/<id>   #/release/<id>   #/map
+//   #/era/<decade or unknown>   #/genre/<name>   #/style/<name>   #/label/<id>   #/duplicates
 const START = '#/route/3675544/2544090'; // Fariz RM to Senyawa
 const parse = () => {
   const [, page = '', a, b, all] = (location.hash || '#/explore').split('/');
-  return { page, id: Number(a), to: Number(b), all: all === 'all' };
+  let name = a ?? '';
+  try { name = decodeURIComponent(name); } catch { /* a broken link: no group has this name */ }
+  return { page, name, id: Number(a), to: Number(b), all: all === 'all' };
 };
 const at = ref(parse());
 addEventListener('hashchange', () => { at.value = parse(); });
@@ -23,7 +26,8 @@ const connecting = computed(() => at.value.page === 'route');
 const from = ref(0), to = ref(0), skip = ref(true); // the last route, kept while exploring
 const routeLink = (a: number, b: number, skipping = skip.value) => `#/route/${a}/${b}${skipping ? '' : '/all'}`;
 const setRoute = (a: number, b: number, skipping = skip.value) => { location.hash = routeLink(a, b, skipping); };
-const link = (n: { type: string; id: number }) => `#/${n.type === 'record' || n.type === 'release' ? 'release' : 'artist'}/${n.id}`;
+const link = (n: { type: string; id: number }) => `#/${n.type === 'record' || n.type === 'release' ? 'release' : n.type === 'label' ? 'label' : 'artist'}/${n.id}`;
+const tagLink = (kind: 'genre' | 'style', name: string) => `#/${kind}/${encodeURIComponent(name)}`;
 
 const steps = shallowRef<Step[]>();
 const artist = shallowRef<ArtistDetail>();
@@ -54,7 +58,19 @@ const between = (a: string, b: string) => graph.value!.edgeByKey.get(`${a}-${b}`
 
 const starts = computed(() => (graph.value ? starters(graph.value) : []));
 const decades = computed(() => (graph.value ? eras(graph.value) : []));
-const era = computed(() => (at.value.page === 'era' ? decades.value.find((e) => e.decade === (at.value.id || null)) : undefined));
+const genres = computed(() => recordsBy(graph.value?.nodes ?? [], (a) => a.genres));
+const styles = computed(() => recordsBy(graph.value?.nodes ?? [], (a) => a.styles));
+const labels = computed(() => recordsBy(graph.value?.nodes ?? [], (a) => a.labels));
+/** The decade, genre, style or label being looked at. */
+const chosenGroup = computed(() => {
+  const { page, name, id } = at.value;
+  if (page === 'era') return decades.value.find((e) => e.decade === (id || null));
+  const records = page === 'genre' ? genres.value.get(name) : page === 'style' ? styles.value.get(name) : page === 'label' ? labels.value.get(id) : undefined;
+  return records && group(page === 'label' ? graph.value!.labels.get(id)! : name, records);
+});
+const groupStyles = computed(() => (at.value.page === 'genre' && chosenGroup.value ? [...recordsBy(chosenGroup.value.records, (a) => a.styles).keys()].slice(0, 10) : []));
+const albumOnPage = computed(() => (release.value ? graph.value?.byKey.get(`r${graph.value.albumOf.get(release.value.id)}`)?.album : undefined));
+const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 const most = computed(() => Math.max(...decades.value.map((e) => e.records.length)));
 const opened = shallowRef<Node[]>([]); // the last few clicked, oldest first. The map shows these and everything next to them
 let onMap = new Set<string>();
@@ -78,7 +94,7 @@ function highlight() {
   else opened.value = [];
   let keys = new Set(starts.value.map((s) => s.node.key));
   if (page === 'route') keys = nodes.size ? nodes : new Set([`a${from.value}`, `a${to.value}`].filter((k) => g.byKey.has(k)));
-  else if (era.value) keys = new Set((era.value.acts.length ? era.value.acts.map((a) => a.node) : era.value.records).map((n) => n.key));
+  else if (chosenGroup.value) keys = new Set((chosenGroup.value.acts.length ? chosenGroup.value.acts.map((a) => a.node) : chosenGroup.value.records).map((n) => n.key));
   else if (page === 'map') keys = new Set(g.byKey.keys());
   else if (chosen) keys = new Set(opened.value.flatMap((n) => [n.key, ...n.links.flatMap((e) => [e.artist.key, e.to.key])]));
   onMap = chosen ? keys : new Set();
@@ -130,11 +146,19 @@ watch(q, (text) => {
     } catch { if (q.value === text) found.value = []; }
   }, 150);
 });
+watch(at, () => { q.value = ''; }); // a result was opened
 const KIND = { record: 'Record', band: 'Band', act: 'Act', person: 'Person' };
 const hits = computed(() => {
   const g = graph.value;
   if (!g || !found.value) return [];
-  return found.value.flatMap((s) => g.byKey.get(s.type === 'release' ? `r${g.albumOf.get(s.id)}` : `a${s.id}`) ?? []);
+  const text = q.value.trim().toLowerCase();
+  const tags = (['genre', 'style'] as const).flatMap((kind) => [...(kind === 'genre' ? genres : styles).value.keys()].filter((name) => name.toLowerCase().includes(text)).slice(0, 3)
+    .map((name) => ({ key: `${kind}-${name}`, name, href: tagLink(kind, name), kind: kind === 'genre' ? 'Genre' : 'Style' })));
+  return [...tags, ...found.value.flatMap((s) => {
+    if (s.type === 'label') return { key: `l${s.id}`, name: s.name, href: link(s), kind: 'Label' };
+    const n = g.byKey.get(s.type === 'release' ? `r${g.albumOf.get(s.id)}` : `a${s.id}`);
+    return n ? { key: n.key, name: n.name, href: link(n), kind: KIND[n.type] } : [];
+  })];
 });
 
 const month = ref('');
@@ -260,9 +284,16 @@ onMounted(async () => {
       <section v-if="release">
         <h2>{{ release.title }}</h2>
         <p class="small">
-          {{ [release.year, release.country, release.labels.map((l) => l.catalogNumber === 'none' ? l.name : `${l.name} ${l.catalogNumber}`).join(', '), release.formats.join(' + '), release.companies.map((c) => `${c.role} ${c.name}`).join(', ')].filter(Boolean).join(' · ') }} ·
+          {{ [release.year, release.country, release.formats.join(' + '), release.companies.map((c) => `${c.role} ${c.name}`).join(', ')].filter(Boolean).join(' · ') }} ·
           <a :href="`https://www.discogs.com/release/${release.id}`" target="_blank" rel="noopener">Open on Discogs</a>
         </p>
+        <p class="small">
+          <template v-for="(l, i) in release.labels" :key="`${l.id}-${l.catalogNumber}`">{{ i ? ', ' : 'Label: ' }}<a v-if="graph.labels.has(l.id)" :href="`#/label/${l.id}`">{{ graph.labels.get(l.id) }}</a><template v-else>{{ l.name }}</template>{{ l.catalogNumber === 'none' ? '' : ` ${l.catalogNumber}` }}</template>
+        </p>
+        <nav v-if="albumOnPage" class="tags" aria-label="Genres and styles">
+          <a v-for="t in albumOnPage.genres" :key="`g${t}`" :href="tagLink('genre', t)">{{ t }}</a>
+          <a v-for="t in albumOnPage.styles" :key="`s${t}`" :href="tagLink('style', t)">{{ t }}</a>
+        </nav>
         <details v-if="release.versions.length" class="small versions" :open="release.versions.length < 8">
           <summary>{{ release.versions.length }} other {{ release.versions.length === 1 ? 'version' : 'versions' }}</summary>
           <ul><li v-for="v in release.versions" :key="v.id"><a :href="`#/release/${v.id}`">{{ [v.country, v.year].filter(Boolean).join(', ') || 'Unknown country' }}</a> {{ v.formats.join(' + ') }}</li></ul>
@@ -276,24 +307,35 @@ onMounted(async () => {
           <li v-if="!people.length">Discogs lists no credits for this version.</li>
         </ul>
       </section>
-      <label>Find a band, record or person<input v-model="q" type="search" autocomplete="off" maxlength="100"></label>
+      <label>Find a band, record, person, label or style<input v-model="q" type="search" autocomplete="off" maxlength="100"></label>
       <nav v-if="!found && !artist && !release && !pairs" class="eras" aria-label="Records by decade">
-        <a v-for="e in decades" :key="e.name" :href="`#/era/${e.decade ?? 'unknown'}`" :aria-current="e === era ? 'page' : undefined" :aria-label="`${e.name}, ${e.records.length} records`" :title="e.name">
+        <a v-for="e in decades" :key="e.name" :href="`#/era/${e.decade ?? 'unknown'}`" :aria-current="e === chosenGroup ? 'page' : undefined" :aria-label="`${e.name}, ${e.records.length} records`" :title="e.name">
           <span>{{ e.records.length }}</span><i :style="{ height: `${Math.max(3, (e.records.length / most) * 72)}px` }"></i>{{ e.decade ? e.name : '?' }}
         </a>
       </nav>
-      <div v-if="era && !found" class="list">
-        <h2>{{ era.name }}</h2>
-        <p class="small">{{ era.records.length }} {{ era.records.length === 1 ? 'record' : 'records' }} in the atlas{{ era.decade ? ', by the earliest year Discogs has for each. Some may be reissues of older music.' : ' have no year on Discogs.' }}</p>
-        <a v-for="a in era.acts" :key="a.node.key" :href="link(a.node)"><div>{{ a.node.name }}</div><span>{{ a.records }} {{ a.records === 1 ? 'record' : 'records' }}</span></a>
-        <a v-for="r in era.compilations" :key="r.key" :href="link(r)"><div>{{ r.name }}</div><span>Compilation</span></a>
+      <nav v-if="genres.size && !found && !artist && !release && !pairs" class="tags" aria-label="Genres">
+        <a v-for="name in [...genres.keys()].slice(0, 8)" :key="name" :href="tagLink('genre', name)" :aria-current="at.page === 'genre' && at.name === name ? 'page' : undefined">{{ name }}</a>
+      </nav>
+      <div v-if="chosenGroup && !found" class="list">
+        <h2>{{ chosenGroup.name }}</h2>
+        <p class="small">
+          {{ count(chosenGroup.records.length, 'record') }} in the atlas{{ at.page !== 'era' ? '.' : at.id ? ', by the earliest year Discogs has for each. Some may be reissues of older music.' : ' without a year on Discogs.' }}
+          <a v-if="at.page === 'label' && at.id > 0" class="inline" :href="`https://www.discogs.com/label/${at.id}`" target="_blank" rel="noopener">Open on Discogs</a>
+        </p>
+        <nav v-if="groupStyles.length" class="tags" aria-label="Styles"><a v-for="name in groupStyles" :key="name" :href="tagLink('style', name)">{{ name }}</a></nav>
+        <a v-for="a in chosenGroup.acts" :key="a.node.key" :href="link(a.node)"><div>{{ a.node.name }}</div><span>{{ count(a.records, 'record') }}</span></a>
+        <template v-if="at.page === 'label'">
+          <h2>Records</h2>
+          <a v-for="r in [...chosenGroup.records].sort((a, b) => (a.year ?? 9999) - (b.year ?? 9999))" :key="r.key" :href="link(r)"><div>{{ r.name }}</div><span>{{ r.year ?? '?' }}</span></a>
+        </template>
+        <a v-for="r in at.page === 'label' ? [] : chosenGroup.compilations" :key="r.key" :href="link(r)"><div>{{ r.name }}</div><span>Compilation</span></a>
       </div>
       <div v-else-if="!found && !artist && !release && !pairs" class="list">
         <h2>Or start with one of these</h2>
         <a v-for="s in starts" :key="s.node.key" :href="link(s.node)"><div>{{ s.node.name }}</div><span>{{ s.decade }}s</span></a>
       </div>
       <div v-if="found" class="list">
-        <a v-for="n in hits" :key="n.key" :href="link(n)"><div>{{ n.name }}</div><span>{{ KIND[n.type] }}</span></a>
+        <a v-for="n in hits" :key="n.key" :href="n.href"><div>{{ n.name }}</div><span>{{ n.kind }}</span></a>
         <p v-if="!hits.length">Nothing by that name in the atlas.</p>
       </div>
     </template>

@@ -68,7 +68,9 @@ create table releases (
   year      smallint,
   released  text,             -- as on Discogs, may be partial: "2005-07-00"
   country   text,
-  formats   text[] not null
+  formats   text[] not null,
+  genres    text[] not null default '{}',  -- broad, such as Rock
+  styles    text[] not null default '{}'   -- narrower, such as Indie Pop
 );
 create index on releases (master_id);
 

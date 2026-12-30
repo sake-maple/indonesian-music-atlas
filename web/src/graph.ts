@@ -1,19 +1,19 @@
-export interface Album { id: number; title: string; year: number | null; compilation: boolean; versions: number[] }
+export interface Album { id: number; title: string; year: number | null; compilation: boolean; versions: number[]; genres: string[]; styles: string[]; labels: number[] }
 export interface Link { artistId: number; name: string; albumId: number; main: boolean; track: boolean; roles: string[]; verified: boolean }
 /** band: Discogs lists members. inBand: Discogs lists this artist as a member of a band. */
 export interface Band { id: number; band: boolean; inBand: boolean }
-export interface GraphData { month: string | null; albums: Album[]; links: Link[]; bands: Band[]; members: { bandId: number; memberId: number }[] }
-export interface Step { type: 'artist' | 'release'; id: number; name: string; year: number | null }
+export interface GraphData { month: string | null; albums: Album[]; labels: { id: number; name: string }[]; links: Link[]; bands: Band[]; members: { bandId: number; memberId: number }[] }
+export interface Step { type: 'artist' | 'release' | 'label'; id: number; name: string; year: number | null }
 export interface Credit { artistId?: number | null; name?: string; creditedAs: string; kind: 'main' | 'track' | 'credit'; role: string | null; roleDetail: string | null; tracks: string | null; verified: boolean }
 export interface Pair { a: { id: number; name: string }; b: { id: number; name: string }; reason: string }
 export interface ArtistDetail { id: number; name: string; otherProfiles: string[]; alsoKnownAs: { id: number | null; name: string }[]; possibleDuplicates: { id: number; name: string; reason: string }[]; members: { id: number | null; name: string }[]; memberOf: { id: number; name: string }[]; releases: { id: number; title: string; year: number | null; credits: Credit[] }[] }
-export interface ReleaseDetail { id: number; title: string; year: number | null; country: string | null; formats: string[]; labels: { name: string; catalogNumber: string }[]; companies: { name: string; role: string }[]; credits: Credit[]; versions: { id: number; year: number | null; country: string | null; formats: string[] }[] }
+export interface ReleaseDetail { id: number; title: string; year: number | null; country: string | null; formats: string[]; labels: { id: number; name: string; catalogNumber: string }[]; companies: { name: string; role: string }[]; credits: Credit[]; versions: { id: number; year: number | null; country: string | null; formats: string[] }[] }
 
 /** Artists and albums have separate Discogs IDs that can clash, so map keys carry the type. */
-export interface Node { key: string; type: 'record' | 'band' | 'act' | 'person'; id: number; name: string; year: number | null; links: Edge[]; minor: boolean }
+export interface Node { key: string; type: 'record' | 'band' | 'act' | 'person'; id: number; name: string; year: number | null; links: Edge[]; minor: boolean; album?: Album }
 /** An artist's credit on an album, or without a link, a member's place in a band. */
 export interface Edge { key: string; artist: Node; to: Node; link: Link | null }
-export interface Graph { nodes: Node[]; edges: Edge[]; byKey: Map<string, Node>; edgeByKey: Map<string, Edge>; albumOf: Map<number, number> }
+export interface Graph { nodes: Node[]; edges: Edge[]; byKey: Map<string, Node>; edgeByKey: Map<string, Edge>; albumOf: Map<number, number>; labels: Map<number, string> }
 
 export async function get<T>(path: string): Promise<T> {
   const res = await fetch(`/api${path}`);
@@ -26,7 +26,7 @@ export function buildGraph(data: GraphData): Graph {
   const byKey = new Map<string, Node>();
   const albumOf = new Map<number, number>();
   for (const a of data.albums) {
-    byKey.set(`r${a.id}`, { key: `r${a.id}`, type: 'record', id: a.id, name: a.title, year: a.year, links: [], minor: false });
+    byKey.set(`r${a.id}`, { key: `r${a.id}`, type: 'record', id: a.id, name: a.title, year: a.year, links: [], minor: false, album: a });
     for (const v of a.versions) albumOf.set(v, a.id);
   }
   const edges = data.links.map((link): Edge => {
@@ -44,32 +44,38 @@ export function buildGraph(data: GraphData): Graph {
   for (const e of edges) { e.artist.links.push(e); e.to.links.push(e); }
   const nodes = [...byKey.values()];
   for (const n of nodes) n.minor = n.type === 'person' && n.links.length < 2;
-  return { nodes, edges, byKey, edgeByKey: new Map(edges.map((e) => [e.key, e])), albumOf };
+  return { nodes, edges, byKey, edgeByKey: new Map(edges.map((e) => [e.key, e])), albumOf, labels: new Map(data.labels.map((l) => [l.id, l.name])) };
 }
 
 const decadeOf = (year: number) => Math.floor(year / 10) * 10;
 
+/** Records with something in common, and the acts that released them. */
+export interface Group { name: string; records: Node[]; compilations: Node[]; acts: { node: Node; records: number }[] }
 /** decade is null for records without a year. */
-export interface Era { decade: number | null; name: string; records: Node[]; compilations: Node[]; acts: { node: Node; records: number }[] }
+export interface Era extends Group { decade: number | null }
 
-/** Albums by the decade of their earliest known version, oldest first, with the acts that released them. */
-export function eras(graph: Graph): Era[] {
-  const found = new Map<number | null, Era>();
-  for (const r of graph.nodes) {
-    if (r.type !== 'record') continue;
-    const decade = r.year ? decadeOf(r.year) : null;
-    const era = found.get(decade) ?? { decade, name: decade ? `${decade}s` : 'Year unknown', records: [], compilations: [], acts: [] };
-    found.set(decade, era);
-    era.records.push(r);
+export function group(name: string, records: Node[]): Group {
+  const acts = new Map<Node, number>(), compilations: Node[] = [];
+  for (const r of records) {
     const mains = r.links.filter((e) => e.link?.main);
-    if (!mains.length) era.compilations.push(r);
-    for (const { artist } of mains) {
-      const act = era.acts.find((a) => a.node === artist);
-      if (act) act.records++; else era.acts.push({ node: artist, records: 1 });
-    }
+    if (!mains.length) compilations.push(r);
+    for (const { artist } of mains) acts.set(artist, (acts.get(artist) ?? 0) + 1);
   }
-  for (const era of found.values()) era.acts.sort((a, b) => b.records - a.records || a.node.name.localeCompare(b.node.name));
-  return [...found.values()].sort((a, b) => (a.decade ?? Infinity) - (b.decade ?? Infinity));
+  return { name, records, compilations, acts: [...acts].map(([node, count]) => ({ node, records: count })).sort((a, b) => b.records - a.records || a.node.name.localeCompare(b.node.name)) };
+}
+
+/** Records by genre, style, label or decade, largest group first. A record can be in several. */
+export function recordsBy<K>(records: Node[], keys: (album: Album) => K[]): Map<K, Node[]> {
+  const found = new Map<K, Node[]>();
+  for (const r of records) for (const key of r.album ? keys(r.album) : []) found.set(key, [...(found.get(key) ?? []), r]);
+  return new Map([...found].sort((a, b) => b[1].length - a[1].length));
+}
+
+/** Albums by the decade of their earliest known version, oldest first. */
+export function eras(graph: Graph): Era[] {
+  return [...recordsBy(graph.nodes, (a) => [a.year ? decadeOf(a.year) : null])]
+    .map(([decade, records]) => ({ decade, ...group(decade ? `${decade}s` : 'Year unknown', records) }))
+    .sort((a, b) => (a.decade ?? Infinity) - (b.decade ?? Infinity));
 }
 
 /** Acts to start from: the ones with the most records among those that began in the same decade, so no list has to be kept by hand. */
