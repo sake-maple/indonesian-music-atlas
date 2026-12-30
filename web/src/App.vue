@@ -7,7 +7,7 @@ import type { Whole } from '../../src/whole.ts';
 
 // The address holds the page's state, so links can be shared and the back button works.
 //   #/explore (the opening page)   #/route/<from>/<to>[/all]   #/artist/<id>   #/release/<id>   #/map
-//   #/era/<decade or unknown>   #/genre/<name>   #/style/<name>   #/label/<id>   #/duplicates
+//   #/era/<decade or unknown>   #/genre/<name>   #/style/<name>   #/label/<id>   #/duplicates   #/about
 const START = '#/route/3675544/2544090'; // Fariz RM to Senyawa
 const parse = () => {
   const [, page = '', a, b, all] = (location.hash || '#/explore').split('/');
@@ -157,6 +157,7 @@ onMounted(() => {
 <template>
   <header>
     <h1>Indonesian Music Atlas</h1>
+    <a class="by" href="#/about">Made by 「ＲＩＣＫ」</a>
     <p v-if="at.page === 'map'">Each dot is an act. Lines join acts that share a record or a person. Click one to see its records.</p>
     <p v-else>Discs are records, big dots bands and acts, small dots people. Dotted lines join bands and members. Click anything to see more.</p>
   </header>
@@ -178,7 +179,7 @@ onMounted(() => {
   <main ref="panel" class="panel">
     <nav class="tabs">
       <a :href="from ? routeLink(from, to) : START" :aria-current="connecting ? 'page' : undefined">Connect</a>
-      <a href="#/explore" :aria-current="connecting ? undefined : 'page'">Explore</a>
+      <a href="#/explore" :aria-current="connecting || at.page === 'about' ? undefined : 'page'">Explore</a>
     </nav>
 
     <p v-if="failed" role="alert">{{ failed }}</p>
@@ -221,6 +222,23 @@ onMounted(() => {
         </template>
       </div>
     </template>
+
+    <section v-else-if="at.page === 'about'" class="about">
+      <h2>About the atlas</h2>
+      <p>Bands share members, singers guest on each other's records, and the same producers and players turn up everywhere. This atlas draws those links for Indonesian music, from 1920s recordings to today: over 13,000 acts on one map.</p>
+      <p>Made by <a class="name" href="https://github.com/sake-maple" target="_blank" rel="me noopener">「ＲＩＣＫ」</a> as a personal project.</p>
+      <h2>Ways in</h2>
+      <ul class="rows">
+        <li><a href="#/explore">Explore</a><span class="small">Start from an act, decade or genre, and grow the map by clicking.</span></li>
+        <li><a :href="from ? routeLink(from, to) : START">Connect</a><span class="small">Pick two names and see the records and people between them.</span></li>
+        <li><a href="#/map">Whole map</a><span class="small">Every act at once.</span></li>
+      </ul>
+      <h2>How it's made</h2>
+      <p>The credits come from the data that Discogs publishes every month. An act is in if its Discogs profile says it's Indonesian. If the profile doesn't say, it's in when at least half its releases came out in Indonesia. Foreign acts show up only where they share a record with one of these.</p>
+      <p>Connect looks for the shortest route from both ends at once, until the two searches meet. The site is built with TypeScript, Vue, D3, Fastify and PostgreSQL.</p>
+      <h2>Something wrong or missing?</h2>
+      <p>The atlas only knows what people have added to Discogs. Fix it there, and it will show here after a later monthly update.</p>
+    </section>
 
     <template v-else>
       <p v-if="problem" role="alert">{{ problem }}</p>
@@ -327,7 +345,7 @@ onMounted(() => {
     </template>
 
     <p class="small">
-      Credits come from <a href="https://www.discogs.com/" target="_blank" rel="noopener">Discogs</a><template v-if="month">, {{ month }}</template>, plus a few unverified ones added by hand. Not complete. <a href="#/duplicates">Possible duplicates</a>.
+      Credits come from <a href="https://www.discogs.com/" target="_blank" rel="noopener">Discogs</a><template v-if="month">, {{ month }}</template>, plus a few unverified ones added by hand. Not complete. <a href="#/duplicates">Possible duplicates</a>. <a href="#/about">About</a>.
       Not affiliated with, sponsored or endorsed by Discogs.
     </p>
   </main>
