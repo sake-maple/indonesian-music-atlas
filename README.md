@@ -57,6 +57,27 @@ npm run db:load
 
 This rebuilds every table from `out/releases.jsonl`, then applies the hand-made fixes in `db/manual.sql`. It is one transaction, so a failed load changes nothing. **Edits made directly in the database are lost on the next load.** Put them in `db/manual.sql`.
 
+## Run the API
+
+After loading the database:
+
+```sh
+npm start
+```
+
+It listens on http://127.0.0.1:3100. `npm run dev` restarts it when a file changes. Set `PORT`, `HOST` or `DATABASE_URL` to change the defaults.
+
+| Request | Returns |
+| --- | --- |
+| `/search?q=narotama` | Up to 20 artists and albums, including misspelled names |
+| `/artists/3867211` | An artist, with every release and role |
+| `/releases/5224981` | A release, with its credits and other versions |
+| `/route?from=6867973&to=7240217` | The shortest route between two artists. `steps` is empty if there is none |
+
+IDs are Discogs IDs. Hidden releases return 404. In a route, `nextVerified` is false when the link to the next step is an unverified credit.
+
+`npm test` also needs PostgreSQL running. It creates and removes its own `indonesian_music_atlas_test` database.
+
 ## Options
 
 | Option | Default | Meaning |

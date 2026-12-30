@@ -12,6 +12,7 @@ A clickable prototype exists as a claude.ai artifact, with hand-collected credit
 - `npm test`, `npm run typecheck`, `npm run bench`
 - `npm run extract -- --input dumps/releases.xml.gz`
 - `npm run compare`
+- `npm start` runs the API on port 3100, `npm run dev` restarts it on changes
 - `npm run db:load` rebuilds the local `indonesian_music_atlas` database. Needs PostgreSQL 18's `psql` on the `PATH`
 
 Node 22.18+ runs the TypeScript directly, so there is no build step. Use only erasable TypeScript syntax and `.ts` import paths.
@@ -22,7 +23,7 @@ Node 22.18+ runs the TypeScript directly, so there is no build step. Use only er
 - [x] Run on the December 2026 dump: 65 releases kept, 61 of 69 prototype credits confirmed
 - [x] Step 2: PostgreSQL tables, keyed on Discogs IDs. See `db/`
 - [ ] Step 3: repeatable monthly import. Same result when run twice, and manual fixes survive updates
-- [ ] Step 4: Fastify API with three endpoints: search, node details, route between two names
+- [x] Step 4: Fastify API: search, artist and release details, route between two artists. See `src/api.ts`
 - [ ] Step 5: Vue site on that API, then put it online
 - [ ] Step 6: all Indonesian releases
 
@@ -36,10 +37,10 @@ Node 22.18+ runs the TypeScript directly, so there is no build step. Use only er
 ## Decisions
 
 - Foreign albums that Aksara released locally are imported but hidden. Read `visible_releases` and `links`, not the raw tables.
+- Reissues on other labels wait for step 6. rumahsakit's 1997 debut is out of this version.
 - Prototype credits that Discogs lacks are kept with `source = 'manual'` and `verified = false`.
 - Each load rebuilds every table, so manual fixes belong in `db/manual.sql`, never in the database itself.
 
 ## Open questions
 
-- Should reissues on other labels, such as the Demajors LPs, be linked to the Aksara originals through `masterId`?
-- Is rumahsakit in scope? The prototype marks their 1997 debut as independent, not Aksara.
+- In step 6, should reissues on other labels, such as the Demajors LPs, be linked to the Aksara originals through `masterId`?

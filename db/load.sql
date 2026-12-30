@@ -35,5 +35,5 @@ from people where (a->>'artistId')::int > 0 order by id, a->>'name';
 
 -- Discogs uses ID 0 for a name without a profile.
 insert into credits (release_id, artist_id, credited_as, kind, role, role_detail, tracks)
-select release_id, nullif((a->>'artistId')::int, 0), coalesce(a->>'creditedAs', a->>'name'), kind, a->>'role', a->>'roleDetail', tracks
+select release_id, nullif((a->>'artistId')::int, 0), coalesce(a->>'creditedAs', regexp_replace(a->>'name', '\s\(\d+\)$', '')), kind, a->>'role', a->>'roleDetail', tracks
 from people order by release_id, part, n, m;

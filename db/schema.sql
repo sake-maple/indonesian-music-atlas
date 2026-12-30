@@ -8,10 +8,11 @@ drop table if exists credits, artist_aliases, release_labels, releases, labels, 
 create table artists (
   id   integer primary key check (id > 0),  -- Discogs ID
   name text not null,                       -- Discogs profile name, including any "(8)"
+  display_name text not null generated always as (regexp_replace(name, '\s\(\d+\)$', '')) stored,
   -- foreign: releases by only these artists are hidden. placeholder: not a real artist, such as "Various".
   flag text check (flag in ('foreign', 'placeholder'))
 );
-create index on artists using gin (name gin_trgm_ops);
+create index on artists using gin (display_name gin_trgm_ops);
 
 -- One person with two Discogs profiles: alias_id is shown as artist_id.
 create table artist_aliases (

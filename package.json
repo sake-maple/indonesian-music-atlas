@@ -4,15 +4,27 @@
   "private": true,
   "type": "module",
   "description": "Streams the monthly Discogs releases dump and keeps one label's releases.",
-  "engines": { "node": ">=22.18" },
+  "engines": {
+    "node": ">=22.18"
+  },
   "scripts": {
     "extract": "node src/cli.ts",
     "compare": "node src/compare-cli.ts",
     "db:load": "psql -X -q -1 -v ON_ERROR_STOP=1 -d indonesian_music_atlas -f db/schema.sql -f db/load.sql -f db/manual.sql -f db/check.sql",
+    "start": "node src/server.ts",
+    "dev": "node --watch src/server.ts",
     "test": "node --test 'test/*.test.ts'",
     "typecheck": "tsc",
     "bench": "node test/bench.ts"
   },
-  "dependencies": { "saxes": "^6.0.0" },
-  "devDependencies": { "@types/node": "^22.20.0", "typescript": "^7.1.2" }
+  "dependencies": {
+    "fastify": "^5.12.10",
+    "pg": "^8.23.1",
+    "saxes": "^6.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.0",
+    "@types/pg": "^8.23.1",
+    "typescript": "^7.1.2"
+  }
 }
