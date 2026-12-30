@@ -15,3 +15,12 @@ const most = computed(() => Math.max(...decades.value.map((d) => d.records)));
     </a>
   </nav>
 </template>
+
+<style>
+.eras{display:flex;align-items:flex-end;gap:4px;margin:16px 0}
+.eras a{flex:1;min-height:44px;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:3px;font-size:12px;font-weight:700;color:var(--soft);text-decoration:none}
+.eras i{width:100%;border-radius:4px 4px 0 0;background:var(--tape);transform-origin:bottom;transition:transform .16s,background .16s}
+.eras a:hover i{transform:scaleY(1.12)}
+.eras :is(a:hover,[aria-current]) i{background:var(--hot)}
+.eras [aria-current]{color:var(--ink)}
+</style>

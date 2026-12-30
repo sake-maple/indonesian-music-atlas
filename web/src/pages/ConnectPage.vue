@@ -1,31 +1,26 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed } from 'vue';
 import CreditMarks from '../components/CreditMarks.vue';
-import HitList from '../components/HitList.vue';
+import SearchBox from '../components/SearchBox.vue';
 import type { Hit } from '../lib/api.ts';
 import { phrase } from '../lib/credits.ts';
 import { from, link, open, routeLink, skip, to } from '../state/address.ts';
 import { names, problem, searching, sentences, steps } from '../state/atlas.ts';
-import { useSearch } from '../state/search.ts';
 
-const { q, found, failed, search, clear } = useSearch(true);
-const picking = ref<'from' | 'to' | ''>(''); // the box being typed in
 const boxes = computed(() => ([['from', 'From', from.value], ['to', 'To', to.value]] as const).map(([side, label, id]) => ({ side, label, name: names.get(id) ?? '' })));
-const pickLink = (h: Hit) => (picking.value === 'from' ? routeLink(h.id, to.value) : routeLink(from.value, h.id));
-const picked = (h: Hit) => { names.set(h.id, h.name); picking.value = ''; clear(); };
+const pickLink = (side: 'from' | 'to', h: Hit) => (side === 'from' ? routeLink(h.id, to.value) : routeLink(from.value, h.id));
 </script>
 
 <template>
   <div class="pick">
-    <label v-for="b in boxes" :key="b.side">{{ b.label }}
-      <input type="search" autocomplete="off" maxlength="100" :value="picking === b.side ? q : b.name" :placeholder="b.name || 'Type a name'"
-        @focus="q = ''; picking = b.side" @blur="q || (picking = '')" @input="picking = b.side; q = ($event.target as HTMLInputElement).value">
-    </label>
+    <div v-for="b in boxes" :key="b.side">
+      <label :for="`box-${b.side}`">{{ b.label }}</label>
+      <SearchBox :id="`box-${b.side}`" :name="b.name" :placeholder="b.name || 'Type a name'" artists-only :to="(h) => pickLink(b.side, h)" none="Nobody by that name in the atlas." @pick="(h) => names.set(h.id, h.name)" />
+    </div>
     <button class="swap" aria-label="Swap the two names" @click="open(routeLink(to, from))">
       <svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h15M14 3l4 4-4 4M19 15H4M8 11l-4 4 4 4" /></svg>
     </button>
   </div>
-  <HitList v-if="found && picking" :hits="found" :failed="failed" :to="pickLink" none="Nobody by that name in the atlas." @pick="picked" @retry="search()" />
   <label class="check"><input type="checkbox" :checked="skip" @change="open(routeLink(from, to, !skip))">Skip compilations, so routes run through people</label>
   <div aria-live="polite">
     <p v-if="searching">Searching for the shortest route…</p>
@@ -46,3 +41,20 @@ const picked = (h: Hit) => { names.set(h.id, h.name); picking.value = ''; clear(
     </template>
   </div>
 </template>
+
+<style>
+.pick{display:grid;grid-template-columns:minmax(0,1fr) 48px;gap:8px}
+.pick>div{grid-column:1}
+.pick label{display:block;font-size:14px;color:var(--soft)}
+.swap{grid-area:1/2/3/3;align-self:center;height:48px;border:0;border-radius:5px;background:var(--fill);display:grid;place-items:center}
+.swap svg{transform:rotate(90deg);transition:transform .3s}
+.swap:hover svg{transform:rotate(270deg)}
+.check{display:flex;align-items:center;gap:10px;min-height:44px;font-size:15px}
+.check input{width:20px;height:20px;accent-color:var(--hott)}
+.steps{list-style:none;margin:0;padding:0}
+.steps li{position:relative;padding:0 0 14px 30px}
+.steps li::before{content:"";position:absolute;z-index:1;left:0;top:3px;width:18px;height:18px;border-radius:50%;background:var(--hot);border:3px solid var(--tape)}
+.steps li::after{content:"";position:absolute;left:6px;top:14px;bottom:-10px;width:6px;background:var(--tape)}
+.steps li:last-child::after{display:none}
+.steps a{font-weight:700}
+</style>

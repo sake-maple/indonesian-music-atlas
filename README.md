@@ -4,7 +4,7 @@
 
 A map of how Indonesian bands, records and people connect: who played on whose record, who was in which band, and how to get from one act to another.
 
-[![The opening page: records, people and lines on a red map, with search, decades and genres beside it](docs/first-screen.jpg)](https://indonesian-music-atlas.vercel.app)
+[![The opening page: records drawn as cassettes, joined to the people on them, with search, decades and genres beside the map](docs/first-screen.jpg)](https://indonesian-music-atlas.vercel.app)
 
 It holds 13,167 acts and 30,052 records, from the 1920s to today (December 2026), built from the data [Discogs](https://www.discogs.com/) publishes every month.
 

@@ -116,7 +116,7 @@ export function createMap(el: SVGSVGElement, onOpen: (n: Node) => void) {
 
     svg.selectAll('*').remove();
     svg.classed('few', edges.length < 40);
-    lines = svg.append('g').selectAll<SVGLineElement, Edge>('line').data(edges).join('line');
+    lines = svg.append('g').selectAll<SVGLineElement, Edge>('line').data(edges).join('line').attr('pathLength', (e) => (e.link?.verified ? 1 : null)); // for drawing the line in, see AtlasMap.vue
     editions = svg.append('g').selectAll<SVGTextElement, Edge>('text').data(edges.filter((e) => e.link?.edition)).join('text').attr('class', 'edition').attr('dy', 4).text((e) => e.link!.edition);
     groups = svg.append('g').selectAll<SVGGElement, Dot>('g').data(dots).join('g').on('click', (_ev, d) => onOpen(d.n));
     groups.each(function (d) {
@@ -126,12 +126,19 @@ export function createMap(el: SVGSVGElement, onOpen: (n: Node) => void) {
       const circle = (r: number, fill: string) => sym.append('circle').attr('r', r).attr('fill', fill);
       circle(24, 'transparent');
       if (d.n.type === 'record') {
-        circle(24, '#120a09');
-        for (const r of [20, 17, 14]) circle(r, 'none').attr('stroke', '#4a3a37').attr('stroke-width', 0.8);
-        circle(11, '#fff');
-        sym.append('text').attr('class', 'yr').attr('dy', 3).text(d.n.year ?? '?');
-      } else circle(d.r, d.n.type === 'person' ? '#ffb7a8' : '#fff');
-      circle(d.r + 4, 'none').attr('class', 'ring');
+        const box = (w: number, h: number, y: number, round: number, fill: string) => sym.append('rect').attr('x', -w / 2).attr('y', y).attr('width', w).attr('height', h).attr('rx', round).attr('fill', fill);
+        box(54, 38, -19, 7, 'none').attr('class', 'ring');
+        box(48, 32, -16, 4, '#ff7a3d');
+        box(38, 13, -12.5, 2, '#fff');
+        for (const x of [-10, 10]) {
+          circle(5.5, '#1c1358').attr('cx', x).attr('cy', 8);
+          circle(3.2, 'none').attr('cx', x).attr('cy', 8).attr('class', 'reel').attr('stroke', '#ffb3cf').attr('stroke-width', 2).attr('stroke-dasharray', '1.7 1.65');
+        }
+        sym.append('text').attr('class', 'yr').attr('dy', -2).text(d.n.year ?? '?');
+      } else {
+        circle(d.r, d.n.type === 'person' ? '#c9bdf0' : '#ffb3cf');
+        circle(d.r + 4, 'none').attr('class', 'ring');
+      }
       g.append('text').attr('class', 'lab').text(d.label);
     });
     labels = groups.select<SVGTextElement>('.lab').nodes() as SVGTextElement[];
@@ -157,7 +164,7 @@ export function createMap(el: SVGSVGElement, onOpen: (n: Node) => void) {
       this.setAttribute('class', `edge${e.near ? ' near' : !e.link ? ' member' : e.link.verified ? '' : ' unsure'}${e.link?.edition ? ' late' : ''}${state(hotEdges.has(e.key))}`);
       this.style.display = star && !hotEdges.has(e.key) ? 'none' : ''; // links between the others would run through the columns
     });
-    groups.attr('transform', (d) => `translate(${d.sx},${d.sy})`).attr('class', (d) => `node${state(hot.has(d.n.key))}`);
+    groups.attr('transform', (d) => `translate(${d.sx},${d.sy})`).attr('class', (d) => `node${state(hot.has(d.n.key))}${hot.has(d.n.key) && (!focus || d.n.key === focus) ? ' here' : ''}`);
     groups.select('.sym').attr('transform', `scale(${k})`);
 
     // Place the most important labels first, and only where they cover nothing. On the whole map, band names may cover dots.
