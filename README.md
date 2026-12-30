@@ -1,6 +1,6 @@
 # Indonesian Music Atlas
 
-Maps how Indonesian bands, records and people connect, built on Discogs data. The first version covers Aksara Records and the full discographies of its Indonesian acts. The goal is the whole Indonesian music scene.
+Maps how Indonesian bands, records and people connect, built on Discogs data. The first version covers Aksara Records and the full discographies of its Indonesian acts, plus 36 connected acts. The goal is the whole Indonesian music scene.
 
 ## Monthly import
 

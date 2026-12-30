@@ -27,7 +27,10 @@ Node 22.18+ runs the TypeScript directly, so there is no build step. Use only er
 - [x] Step 4: Fastify API: search, artist and release details, route between two artists. See `src/api.ts`
 - [x] Step 5a: Vue site in `web/`: map, Connect and Explore. The prototype's Stories tab is left out until there are real stories
 - [x] Step 5b: online at https://indonesian-music-atlas.vercel.app since 30 December 2026. Vercel runs the site and API, Neon the database. See "Put it online" in the README
-- [ ] Step 6: all Indonesian releases
+- [ ] Step 6: all Indonesian releases, in stages. The December 2026 dump has about 10,200 acts that look Indonesian, meaning at least half of their releases came out in Indonesia
+  - [x] Stage 1: 36 acts already in the atlas, now 383 visible releases
+  - [ ] Stage 2: about 650 acts that share a person with the atlas. Needs a map that starts from one act, and a rule for who is Indonesian
+  - [ ] Stage 3: everyone. `data/releases.jsonl` would near GitHub's 100 MB file limit
 
 ## Proposed approach
 
@@ -40,7 +43,7 @@ Node 22.18+ runs the TypeScript directly, so there is no build step. Use only er
 
 - `main` is the live site. Make every change on a short-lived branch and merge it by pull request, never commit to `main` directly. Only the monthly import does. There is no `develop` branch. See "Make a change" in the README.
 - Foreign albums that Aksara released locally are imported but hidden. Read `visible_releases` and `links`, not the raw tables.
-- Acts in `data/follow.json` are followed to every label and country, which includes reissues such as the Demajors LPs. Credited people and guests are not followed. rumahsakit's 1997 debut is out of this version.
+- Acts in `data/follow.json` are followed to every label and country, which includes reissues such as the Demajors LPs. The list holds Aksara's Indonesian acts, plus 36 Indonesian acts that were already in the atlas as guests, on a track or in the credits (step 6, stage 1). Other credited people and guests are not followed. rumahsakit's 1997 debut is out of this version.
 - Prototype credits that Discogs lacks are kept with `source = 'manual'` and `verified = false`.
 - Each load rebuilds every table, so manual fixes belong in `db/manual.sql`, never in the database itself.
 
