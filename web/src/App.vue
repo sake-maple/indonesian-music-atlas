@@ -27,6 +27,12 @@ const failed = ref('');
 const svg = useTemplateRef('svg');
 const canvas = useTemplateRef('canvas');
 const panel = useTemplateRef('panel');
+const finder = useTemplateRef('finder');
+const wide = ref(false); // the panel sits beside the map, not under it
+const roomy = matchMedia('(min-width:860px)');
+const measure = () => { wide.value = roomy.matches; };
+measure();
+roomy.addEventListener('change', measure);
 const whole = shallowRef<Whole>();
 let wholeMap: ReturnType<typeof createWhole> | undefined;
 let map: ReturnType<typeof createMap> | undefined;
@@ -48,6 +54,7 @@ const chosenGroup = shallowRef<Group>(); // the decade, genre, style or label be
 const opened = shallowRef<string[]>([]); // the last few clicked, oldest first. The map shows these and everything next to them
 const problem = ref('');
 const story = computed(() => (at.value.page === 'story' ? stories.find((s) => s.slug === at.value.name) : undefined));
+const home = computed(() => ['', 'explore'].includes(at.value.page));
 const telling = computed(() => ['stories', 'story'].includes(at.value.page));
 const onStoryMap = (p: { type: string; id: number }) => !!graph.value && (p.type === 'release' ? graph.value.albumOf.has(p.id) : graph.value.byKey.has(`a${p.id}`));
 
@@ -105,10 +112,10 @@ async function load() {
     if (page === 'map') whole.value ??= await get<Whole>('/whole');
     if (['era', 'genre', 'style', 'label'].includes(page)) { const group = await get<Group>(`/group?kind=${page}&name=${encodeURIComponent(name)}&id=${id || 0}`); next = { group, map: group.map }; }
   } catch (e) { error = e instanceof Error ? e.message : String(e); }
-  let home: MapData;
-  try { [start.value, home] = await first; failed.value = ''; } catch (e) { failed.value = e instanceof Error ? e.message : String(e); return; }
+  let openingData: MapData;
+  try { [start.value, openingData] = await first; failed.value = ''; } catch (e) { failed.value = e instanceof Error ? e.message : String(e); return; }
   if (mine !== latest) return; // a newer click has already replaced this one
-  graph.value = buildGraph(next.map ?? home);
+  graph.value = buildGraph(next.map ?? openingData);
   steps.value = next.steps; artist.value = next.artist; release.value = next.release; pairs.value = next.pairs; chosenGroup.value = next.group; problem.value = error; searching.value = false;
   // The dot's own key can differ from the address: a merged profile, or another version of the album.
   const chosen = next.artist ? `a${next.artist.id}` : next.release ? key({ type: 'release', id: next.release.id }) : '';
@@ -194,7 +201,7 @@ const searchFailed = ref(false);
 let timer = 0;
 async function search(text = q.value) {
   try {
-    const { results } = await get<{ results: Hit[] }>(`/search?q=${encodeURIComponent(text)}&artistsOnly=${connecting.value}`);
+    const { results } = await get<{ results: Hit[] }>(`/search?q=${encodeURIComponent(text)}&artistsOnly=${!!picking.value}`);
     if (q.value === text) { found.value = results; searchFailed.value = false; }
   } catch { if (q.value === text) { found.value = []; searchFailed.value = true; } }
 }
@@ -205,6 +212,10 @@ watch(q, (text) => {
 });
 const clear = () => { q.value = ''; picking.value = ''; };
 watch(at, clear); // a result was opened
+/** The results lie over the page, so going on with the page closes them. */
+const leave = (ev: Event) => { if (found.value && !picking.value && !finder.value?.contains(ev.target as Element)) clear(); };
+addEventListener('pointerdown', leave);
+addEventListener('focusin', leave);
 const hitLink = (h: Hit) => (h.type === 'genre' || h.type === 'style' ? tagLink(h.type, h.name) : link(h));
 const ends = computed(() => ({ from: from.value, to: to.value }));
 const endName = (side: 'from' | 'to') => names.get(ends.value[side]) ?? '';
@@ -222,14 +233,33 @@ onMounted(() => {
 
 <template>
   <header>
-    <h1>Indonesian Music Atlas</h1>
-    <a class="by" href="#/about">Made by 「ＲＩＣＫ」</a>
-    <p v-if="at.page === 'map'">Each dot is an act. Lines join acts that share a record or a person. Click one to see its records.</p>
-    <p v-else-if="['', 'explore'].includes(at.page)">See who played on whose record, who was in which band, and how one act leads to another. Discs are records, big dots acts, small dots people. Dotted lines join bands and members. A year on a line means a credit from that later edition.</p>
+    <div class="name">
+      <h1>Indonesian Music Atlas</h1>
+      <a class="by" href="#/about">Made by 「ＲＩＣＫ」</a>
+    </div>
+    <nav class="nav" aria-label="Main">
+      <a href="#/explore" :aria-current="connecting || telling || ['map', 'about'].includes(at.page) ? undefined : 'page'"><svg viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="8" /><circle cx="11" cy="11" r="2.5" /></svg>Explore</a>
+      <a :href="from ? routeLink(from, to) : START" :aria-current="connecting ? 'page' : undefined"><svg viewBox="0 0 22 22" aria-hidden="true"><circle cx="4" cy="17" r="2.6" /><circle cx="18" cy="5" r="2.6" /><path d="M6 15 16 7" /></svg>Connect</a>
+      <a href="#/stories" :aria-current="telling ? 'page' : undefined"><svg viewBox="0 0 22 22" aria-hidden="true"><path d="M3 5h16M3 11h16M3 17h10" /></svg>Stories</a>
+      <a href="#/map" :aria-current="at.page === 'map' ? 'page' : undefined"><svg viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="1.6" /><circle cx="4" cy="6" r="1.6" /><circle cx="17" cy="5" r="1.6" /><circle cx="6" cy="17" r="1.6" /><circle cx="18" cy="15" r="1.6" /></svg>Whole map</a>
+    </nav>
+    <div ref="finder" class="find" role="search">
+      <svg viewBox="0 0 22 22" aria-hidden="true"><circle cx="9.5" cy="9.5" r="6.5" /><path d="m14.5 14.5 5 5" /></svg>
+      <input type="search" autocomplete="off" maxlength="100" aria-label="Find a band, record, person, label or style" placeholder="Find a band, record or person"
+        :value="picking ? '' : q" @focus="picking && clear()" @input="picking = ''; q = ($event.target as HTMLInputElement).value" @keydown.esc="clear()">
+      <div v-if="found && !picking" class="list hits">
+        <a v-for="h in found" :key="`${h.type}-${h.id ?? h.name}`" :href="hitLink(h)" @click="clear()"><div>{{ h.name }}</div><span class="kind">{{ h.kind }}</span></a>
+        <div v-if="searchFailed" class="row" role="alert">Search isn't answering. <button class="go alt" @click="search()">Try again</button></div>
+        <p v-else-if="!found.length" role="status">Nothing by that name in the atlas.</p>
+      </div>
+    </div>
   </header>
 
-  <div class="map">
-    <canvas v-if="at.page === 'map' && whole" ref="canvas" role="img" aria-label="Map of every act. Search below for the same acts as text."></canvas>
+  <div id="lead"></div>
+  <p v-if="home" class="pitch">See who played on whose record</p>
+
+  <div class="map" :class="{ less: !home && at.page !== 'map' }">
+    <canvas v-if="at.page === 'map' && whole" ref="canvas" role="img" aria-label="Map of every act. Search above for the same acts as text."></canvas>
     <svg v-show="at.page !== 'map'" ref="svg" role="img" aria-label="Map of records, bands and people. The panel holds the same information as text."></svg>
     <div class="tools">
       <template v-if="at.page === 'map' && whole">
@@ -237,18 +267,18 @@ onMounted(() => {
         <button aria-label="Zoom in" @click="wholeMap?.zoom(1.8)">+</button>
       </template>
       <button v-if="opened.length" :aria-pressed="showAll" @click="showAll = !showAll">{{ showAll ? 'Key people only' : 'Show everyone' }}</button>
-      <a v-if="opened.length || at.page === 'map'" href="#/explore">Start again</a>
-      <a v-else-if="!connecting" href="#/map">Whole map</a>
+      <a v-if="opened.length" href="#/explore">Back to the start</a>
     </div>
   </div>
+  <ul v-if="graph && at.page !== 'map'" class="key" :class="{ extra: opened.length || connecting }" aria-label="What the map shows">
+    <li v-if="graph.nodes.some((n) => n.type === 'record')"><i class="disc"></i>Record</li>
+    <li><i class="dot"></i>Band or act</li>
+    <li v-if="graph.nodes.some((n) => n.type === 'person')"><i class="dot person"></i>Other person</li>
+    <li v-if="graph.edges.some((e) => !e.link)"><i class="line member"></i>Band member</li>
+    <li v-if="graph.edges.some((e) => e.link?.edition)"><i class="year">{{ graph.edges.find((e) => e.link?.edition)!.link!.edition }}</i>Credited from that later edition</li>
+  </ul>
 
   <main ref="panel" class="panel" tabindex="-1">
-    <nav class="tabs">
-      <a :href="from ? routeLink(from, to) : START" :aria-current="connecting ? 'page' : undefined">Connect</a>
-      <a href="#/explore" :aria-current="connecting || telling || at.page === 'about' ? undefined : 'page'">Explore</a>
-      <a href="#/stories" :aria-current="telling ? 'page' : undefined">Stories</a>
-    </nav>
-
     <p v-if="failed" role="alert">{{ failed }}</p>
     <p v-else-if="!graph || !start">Loading the map…</p>
 
@@ -415,18 +445,32 @@ onMounted(() => {
           <ul><li v-for="v in release.versions" :key="v.id"><a :href="`#/release/${v.id}`">{{ [v.country, v.year].filter(Boolean).join(', ') || 'Unknown country' }}</a> {{ v.formats.join(' + ') }}</li></ul>
         </details>
       </section>
-      <a v-if="at.page === 'explore' && !found" class="opener" :href="`#/story/${opener.slug}`"><span class="small">On the map now</span><b>{{ opener.title }}</b>{{ opener.summary }} <u>Read the story</u></a>
-      <label>Find a band, record, person, label or style<input v-model="q" type="search" autocomplete="off" maxlength="100"></label>
-      <p v-if="at.page === 'map' && whole && !found"><b>{{ whole.acts.length.toLocaleString('en') }} acts</b>, and {{ whole.connected.toLocaleString('en') }} of them connect through the records and people they share. Bigger dots have more records. Zoom in for more names.</p>
-      <nav v-if="!found && !artist && !release && !pairs" class="eras" aria-label="Records by decade">
+      <Teleport defer to="#lead" :disabled="wide">
+        <section v-if="home" class="opener">
+          <p class="small">The story on the map</p>
+          <h2>{{ opener.title }}</h2>
+          <p>{{ opener.summary }}</p>
+          <div class="row">
+            <a class="go" :href="`#/story/${opener.slug}`">Read the story</a>
+            <a class="go alt" :href="from ? routeLink(from, to) : START">Connect two acts</a>
+          </div>
+        </section>
+      </Teleport>
+      <template v-if="at.page === 'map' && whole">
+        <h2>{{ whole.acts.length.toLocaleString('en') }} acts, one map</h2>
+        <p>{{ whole.connected.toLocaleString('en') }} of them connect through the records and people they share. Each dot is an act, and bigger dots have more records. Zoom in for more names, or open one to see its records.</p>
+      </template>
+      <h2 v-if="home || at.page === 'map'">Browse by decade</h2>
+      <nav v-if="!artist && !release && !pairs" class="eras" aria-label="Records by decade">
         <a v-for="d in start.decades" :key="d.decade ?? 0" :href="`#/era/${d.decade ?? 'unknown'}`" :aria-current="at.page === 'era' && (at.id || null) === d.decade ? 'page' : undefined" :aria-label="`${d.decade ? `${d.decade}s` : 'Year unknown'}, ${count(d.records, 'record')}`" :title="d.decade ? `${d.decade}s` : 'Year unknown'">
-          <span>{{ d.records }}</span><i :style="{ height: `${Math.max(3, (d.records / most) * 72)}px` }"></i>{{ d.decade ? `${d.decade}s` : '?' }}
+          <span>{{ d.records }}</span><i :style="{ height: `${Math.max(3, (d.records / most) * 72)}px` }"></i>{{ d.decade ? `’${String(d.decade).slice(2)}s` : '?' }}
         </a>
       </nav>
-      <nav v-if="start.genres.length && !found && !artist && !release && !pairs" class="tags" aria-label="Genres">
+      <h2 v-if="home || at.page === 'map'">Browse by genre</h2>
+      <nav v-if="start.genres.length && !artist && !release && !pairs" class="tags" aria-label="Genres">
         <a v-for="name in start.genres" :key="name" :href="tagLink('genre', name)" :aria-current="at.page === 'genre' && at.name === name ? 'page' : undefined">{{ name }}</a>
       </nav>
-      <div v-if="chosenGroup && !found" class="list">
+      <div v-if="chosenGroup" class="list">
         <h2>{{ chosenGroup.name }}</h2>
         <p class="small">
           {{ count(chosenGroup.records, 'record') }} in the atlas{{ at.page !== 'era' ? '.' : at.id ? ', by the earliest year Discogs has for each. Some may be reissues of older music.' : ' without a year on Discogs.' }}
@@ -439,15 +483,10 @@ onMounted(() => {
         <a v-for="r in chosenGroup.listed" :key="r.id" :href="`#/release/${r.id}`"><div>{{ r.title }}</div><span>{{ at.page === 'label' ? r.year ?? '?' : 'Compilation' }}</span></a>
         <p v-if="chosenGroup.listedCount > chosenGroup.listed.length" class="small">The first {{ chosenGroup.listed.length }} of {{ chosenGroup.listedCount }}.</p>
       </div>
-      <div v-else-if="!found && !artist && !release && !pairs" class="list">
-        <h2>Or start with one of these</h2>
+      <div v-else-if="!artist && !release && !pairs" class="list">
+        <h2>Start with an act</h2>
         <p class="small">For each decade, the acts on the most compilations.</p>
         <a v-for="s in start.starts" :key="s.id" :href="`#/artist/${s.id}`"><div>{{ s.name }}</div><span>{{ s.decade }}s</span></a>
-      </div>
-      <div v-if="found" class="list">
-        <a v-for="h in found" :key="`${h.type}-${h.id ?? h.name}`" :href="hitLink(h)"><div>{{ h.name }}</div><span class="kind">{{ h.kind }}</span></a>
-        <div v-if="searchFailed" class="row" role="alert">Search isn't answering. <button class="go alt" @click="search()">Try again</button></div>
-        <p v-else-if="!found.length">Nothing by that name in the atlas.</p>
       </div>
     </template>
 

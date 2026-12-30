@@ -77,6 +77,7 @@ export function createMap(el: SVGSVGElement, onOpen: (n: Node) => void) {
     placed = performance.now();
 
     svg.selectAll('*').remove();
+    svg.classed('few', edges.length < 40);
     lines = svg.append('g').selectAll<SVGLineElement, Edge>('line').data(edges).join('line');
     editions = svg.append('g').selectAll<SVGTextElement, Edge>('text').data(edges.filter((e) => e.link?.edition)).join('text').attr('class', 'edition').attr('dy', 4).text((e) => e.link!.edition);
     groups = svg.append('g').selectAll<SVGGElement, Dot>('g').data(dots).join('g').on('click', (_ev, d) => onOpen(d.n));
@@ -115,7 +116,7 @@ export function createMap(el: SVGSVGElement, onOpen: (n: Node) => void) {
       const a = dotOf.get(e.artist.key)!, b = dotOf.get(e.to.key)!;
       this.setAttribute('x1', String(a.sx)); this.setAttribute('y1', String(a.sy));
       this.setAttribute('x2', String(b.sx)); this.setAttribute('y2', String(b.sy));
-      this.setAttribute('class', `edge${!e.link ? ' member' : e.link.verified ? '' : ' unsure'}${state(hotEdges.has(e.key))}`);
+      this.setAttribute('class', `edge${!e.link ? ' member' : e.link.verified ? '' : ' unsure'}${e.link?.edition ? ' late' : ''}${state(hotEdges.has(e.key))}`);
       this.style.display = shown(e.artist) && shown(e.to) ? '' : 'none';
     });
     groups.attr('transform', (d) => `translate(${d.sx},${d.sy})`).attr('class', (d) => `node${state(hot.has(d.n.key))}`).style('display', (d) => (shown(d.n) ? null : 'none'));
