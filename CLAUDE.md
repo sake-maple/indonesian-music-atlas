@@ -41,6 +41,7 @@ Node 22.18+ runs the TypeScript directly, so there is no build step. Use only er
     - [x] 6.3 Faster Connect: `db/prepare.sql` turns the `links` and `albums` views into tables, and `findRoute` in `src/api.ts` searches from both ends. Duplicate flags need evidence besides the name, which leaves about 1,580 pairs at full size
     - [x] 6.4 All the data, chosen by the rule below. It lives in a monthly GitHub release (`atlas-data.tar.gz`), not in Git. No more special import of Aksara's label, lists of acts to follow or foreign acts to hide. Placeholder names are flagged by rule. An act's map shows at most 40 records
     - [x] 6.5 Opening page: for each decade, the two acts on the most compilations. Counting records favoured net labels with hundreds of small releases
+  - [x] Portfolio polish: an About page (`#/about`), the credit "Made by 「ＲＩＣＫ」", and a picture for shared links (`web/public/preview.jpg`, a drawing of the December 2026 map that isn't updated monthly)
   - Later: cities, stories, listening links. Discogs lacks them, so they need work by hand
 
 ## Proposed approach
