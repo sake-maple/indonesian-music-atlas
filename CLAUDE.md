@@ -43,7 +43,7 @@ Node 22.18+ runs the TypeScript directly, so there is no build step. Use only er
     - [x] 6.5 Opening page: for each decade, the two acts on the most compilations. Counting records favoured net labels with hundreds of small releases
   - [x] Portfolio polish: an About page (`#/about`), the credit "Made by 「ＲＩＣＫ」", and a picture for shared links (`web/public/preview.jpg`, a drawing of the December 2026 map that isn't updated monthly)
   - [x] Listening links: Spotify and YouTube searches on each act and record (`listen` in `web/src/lib/credits.ts`). Searches need no upkeep, unlike links to exact albums
-  - [x] Stories: `web/src/lib/stories.ts`, written by hand, checked against the credits. The map shows exactly what a story links to. The first story is also the map on the opening page
+  - [x] Stories: `web/src/lib/stories.ts`, written by hand, checked against the credits. The map shows exactly what a story links to. The first story is also the chart on the opening page
   - [x] Redesign: Direction 1 "In order" (same red, maps with a reading order) plus the track-by-track table from Direction 2, from https://claude.ai/artifact/3zU9xDgqvzcdNkfRsnJVtU. One branch each:
     - [x] 1. Small screens: under 860 px the page scrolls, and one finger is for the page, two for the map. Credits above versions, page titles, focus, honest search errors
     - [x] 2. Later editions: the map always shows the year, at the free spot nearest the middle of the line
@@ -55,7 +55,7 @@ Node 22.18+ runs the TypeScript directly, so there is no build step. Use only er
   - [ ] Rebrand to Direction 2, "Kaset", from the same artifact (`bold-*.html`): the site as a cassette's inlay card, in pink, indigo and orange. Chosen on 31 December 2026 to stand out in a portfolio, while there are hardly any visitors. Animations are wanted, and none of them run with reduced motion. One branch each:
     - [x] 1. Front end split into parts, with no visible change. See "Front end" below
     - [x] 2. The look on every page at once: colours, type, header tabs, records drawn as cassettes. One search box, `SearchBox.vue`, built on Reka UI's Combobox. A part's styles live in its own file, and `style.css` holds the colours and what parts share
-    - [ ] 3. Opening page: the story as a chart, one tape per person and a dot per credit, and decades as cassettes
+    - [x] 3. Opening page, without a map: the first story as a chart (`chart` in `web/src/map/chart.ts`), one tape per person and a dot per credit, and decades as cassettes whose left reel is fuller with more records. The page scrolls at every size (`.full` in `style.css`)
     - [ ] 4. Connect: tape that winds from one reel to the other
     - [ ] 5. Record page: the unfolded card, and a timeline of who came in with each edition
     - [ ] 6. Decade pages: a shelf of cassettes with arcs between acts

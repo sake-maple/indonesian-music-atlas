@@ -4,10 +4,11 @@ import type { Whole } from '../../../src/whole.ts';
 import { get, type ArtistDetail, type Group, type MapData, type Pairs, type ReleaseDetail, type Route, type Start, type Step } from '../lib/api.ts';
 import { keys, stories } from '../lib/stories.ts';
 import { buildGraph, type Graph } from '../map/graph.ts';
-import { at, PAGES } from './address.ts';
+import { at, connecting, home, PAGES, telling } from './address.ts';
 import { wide } from './screen.ts';
 
-export const opener = stories[0]!; // on the map until something is opened
+export const opener = stories[0]!; // the chart on the opening page
+export const openerGraph = shallowRef<Graph>();
 export const start = shallowRef<Start>(); // the opening page, with the decades and genres other pages also show
 export const whole = shallowRef<Whole>();
 export const graph = shallowRef<Graph>(); // only the part of the atlas on the map now
@@ -21,6 +22,8 @@ export const problem = ref(''); // this page can't open
 export const searching = ref(false); // for a route
 export const names = reactive(new Map([[2305947, 'God Bless'], [1175876, 'White Shoes And The Couples Company']])); // for the two ends of a route
 
+/** The opening page has no map and takes the full width. It is also what shows when a page can't open. */
+export const front = computed(() => (graph.value ? !(artist.value || release.value || pairs.value || group.value || connecting.value || telling.value || at.value.page === 'about' || (at.value.page === 'map' && whole.value)) : home.value));
 export const opened = computed(() => !!artist.value || !!release.value); // the map shows it and everything next to it
 export const story = computed(() => (at.value.page === 'story' ? stories.find((s) => s.slug === at.value.name) : undefined));
 export const title = computed(() => {
@@ -87,7 +90,8 @@ export async function load(): Promise<boolean> {
   try { next = await read(at.value); } catch (e) { error = reason(e); }
   try { [start.value, openingData] = await first; failed.value = ''; } catch (e) { failed.value = reason(e); return false; }
   if (mine !== latest) return false;
-  graph.value = buildGraph(next.map ?? openingData);
+  openerGraph.value ??= buildGraph(openingData);
+  graph.value = next.map ? buildGraph(next.map) : openerGraph.value;
   steps.value = next.steps; artist.value = next.artist; release.value = next.release; pairs.value = next.pairs; group.value = next.group; problem.value = error; searching.value = false;
   // The dot's own key can differ from the address: a merged profile, or another version of the album.
   show(next.artist ? `a${next.artist.id}` : next.release ? key({ type: 'release', id: next.release.id }) : '');

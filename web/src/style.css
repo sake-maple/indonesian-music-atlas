@@ -19,9 +19,6 @@ h2~h2,.list h2{font-size:30px}
 .panel{flex:1;background:var(--card);padding:18px 16px 28px;border-radius:0 0 6px 6px}
 .pitch{color:#fff;background:var(--night);font:900 26px/1 var(--big);margin:0;padding:16px 16px 0}
 @media(max-width:859.9px){
-#lead{background:var(--night)}
-#lead .opener{color:#fff;padding:18px 16px}
-#lead .small{display:none}
 .sleeve{float:left;width:96px;height:64px;margin:2px 14px 10px 0;border-radius:5px;display:grid;place-items:center;align-content:start;padding-top:8px;font:900 19px/22px var(--big);color:#1c1358;background:radial-gradient(circle at 28px 47px,#ffb3cf 4px,#1c1358 5px 10px,#0000 11px),radial-gradient(circle at 68px 47px,#ffb3cf 4px,#1c1358 5px 10px,#0000 11px),linear-gradient(#fff,#fff) 50% 8px/80px 22px no-repeat var(--hot)}
 .sleeve~.tags{clear:left}
 .rail.rows li{position:relative;border:0;padding:0 0 16px 30px}
@@ -31,16 +28,25 @@ h2~h2,.list h2{font-size:30px}
 @media(min-width:860px){
 #app{height:100%;padding:0 32px 24px;display:grid;grid-template:auto auto minmax(0,1fr)/minmax(0,1fr) var(--side);overflow:hidden}
 #app::before{content:"";grid-area:2/1/4/2;background:var(--night);border-radius:6px 0 0 6px}
-#lead,.sleeve{display:none}
+.sleeve{display:none}
 .pitch{grid-area:2/1;background:none;font-size:clamp(38px,4.6vw,64px);padding:22px 24px 0}
 .panel{grid-area:2/2/4/3;overflow-y:auto;overscroll-behavior:contain;scroll-padding:12px 0;padding:24px 26px 28px;border-radius:0 0 6px 0}}
 @media(min-width:860px) and (max-width:1099.9px){:root{--side:380px}#app{padding:0 16px 16px}}
+
+/* The opening page: no map, and the whole page scrolls at every size. */
+.panel.full{padding:0;background:none}
+.full .small{color:inherit;margin-top:28px}
+@media(min-width:860px){#app:has(>.full){display:block;height:auto;overflow:visible}#app:has(>.full)::before{display:none}.panel.full{overflow:visible}}
+/* The three colours of a row of cassettes. */
+.shelf a,.chart thead th{--c:light-dark(#1c1358,#4a3d9c);--t:#fff}
+.shelf a:nth-child(3n+2),.chart thead th:nth-of-type(3n+2){--c:#00735c}
+.shelf a:nth-child(3n),.chart thead th:nth-of-type(3n){--c:var(--hot);--t:#1c1358}
+.unseen{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 
 .rows a,a.name{font-weight:700;text-decoration-thickness:1.5px}
 .go{min-height:48px;border:0;border-radius:5px;padding:0 18px;background:var(--hot);color:#1c1358;font-weight:800;display:grid;place-items:center;text-decoration:none;transition:transform .16s}
 .go:hover{transform:translateY(-3px)}
 .go.alt{background:var(--fill);color:var(--ink)}
-#lead .go.alt{background:#fff;color:#1c1358}
 .row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:12px 0}
 .rows{list-style:none;margin:0 0 20px;padding:0}
 .rows li{padding:9px 0;border-bottom:1px solid var(--line)}
@@ -51,13 +57,8 @@ h2~h2,.list h2{font-size:30px}
 .tags{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
 .tags :is(a,button){background:none;min-height:40px;display:grid;place-items:center;padding:0 12px;border:2px solid;border-radius:5px;font-size:15px;font-weight:700;text-decoration:none}
 .tags :is([aria-current],a:hover,button:hover){background:var(--ink);border-color:var(--ink);color:var(--card)}
-.opener h2{font-size:52px;line-height:.92;margin:0 0 10px}
-.opener p{font-size:17px;margin:0 0 14px}
 .eras+h2,.tags+h2,.tags+.list h2{margin-top:26px}
-.small,.opener .small{font-size:14px;color:var(--soft)}
-.opener .small{margin:0 0 4px}
-.opener .row{margin:0}
-.panel>.opener{margin-bottom:26px}
+.small{font-size:14px;color:var(--soft)}
 .small a{font-weight:600}
 .about h2:not(:first-child),.story h2:not(:first-child){margin-top:24px}
 .unsure-tag{font-size:13px;font-weight:700;color:var(--hott);white-space:nowrap}
