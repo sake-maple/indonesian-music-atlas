@@ -4,45 +4,63 @@ import 'd3-transition';
 import { zoom as d3zoom, zoomIdentity } from 'd3-zoom';
 import type { Edge, Graph, Node } from './graph.ts';
 
-interface Dot extends SimulationNodeDatum { n: Node; r: number; x: number; y: number; sx: number; sy: number; label: string }
+interface Dot extends SimulationNodeDatum { n: Node; r: number; x: number; y: number; sx: number; sy: number; label: string; from?: { x: number; y: number } }
 type Box = [number, number, number, number, string];
 const RADIUS = { record: 24, band: 13, act: 13, person: 7 };
 const RANK = { band: 1, record: 2, act: 2, person: 3 };
 
 export function createMap(el: SVGSVGElement, graph: Graph, onOpen: (n: Node) => void) {
-  let hot = new Set<string>(), hotEdges = new Set<string>(), showAll = false, first = true, queued = 0;
+  let hot = new Set<string>(), hotEdges = new Set<string>(), showAll = false, first = true, queued = 0, focus = '', placed = 0;
+  const still = matchMedia('(prefers-reduced-motion:reduce)');
   const wide = el.clientWidth > el.clientHeight;
-  const dots = graph.nodes.map((n): Dot => ({ n, r: RADIUS[n.type], x: 0, y: 0, sx: 0, sy: 0, label: n.name.length > 28 ? `${n.name.slice(0, 26).trim()}…` : n.name }));
-  // Without this, d3 would start every dot at 0,0 instead of spreading them out.
-  for (const d of dots) { delete (d as Partial<Dot>).x; delete (d as Partial<Dot>).y; }
-  const dotOf = new Map(dots.map((d) => [d.n.key, d]));
-  forceSimulation(dots)
-    .force('link', forceLink(graph.edges.map((e) => ({ source: dotOf.get(e.artist.key)!, target: dotOf.get(e.to.key)! }))).distance(75).strength(0.35))
-    .force('charge', forceManyBody<Dot>().strength((d) => (d.n.minor ? -60 : -420)))
-    .force('x', forceX().strength(wide ? 0.05 : 0.1)).force('y', forceY().strength(wide ? 0.14 : 0.06))
-    .force('collide', forceCollide<Dot>((d) => (d.n.minor ? d.r + 3 : d.r * 1.4 + 14)))
-    .stop().tick(300);
-
   const svg = select(el);
-  svg.selectAll('*').remove();
-  const lines = svg.append('g').selectAll<SVGLineElement, Edge>('line').data(graph.edges).join('line');
-  const groups = svg.append('g').selectAll<SVGGElement, Dot>('g').data(dots).join('g').on('click', (_ev, d) => onOpen(d.n));
-  groups.each(function (d) {
-    const g = select(this);
-    g.append('title').text(d.n.name);
-    const sym = g.append('g').attr('class', 'sym');
-    const circle = (r: number, fill: string) => sym.append('circle').attr('r', r).attr('fill', fill);
-    circle(24, 'transparent');
-    if (d.n.type === 'record') {
-      circle(24, '#120a09');
-      for (const r of [20, 17, 14]) circle(r, 'none').attr('stroke', '#4a3a37').attr('stroke-width', 0.8);
-      circle(11, '#fff');
-      sym.append('text').attr('class', 'yr').attr('dy', 3).text(d.n.year ?? '');
-    } else circle(d.r, d.n.type === 'person' ? '#ffb7a8' : '#fff');
-    circle(d.r + 4, 'none').attr('class', 'ring');
-    g.append('text').attr('class', 'lab').text(d.label);
-  });
-  const labels = groups.select<SVGTextElement>('.lab').nodes();
+  let dots: Dot[] = [], edges: Edge[] = [], dotOf = new Map<string, Dot>();
+  let lines = svg.append('g').selectAll<SVGLineElement, Edge>('line'), groups = svg.append('g').selectAll<SVGGElement, Dot>('g'), labels: SVGTextElement[] = [];
+
+  /** Lays out these nodes. When growing, dots already on the map stay put and new ones appear around the focus. */
+  function place(keys: Set<string>, grow: boolean) {
+    if (keys.size === dotOf.size && [...keys].every((key) => dotOf.has(key))) return;
+    const old = grow ? dotOf : new Map<string, Dot>(), start = old.get(focus);
+    dots = graph.nodes.filter((n) => keys.has(n.key)).map((n, i) => {
+      const d = { n, r: RADIUS[n.type], sx: 0, sy: 0, label: n.name.length > 28 ? `${n.name.slice(0, 26).trim()}…` : n.name } as Dot;
+      const was = old.get(n.key);
+      if (was) { d.x = d.fx = was.x; d.y = d.fy = was.y; }
+      else if (start) { d.x = start.x + 60 * Math.cos(i * 2.4); d.y = start.y + 60 * Math.sin(i * 2.4); }
+      return d; // without x and y, d3 spreads the dots out itself
+    });
+    dotOf = new Map(dots.map((d) => [d.n.key, d]));
+    edges = graph.edges.filter((e) => keys.has(e.artist.key) && keys.has(e.to.key));
+    forceSimulation(dots)
+      .force('link', forceLink(edges.map((e) => ({ source: dotOf.get(e.artist.key)!, target: dotOf.get(e.to.key)! }))).distance(dots.length < 300 ? 130 : 75).strength(0.35))
+      .force('charge', forceManyBody<Dot>().strength((d) => (d.n.minor ? -60 : -420)))
+      .force('x', forceX(start?.x ?? 0).strength(wide ? 0.05 : 0.1)).force('y', forceY(start?.y ?? 0).strength(wide ? 0.14 : 0.06))
+      .force('collide', forceCollide<Dot>((d) => (d.n.minor ? d.r + 3 : d.r * 1.4 + 14)))
+      .stop().tick(300);
+    // New dots slide out from the one that was clicked.
+    const source = dotOf.get(focus);
+    if (source) for (const d of dots) if (!old.has(d.n.key)) d.from = { x: source.x, y: source.y };
+    placed = performance.now();
+
+    svg.selectAll('*').remove();
+    lines = svg.append('g').selectAll<SVGLineElement, Edge>('line').data(edges).join('line');
+    groups = svg.append('g').selectAll<SVGGElement, Dot>('g').data(dots).join('g').on('click', (_ev, d) => onOpen(d.n));
+    groups.each(function (d) {
+      const g = select(this);
+      g.append('title').text(d.n.name);
+      const sym = g.append('g').attr('class', 'sym');
+      const circle = (r: number, fill: string) => sym.append('circle').attr('r', r).attr('fill', fill);
+      circle(24, 'transparent');
+      if (d.n.type === 'record') {
+        circle(24, '#120a09');
+        for (const r of [20, 17, 14]) circle(r, 'none').attr('stroke', '#4a3a37').attr('stroke-width', 0.8);
+        circle(11, '#fff');
+        sym.append('text').attr('class', 'yr').attr('dy', 3).text(d.n.year ?? '?');
+      } else circle(d.r, d.n.type === 'person' ? '#ffb7a8' : '#fff');
+      circle(d.r + 4, 'none').attr('class', 'ring');
+      g.append('text').attr('class', 'lab').text(d.label);
+    });
+    labels = groups.select<SVGTextElement>('.lab').nodes() as SVGTextElement[];
+  }
 
   let view = zoomIdentity;
   const shown = (n: Node) => showAll || !n.minor || hot.has(n.key);
@@ -50,8 +68,9 @@ export function createMap(el: SVGSVGElement, graph: Graph, onOpen: (n: Node) => 
   function draw() {
     queued = 0;
     const k = Math.max(0.16, Math.min(1.35, view.k)), W = el.clientWidth, boxes: Box[] = [];
+    const time = still.matches ? 1 : Math.min(1, (performance.now() - placed) / 600), left = (1 - time) ** 3; // share of the slide still to go
     for (const d of dots) {
-      d.sx = view.applyX(d.x); d.sy = view.applyY(d.y);
+      d.sx = view.applyX(d.x + ((d.from?.x ?? d.x) - d.x) * left); d.sy = view.applyY(d.y + ((d.from?.y ?? d.y) - d.y) * left);
       // Faded dots don't take label space away from the highlighted ones.
       if (shown(d.n) && (!hot.size || hot.has(d.n.key))) boxes.push([d.sx - d.r * k, d.sy - d.r * k, d.sx + d.r * k, d.sy + d.r * k, d.n.key]);
     }
@@ -68,7 +87,7 @@ export function createMap(el: SVGSVGElement, graph: Graph, onOpen: (n: Node) => 
 
     // Place the most important labels first, and only where they cover nothing. On the whole map, band names may cover dots.
     const free = (b: Box, key: string, overDots: boolean) => b[0] > 2 && b[2] < W - 2 && !boxes.some((o) => o[4] !== key && !(overDots && !o[4].endsWith('_')) && b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1]);
-    const rank = (d: Dot) => (hot.has(d.n.key) ? 0 : 10) + RANK[d.n.type] - Math.min(d.n.links.length, 50) / 100;
+    const rank = (d: Dot) => (d.n.key === focus ? -10 : 0) + (hot.has(d.n.key) ? 0 : 10) + RANK[d.n.type] - Math.min(d.n.links.length, 50) / 100;
     dots.map((d, i) => [d, labels[i]!] as const).sort((a, b) => rank(a[0]) - rank(b[0])).forEach(([d, text]) => {
       const w = d.label.length * 6.9, r = d.r * k + (hot.has(d.n.key) ? 5 : 0);
       let at: [number, number] | null = null;
@@ -78,10 +97,11 @@ export function createMap(el: SVGSVGElement, graph: Graph, onOpen: (n: Node) => 
           if (free(box, d.n.key, !hot.size && d.n.type === 'band')) { at = [dx, dy]; boxes.push(box); break; }
         }
       }
-      if (!at && hot.has(d.n.key) && hot.size < 12) at = [0, r + 14]; // a short route always names every stop
+      if (!at && (d.n.key === focus || (hot.has(d.n.key) && hot.size < 12))) at = [0, r + 14]; // always name the focus, and every stop on a short route
       text.style.display = at ? '' : 'none';
       if (at) { text.setAttribute('x', String(at[0])); text.setAttribute('y', String(at[1])); }
     });
+    if (left) paint();
   }
   const paint = () => { if (!queued) queued = requestAnimationFrame(draw); };
   const zoomer = d3zoom<SVGSVGElement, unknown>().scaleExtent([0.1, 3]).on('zoom', (ev) => { view = ev.transform; paint(); });
@@ -96,7 +116,7 @@ export function createMap(el: SVGSVGElement, graph: Graph, onOpen: (n: Node) => 
     const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
     const k = Math.min(1.5, (W - 2 * Math.min(70, W * 0.17)) / (x1 - x0 || 1), (H - Math.min(160, H * 0.4)) / (y1 - y0 || 1));
     const to = zoomIdentity.translate(W / 2 - (k * (x0 + x1)) / 2, (H - Math.min(60, H * 0.2)) / 2 - (k * (y0 + y1)) / 2).scale(k);
-    if (first || matchMedia('(prefers-reduced-motion:reduce)').matches) svg.call(zoomer.transform, to);
+    if (first || still.matches) svg.call(zoomer.transform, to);
     else svg.transition().duration(600).call(zoomer.transform, to);
     first = false;
   }
@@ -104,7 +124,7 @@ export function createMap(el: SVGSVGElement, graph: Graph, onOpen: (n: Node) => 
   resize.observe(el);
 
   return {
-    highlight(nodes: Set<string>, edges: Set<string>) { hot = nodes; hotEdges = edges; paint(); fit(); },
+    show(keys: Set<string>, nodes: Set<string>, lit: Set<string>, chosen = '', grow = false) { focus = chosen; place(keys, grow); hot = nodes; hotEdges = lit; paint(); fit(); },
     setShowAll(all: boolean) { showAll = all; paint(); if (!hot.size) fit(); },
   };
 }

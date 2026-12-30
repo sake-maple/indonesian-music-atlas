@@ -47,6 +47,15 @@ export function buildGraph(data: GraphData): Graph {
   return { nodes, edges, byKey, edgeByKey: new Map(edges.map((e) => [e.key, e])), albumOf };
 }
 
+/** Acts to start from: the ones with the most records among those that began in the same decade, so no list has to be kept by hand. */
+export function starters(graph: Graph, perDecade = 3): { node: Node; decade: number }[] {
+  const all = graph.nodes.filter((n) => n.type === 'band' || n.type === 'act').flatMap((node) => {
+    const years = node.links.flatMap((e) => (e.link?.main && e.to.year) || []).sort((a, b) => a - b);
+    return years.length < 3 ? [] : [{ node, decade: Math.floor(years[0]! / 10) * 10, records: years.length }];
+  }).sort((a, b) => a.decade - b.decade || b.records - a.records);
+  return all.filter((s, i) => all[i - perDecade]?.decade !== s.decade);
+}
+
 const some = (list: string[], max: number) => (list.length <= max + 1 ? list.join(', ') : `${list.slice(0, max).join(', ')} and ${list.length - max} more`);
 
 /** Goes between the two ends of an edge: "Ade Paloh | is credited with Vocals on | Centralismo". */
