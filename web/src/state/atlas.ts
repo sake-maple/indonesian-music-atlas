@@ -3,7 +3,7 @@ import { computed, reactive, ref, shallowRef } from 'vue';
 import type { Whole } from '../../../src/whole.ts';
 import { get, type ArtistDetail, type Group, type MapData, type Pairs, type ReleaseDetail, type Route, type Start, type Step } from '../lib/api.ts';
 import { keys, stories } from '../lib/stories.ts';
-import { buildGraph, type Graph } from '../map/graph.ts';
+import { buildGraph, type Edge, type Graph } from '../map/graph.ts';
 import { at, connecting, home, PAGES, telling } from './address.ts';
 import { wide } from './screen.ts';
 
@@ -22,8 +22,10 @@ export const problem = ref(''); // this page can't open
 export const searching = ref(false); // for a route
 export const names = reactive(new Map([[2305947, 'God Bless'], [1175876, 'White Shoes And The Couples Company']])); // for the two ends of a route
 
-/** The opening page has no map and takes the full width. It is also what shows when a page can't open. */
-export const front = computed(() => (graph.value ? !(artist.value || release.value || pairs.value || group.value || connecting.value || telling.value || at.value.page === 'about' || (at.value.page === 'map' && whole.value)) : home.value));
+/** The opening page, which is also what shows when a page can't open. */
+const front = computed(() => (graph.value ? !(artist.value || release.value || pairs.value || group.value || telling.value || at.value.page === 'about' || (at.value.page === 'map' && whole.value)) : home.value));
+/** These pages have no map and take the full width. */
+export const full = computed(() => connecting.value || front.value);
 export const opened = computed(() => !!artist.value || !!release.value); // the map shows it and everything next to it
 export const story = computed(() => (at.value.page === 'story' ? stories.find((s) => s.slug === at.value.name) : undefined));
 export const title = computed(() => {
@@ -34,19 +36,19 @@ export const title = computed(() => {
 
 export const key = (s: { type: string; id: number }) => (s.type === 'release' ? `r${graph.value!.albumOf.get(s.id)}` : `a${s.id}`);
 export const between = (a: string, b: string) => graph.value!.edgeByKey.get(`${a}-${b}`) ?? graph.value!.edgeByKey.get(`${b}-${a}`);
-/** The links of a route in order. A main artist who links two guests is there and back on the same link, which needs saying once. */
-export const sentences = computed(() => {
-  const list = steps.value ?? [];
-  return graph.value ? list.slice(1).flatMap((s, i) => between(key(list[i]!), key(s)) ?? []).filter((e, i, all) => e !== all[i - 1]) : [];
+/** The links of a route in order. forward: it runs from the artist to the record or band, not back. */
+export interface Hop { edge: Edge; forward: boolean }
+export const hops = computed<Hop[]>(() => {
+  const keys = graph.value ? (steps.value ?? []).map(key) : [];
+  return keys.slice(1).map((k, i) => { const edge = between(keys[i]!, k)!; return { edge, forward: edge.artist.key === keys[i] }; });
 });
 
 /** What the map draws: this part of the atlas, and what is lit up on it. */
-export const shown = shallowRef<{ graph: Graph; nodes: Set<string>; edges: Set<string>; chosen: string; route: string[] }>();
+export const shown = shallowRef<{ graph: Graph; nodes: Set<string>; edges: Set<string>; chosen: string }>();
 function show(chosen: string) {
-  const g = graph.value!, route = (steps.value ?? []).map(key), nodes = new Set(route), edges = new Set(sentences.value.map((e) => e.key));
-  if (chosen) nodes.add(chosen);
+  const g = graph.value!, nodes = new Set(chosen ? [chosen] : []), edges = new Set<string>();
   for (const e of g.byKey.get(chosen)?.links ?? []) { nodes.add(e.artist.key); nodes.add(e.to.key); edges.add(e.key); }
-  shown.value = { graph: g, nodes, edges, chosen, route };
+  shown.value = { graph: g, nodes, edges, chosen };
 }
 
 let opening: Promise<MapData> | undefined;

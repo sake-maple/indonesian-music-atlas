@@ -1,11 +1,11 @@
 // How the site turns one part of the atlas into dots and lines.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { columns, inSteps, layOut, type Dot } from '../web/src/map/map.ts';
+import { columns, layOut, type Dot } from '../web/src/map/map.ts';
 import { chart } from '../web/src/map/chart.ts';
 import { buildGraph } from '../web/src/map/graph.ts';
 import type { Credit } from '../web/src/lib/api.ts';
-import { listen, songs } from '../web/src/lib/credits.ts';
+import { hop, listen, songs } from '../web/src/lib/credits.ts';
 import { keys, parts, stories } from '../web/src/lib/stories.ts';
 
 test('dots and lines keep what the server knows about the whole atlas', () => {
@@ -88,12 +88,13 @@ test('an act has its records from old to new, then its members', () => {
   assert.deepEqual(dots.filter((d) => d.x).sort((a, b) => a.x - b.x || a.y - b.y).map((d) => d.n.key), ['r3', 'r2', 'r1', 'a2']);
 });
 
-test('a route runs from left to right, and turns back on a second row', () => {
-  const { dots } = record(Array(9).fill(null)), route = dots.map((d) => d.n.key);
-  assert.ok(inSteps(dots, route));
-  const x = dots.map((d) => d.x);
-  assert.ok(x.slice(1, 8).every((v, i) => v > x[i]!) && x[8] === x[7] && x[9]! < x[8]!);
-  assert.ok(!inSteps(dots, route.slice(1))); // somebody who isn't on the route
+test('a route reads as one sentence in both directions', () => {
+  const link = (more: object) => ({ artistId: 1, albumId: 1, main: false, track: false, roles: [], verified: true, edition: null, ...more });
+  assert.deepEqual([true, false].map((way) => hop(null, way)), ['is or was a member of', 'has or had as a member']);
+  assert.deepEqual([true, false].map((way) => hop(link({ main: true }), way)), ['released', 'released by']);
+  assert.deepEqual([true, false].map((way) => hop(link({ roles: ['Bass', 'Performer', 'Drums'] }), way)), ['is credited with Bass, Drums on', 'with Bass, Drums by']);
+  assert.deepEqual([true, false].map((way) => hop(link({ track: true }), way)), ['performed on', 'with a performance by']);
+  assert.equal(hop(link({ roles: ['Vocals', 'Arranged By'] }), false), 'with Vocals, Arranged By');
 });
 
 test('each song has who sings and who writes it, and unclear credits are left out', () => {
