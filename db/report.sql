@@ -1,7 +1,7 @@
 -- Run after a load: compares the new data with last month's, as Markdown. The import keeps last month's in data/previous.jsonl.
 -- For information only: nothing waits for it.
 create temp table old_raw (doc jsonb not null);
-\copy old_raw from program 'cat data/previous.jsonl || true' with (format csv, quote E'\x01', delimiter E'\x02')
+\copy old_raw from program 'cat data/previous.jsonl 2>/dev/null || true' with (format csv, quote E'\x01', delimiter E'\x02')
 
 create temp view canon as select a.id, coalesce(al.artist_id, a.id) as artist_id from artists a left join artist_aliases al on al.alias_id = a.id;
 

@@ -5,7 +5,7 @@ on:
   push:
     branches: [main]
     paths: ['db/**', 'src/whole.ts', 'src/load-map.ts']
-  workflow_dispatch: # the monthly import starts it this way
+  workflow_dispatch: # npm run update starts it this way
 permissions:
   contents: read
 concurrency: publish-data
@@ -24,7 +24,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           if [ -z "$NEON_ADMIN_URL" ]; then echo "::warning::Nothing loaded. The NEON_ADMIN_URL secret is not set."; exit 0; fi
-          if [ -z "$(gh release list --limit 1)" ]; then echo "::warning::Nothing loaded. Run Monthly import first."; exit 0; fi
+          if [ -z "$(gh release list --limit 1)" ]; then echo "::warning::Nothing loaded. Run npm run update on your computer first."; exit 0; fi
           gh release download --pattern atlas-data.tar.gz --dir out
           tar -xzf out/atlas-data.tar.gz
           PGDATABASE="$NEON_ADMIN_URL" npm run --silent db:load

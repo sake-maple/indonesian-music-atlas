@@ -4,14 +4,21 @@ Maps how Indonesian bands, records and people connect, built on Discogs data. It
 
 ## Monthly import
 
-GitHub runs [`import.yml`](.github/workflows/import.yml) on the 3rd of each month, and again on the 6th, 9th and 12th in case the dump is late or a run fails. It reads the [Discogs data dumps](https://data.discogs.com/) while they download, decides who gets in, collects their releases, and compares the result with last month.
+Once a month, a few days after the 1st, run this on your computer:
 
-- **It needs no review.** It saves the data as a [GitHub release](../../releases), with a report of what changed, and puts it online.
-- **A failed run** changes nothing, and GitHub emails you. Losing more than a tenth of the releases also counts as a failure.
+```sh
+npm run update
+```
 
-To run it by hand, use **Actions > Monthly import > Run workflow**.
+It reads the [Discogs data dumps](https://data.discogs.com/) while they download, decides who gets in, collects their releases, loads them into your local database and compares them with last month. If every check passes, it saves the data as a [GitHub release](../../releases) with a report of what changed, and GitHub puts it online.
 
-On your own computer:
+- **It needs no review**, and skipping a month does no harm. For an earlier month, use `npm run update -- 2027-01`.
+- **If it fails**, nothing goes online. Run it again: it skips what is already done. Losing more than a tenth of the releases also counts as a failure.
+- **Set up once:** `brew install gh`, then `gh auth login` with the GitHub account that owns this repo.
+
+It can't run on GitHub itself, because Discogs refuses downloads from GitHub's servers. [`import.yml`](.github/workflows/import.yml) is kept without a schedule, in case that changes.
+
+To import without putting anything online:
 
 ```sh
 npm install
@@ -100,7 +107,7 @@ IDs are Discogs IDs. In a route, `nextVerified` is false when the link to the ne
 [Vercel](https://vercel.com) runs the site and the API (`api/index.ts`, `vercel.json`). [Neon](https://neon.com) runs the database. Both have free plans. Push this repo first, then set them up once:
 
 1. **Neon:** create a project with PostgreSQL 18 in **AWS Singapore**. In its SQL editor, paste `db/reader.sql`, replace the password with a long random one, and run it. This makes `atlas_reader`, a user that can only read.
-2. **GitHub:** in Neon, choose **Connect**, turn connection pooling **off**, and copy the owner's address. In the GitHub repo, open **Settings > Secrets and variables > Actions** and save it as a secret named `NEON_ADMIN_URL`. Then run **Actions > Monthly import > Run workflow**, which also starts **Publish data**.
+2. **GitHub:** in Neon, choose **Connect**, turn connection pooling **off**, and copy the owner's address. In the GitHub repo, open **Settings > Secrets and variables > Actions** and save it as a secret named `NEON_ADMIN_URL`. Then run `npm run update` on your computer.
 3. **Vercel:** import the GitHub repo. Before deploying, add an environment variable named `DATABASE_URL`: Neon's address with connection pooling **on**, for the user `atlas_reader` and its password.
 
 Never put either address in a file or a commit.
