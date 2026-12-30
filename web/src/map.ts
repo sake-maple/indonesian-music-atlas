@@ -4,7 +4,7 @@ import 'd3-transition';
 import { zoom as d3zoom, zoomIdentity } from 'd3-zoom';
 import type { Edge, Graph, Node } from './graph.ts';
 
-export interface Dot extends SimulationNodeDatum { n: Node; r: number; x: number; y: number; sx: number; sy: number; label: string; from?: { x: number; y: number } }
+export interface Dot extends SimulationNodeDatum { n: Node; r: number; x: number; y: number; sx: number; sy: number; label: string; from?: { x: number; y: number }; when?: number; side?: 'left' | 'right' | 'up' }
 type Box = [number, number, number, number, string];
 const RADIUS = { record: 24, band: 13, act: 13, person: 7 };
 const SPOTS = [0.5, 0.55, 0.45, 0.6, 0.4, 0.65, 0.35, 0.7, 0.3, 0.75, 0.25, 0.8, 0.2]; // along a line, from the middle outwards
@@ -28,12 +28,38 @@ function offLines(dots: Dot[], lines: [Dot, Dot][]) {
   }
 }
 
-/** Gives every dot a place. Dots with fx and fy stay where they are. */
+/** One record: its own credits on the left, those from later editions on the right. No line can pass behind anyone. False if it doesn't fit that shape. */
+export function fan(dots: Dot[], edges: Edge[], record: string): boolean {
+  const hub = dots.find((d) => d.n.key === record), late = new Set(edges.filter((e) => e.link?.edition).map((e) => e.artist.key));
+  if (!hub || edges.length !== dots.length - 1 || edges.some((e) => e.to !== hub.n)) return false; // a band and its member, or more than one record
+  const main = new Set(edges.filter((e) => e.link?.main).map((e) => e.artist.key));
+  const people = dots.filter((d) => d !== hub).sort((a, b) => Number(main.has(b.n.key)) - Number(main.has(a.n.key)) || b.n.degree - a.n.degree || a.n.id - b.n.id);
+  let left = people.filter((d) => !late.has(d.n.key)), right = people.filter((d) => late.has(d.n.key));
+  if (!right.length || !left.length) { left = people.slice(0, Math.ceil(people.length / 2)); right = people.slice(left.length); }
+  if (Math.max(left.length, right.length) > 14) return false;
+  hub.x = hub.y = 0;
+  for (const [list, side, x] of [[left, 'left', -230], [right, 'right', 230]] as const) list.forEach((d, i) => { d.x = x; d.y = (i - (list.length - 1) / 2) * 46; d.side = side; });
+  return true;
+}
+
+/** A route from left to right, up and down so the names have room. A long one turns back on a second row. */
+export function inSteps(dots: Dot[], route: string[]): boolean {
+  const ROW = 8, at = new Map([...new Set(route)].map((key, i) => [key, i]));
+  if (at.size < 2 || dots.some((d) => !at.has(d.n.key))) return false;
+  for (const d of dots) {
+    const i = at.get(d.n.key)!, row = Math.floor(i / ROW), down = i % 2;
+    d.x = (row % 2 ? ROW - 1 - (i % ROW) : i % ROW) * 150; d.y = row * 330 + down * 150;
+    if (!down) d.side = 'up';
+  }
+  return true;
+}
+
+/** Gives every dot a place. Dots with fx and fy stay where they are, and dots with a time stand from old to new. */
 export function layOut(dots: Dot[], lines: [Dot, Dot][], wide: boolean, start?: { x: number; y: number }, tidy = true) {
   const simulation = forceSimulation(dots)
     .force('link', forceLink(lines.map(([source, target]) => ({ source, target }))).distance(dots.length < 300 ? 130 : 75).strength(0.35))
     .force('charge', forceManyBody<Dot>().strength((d) => (d.n.minor ? -60 : -420)))
-    .force('x', forceX(start?.x ?? 0).strength(wide ? 0.05 : 0.1)).force('y', forceY(start?.y ?? 0).strength(wide ? 0.14 : 0.06))
+    .force('x', forceX<Dot>((d) => d.when ?? start?.x ?? 0).strength((d) => (d.when === undefined ? (wide ? 0.05 : 0.1) : 0.5))).force('y', forceY(start?.y ?? 0).strength(wide ? 0.14 : 0.06))
     .force('collide', forceCollide<Dot>((d) => (d.n.minor ? d.r + 3 : d.r * 1.4 + 14)))
     .stop().tick(300);
   if (tidy) simulation.force('lines', () => offLines(dots, lines)).alpha(0.3).tick(120);
@@ -42,7 +68,6 @@ export function layOut(dots: Dot[], lines: [Dot, Dot][], wide: boolean, start?: 
 export function createMap(el: SVGSVGElement, onOpen: (n: Node) => void) {
   let hot = new Set<string>(), hotEdges = new Set<string>(), showAll = false, first = true, queued = 0, focus = '', placed = 0;
   const still = matchMedia('(prefers-reduced-motion:reduce)');
-  const wide = el.clientWidth > el.clientHeight;
   const svg = select(el);
   let dots: Dot[] = [], edges: Edge[] = [], dotOf = new Map<string, Dot>();
   let editions = svg.append('g').selectAll<SVGTextElement, Edge>('text');
@@ -50,24 +75,31 @@ export function createMap(el: SVGSVGElement, onOpen: (n: Node) => void) {
 
   const span = (v: number[]) => Math.max(...v) - Math.min(...v) || 1;
   /** Leaves space for names and the buttons, less of it when the map is short. */
-  const room = () => { const W = el.clientWidth || 1, H = el.clientHeight || 1; return [W - 2 * Math.min(70, W * 0.17), H - Math.min(160, H * 0.4)] as const; };
+  const room = () => { const W = el.clientWidth || 1, H = el.clientHeight || 1; return [W - 2 * (dots.some((d) => d.side === 'left') ? Math.min(210, W * 0.3) : Math.min(dots.some((d) => d.side) ? 125 : 70, W * 0.17)), H - Math.min(160, H * 0.4)] as const; };
 
   /** Lays out this part of the atlas. When growing, dots already on the map stay put and new ones appear around the focus. */
-  function place(graph: Graph, grow: boolean) {
+  function place(graph: Graph, grow: boolean, route: string[]) {
     if (graph.nodes.length === dotOf.size && graph.nodes.every((n) => dotOf.has(n.key))) return;
     const old = grow ? dotOf : new Map<string, Dot>(), start = old.get(focus);
     dots = graph.nodes.map((n, i) => {
-      const d = { n, r: RADIUS[n.type], sx: 0, sy: 0, label: n.name.length > 28 ? `${n.name.slice(0, 26).trim()}…` : n.name } as Dot;
+      const d = { n, r: RADIUS[n.type], sx: 0, sy: 0, label: n.name.length > (route.length ? 36 : 28) ? `${n.name.slice(0, route.length ? 34 : 26).trim()}…` : n.name } as Dot;
       const was = old.get(n.key);
-      if (was) { d.x = d.fx = was.x; d.y = d.fy = was.y; }
+      if (was?.side) { d.x = was.x; d.y = was.y; d.from = { x: was.x, y: was.y }; } // the two columns of a record make way
+      else if (was) { d.x = d.fx = was.x; d.y = d.fy = was.y; }
       else if (start) { d.x = start.x + 60 * Math.cos(i * 2.4); d.y = start.y + 60 * Math.sin(i * 2.4); }
       return d; // without x and y, d3 spreads the dots out itself
     });
     dotOf = new Map(dots.map((d) => [d.n.key, d]));
     edges = graph.edges;
-    layOut(dots, edges.map((e) => [dotOf.get(e.artist.key)!, dotOf.get(e.to.key)!]), wide, start);
-    // A map of acts only has many names, so it fills the space. Stretching never brings a dot closer to a line.
-    if (dots.length > 2 && !dots.some((d) => d.n.type === 'record')) {
+    if (!(route.length ? inSteps(dots, route) : !old.size && fan(dots, edges, focus))) {
+      // With nothing opened, the records stand in order of year, and people near theirs.
+      const records = focus ? [] : dots.filter((d) => d.n.type === 'record').sort((a, b) => (a.n.year ?? 9999) - (b.n.year ?? 9999) || a.n.id - b.n.id);
+      records.forEach((d, i) => { d.when = (i - (records.length - 1) / 2) * 190; });
+      if (records.length) for (const d of dots) if (d.n.type !== 'record') { const own = d.n.links.flatMap((e) => dotOf.get(e.to.key)?.when ?? []); if (own.length) d.when = own.reduce((a, b) => a + b, 0) / own.length; }
+      layOut(dots, edges.map((e) => [dotOf.get(e.artist.key)!, dotOf.get(e.to.key)!]), el.clientWidth > el.clientHeight, start);
+    }
+    // With nothing opened, the map fills the space. Stretching never brings a dot closer to a line.
+    if (dots.length > 2 && !focus && !route.length) {
       const wide = span(dots.map((d) => d.x)), high = span(dots.map((d) => d.y)), [W, H] = room(), by = W / H / (wide / high);
       for (const d of dots) if (by > 1) d.x *= by; else d.y /= by;
     }
@@ -129,7 +161,8 @@ export function createMap(el: SVGSVGElement, onOpen: (n: Node) => void) {
       const w = d.label.length * 6.9, r = d.r * k + (hot.has(d.n.key) ? 5 : 0);
       let at: [number, number] | null = null;
       if (shown(d.n) && (!hot.size || hot.has(d.n.key))) {
-        for (const [dx, dy] of [[0, r + 14], [0, -r - 5], [r + 6 + w / 2, 4], [-r - 6 - w / 2, 4]] as [number, number][]) {
+        const under = [0, r + 14], over = [0, -r - 5], right = [r + 6 + w / 2, 4], left = [-r - 6 - w / 2, 4];
+        for (const [dx, dy] of (d.side === 'left' ? [left, under, over, right] : d.side === 'right' ? [right, under, over, left] : d.side === 'up' ? [over, under, right, left] : [under, over, right, left]) as [number, number][]) {
           const box: Box = [d.sx + dx - w / 2, d.sy + dy - 12, d.sx + dx + w / 2, d.sy + dy + 4, `${d.n.key}_`];
           if (free(box, d.n.key, !hot.size && d.n.type === 'band')) { at = [dx, dy]; boxes.push(box); break; }
         }
@@ -178,7 +211,7 @@ export function createMap(el: SVGSVGElement, onOpen: (n: Node) => void) {
   resize.observe(el);
 
   return {
-    show(graph: Graph, nodes: Set<string>, lit: Set<string>, chosen = '', grow = false) { focus = chosen; place(graph, grow); hot = nodes; hotEdges = lit; paint(); fit(); },
+    show(graph: Graph, nodes: Set<string>, lit: Set<string>, chosen = '', grow = false, route: string[] = []) { focus = chosen; place(graph, grow, route); hot = nodes; hotEdges = lit; paint(); fit(); },
     setShowAll(all: boolean) { showAll = all; paint(); if (!hot.size) fit(); },
   };
 }

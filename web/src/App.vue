@@ -155,7 +155,7 @@ function highlight(chosen: string) {
   const g = graph.value!, nodes = new Set((steps.value ?? []).map(key)), edges = new Set(sentences.value.map((e) => e.key));
   if (chosen) nodes.add(chosen);
   for (const e of g.byKey.get(chosen)?.links ?? []) { nodes.add(e.artist.key); nodes.add(e.to.key); edges.add(e.key); }
-  map?.show(g, nodes, edges, chosen, opened.value.length > 1);
+  map?.show(g, nodes, edges, chosen, opened.value.length > 1, (steps.value ?? []).map(key));
 }
 
 /** One sentence per link: an artist on a record, or a member of a band. A main artist who links two guests is there and back on the same link, which needs saying once. */
@@ -240,7 +240,7 @@ onMounted(() => {
 
 <template>
   <header>
-    <div class="name">
+    <div class="brand">
       <h1>Indonesian Music Atlas</h1>
       <a class="by" href="#/about">Made by 「ＲＩＣＫ」</a>
     </div>
@@ -266,7 +266,7 @@ onMounted(() => {
   <p v-if="home" class="pitch">See who played on whose record</p>
   <p v-else-if="chosenGroup" class="pitch">{{ chosenGroup.name }}: who links to whom</p>
 
-  <div class="map" :class="{ less: !home && !chosenGroup && at.page !== 'map' }">
+  <div class="map" :class="{ less: !home && !chosenGroup && at.page !== 'map', listed: connecting || release }">
     <canvas v-if="at.page === 'map' && whole" ref="canvas" role="img" aria-label="Map of every act. Search above for the same acts as text."></canvas>
     <svg v-show="at.page !== 'map'" ref="svg" role="img" aria-label="Map of records, bands and people. The panel holds the same information as text."></svg>
     <div class="tools">
@@ -414,6 +414,7 @@ onMounted(() => {
         <button v-if="pairs.pairs.length < pairs.total" class="go alt" @click="readPairs(pairs)">Show more ({{ pairs.pairs.length }} of {{ pairs.total }})</button>
       </section>
       <section v-if="release">
+        <i class="sleeve" aria-hidden="true">{{ release.year ?? '?' }}</i>
         <h2>{{ release.title }}</h2>
         <p class="small">
           {{ [release.year, release.country, release.formats.join(' + ')].filter(Boolean).join(' · ') }} ·
@@ -429,8 +430,8 @@ onMounted(() => {
           <a v-for="t in release.genres" :key="`g${t}`" :href="tagLink('genre', t)">{{ t }}</a>
           <a v-for="t in release.styles" :key="`s${t}`" :href="tagLink('style', t)">{{ t }}</a>
         </nav>
-        <p v-if="lateCredits" class="small">A year on a line means the person is only credited from that edition on.</p>
-        <ul class="rows">
+        <p v-if="lateCredits && wide" class="small">A year on a line means the person is only credited from that edition on.</p>
+        <ul class="rows rail">
           <li v-for="c in people" :key="c[0]!.artistId ?? c[0]!.name">
             <a v-if="c[0]!.artistId" :href="`#/artist/${c[0]!.artistId}`">{{ c[0]!.name }}</a><b v-else>{{ c[0]!.name }}</b>
             {{ ' ' }}<span v-if="unsure(c)" class="unsure-tag">Unverified</span>
@@ -440,7 +441,7 @@ onMounted(() => {
         </ul>
         <template v-if="elsewhere.length">
           <h2>Only credited on other versions</h2>
-          <ul class="rows">
+          <ul class="rows rail">
             <li v-for="e in elsewhere" :key="e.key">
               <a :href="link(e.artist)">{{ e.artist.name }}</a>
               {{ ' ' }}<span v-if="!e.link!.verified" class="unsure-tag">Unverified</span>
