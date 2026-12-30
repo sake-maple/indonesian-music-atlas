@@ -12,7 +12,7 @@ end $$;
 
 insert into releases
 select (doc->>'id')::int, (doc->>'masterId')::int, doc->>'title', (doc->>'year')::smallint, doc->>'released', doc->>'country',
-       array(select jsonb_array_elements_text(doc->'formats'))
+       array(select jsonb_array_elements_text(doc->'formats')), array(select jsonb_array_elements_text(doc->'genres')), array(select jsonb_array_elements_text(doc->'styles'))
 from raw;
 
 insert into source select doc->>'month' from raw_source;

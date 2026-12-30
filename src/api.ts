@@ -6,6 +6,10 @@ const idParams = { type: 'object', required: ['id'], properties: { id } } as con
 
 // Every query reads visible releases only, and shows duplicate profiles as one person.
 
+// Discogs files self-released records under "Not On Label", which is not a label to browse.
+const REAL_LABEL = `l.name not like 'Not On Label%'`;
+const LABEL_NAME = `regexp_replace(l.name, '\\s\\(\\d+\\)$', '')`;
+
 const SEARCH = `
 with names as (
   select coalesce(al.artist_id, c.artist_id) as id, n.name
@@ -20,6 +24,9 @@ with names as (
   where n.id in (select artist_id from links) group by a.id
   union all
   select 'release', r.id, r.title, r.year, s.score from releases r join albums al on al.album_id = r.id and al.release_id = r.id, lateral (select ${score('r.title')}) s(score)
+  union all
+  select 'label', l.id, n.name, null, s.score from labels l, lateral (select ${LABEL_NAME}) n(name), lateral (select ${score('n.name')}) s(score)
+  where ${REAL_LABEL} and l.id in (select label_id from release_labels join visible_releases v on v.id = release_id)
 )
 select type, id, name, year from scored where score >= 0.4 order by score desc, name, id limit 20`;
 
@@ -116,10 +123,27 @@ select json_build_object('id', a.id, 'name', a.display_name) as a, json_build_ob
 from possible_duplicates d join artists a on a.id = d.a_id join artists b on b.id = d.b_id order by a.display_name, b.display_name, a.id, b.id`;
 
 // Everything the map draws, one entry per album.
+// to_jsonb reads genres and styles without failing on a database that was loaded before they existed.
 const GRAPH_ALBUMS = `
-select r.id, r.title, al.compilation, (select min(x.year) from albums v join releases x on x.id = v.release_id where v.album_id = r.id) as year,
-  (select json_agg(v.release_id order by v.release_id) from albums v where v.album_id = r.id) as versions
-from albums al join releases r on r.id = al.release_id where al.album_id = al.release_id order by r.id`;
+with al as materialized (
+  select * from albums
+), versions as (
+  select al.album_id, min(x.year) as year, json_agg(x.id order by x.id) as versions
+  from al join releases x on x.id = al.release_id group by 1
+), tags as (
+  select al.album_id, json_agg(distinct t.name) filter (where t.kind = 'genres') as genres, json_agg(distinct t.name) filter (where t.kind = 'styles') as styles
+  from al join releases x on x.id = al.release_id, lateral (
+    select k.kind, jsonb_array_elements_text(to_jsonb(x)->k.kind) as name from (values ('genres'), ('styles')) k(kind)) t group by 1
+), labelled as (
+  select al.album_id, json_agg(distinct rl.label_id) as labels from al join release_labels rl using (release_id) join labels l on l.id = rl.label_id where ${REAL_LABEL} group by 1
+)
+select r.id, r.title, al.compilation, v.year, v.versions, coalesce(t.genres, '[]') as genres, coalesce(t.styles, '[]') as styles, coalesce(l.labels, '[]') as labels
+from al join releases r on r.id = al.release_id join versions v on v.album_id = r.id
+left join tags t on t.album_id = r.id left join labelled l on l.album_id = r.id where al.album_id = al.release_id order by r.id`;
+
+const GRAPH_LABELS = `
+select l.id, ${LABEL_NAME} as name from labels l
+where ${REAL_LABEL} and l.id in (select label_id from release_labels join visible_releases v on v.id = release_id) order by l.id`;
 
 const GRAPH_LINKS = `
 select a.id as "artistId", a.display_name as name, al.album_id as "albumId", bool_or(c.kind = 'main') as main, bool_or(c.kind = 'track') as track,
@@ -152,8 +176,8 @@ export function buildApi(db: Pool, opts: FastifyServerOptions = {}) {
   app.get('/duplicates', async () => ({ pairs: (await db.query(DUPLICATES)).rows }));
 
   app.get('/graph', async () => {
-    const [albums, links, bands, members, source] = await Promise.all([GRAPH_ALBUMS, GRAPH_LINKS, GRAPH_BANDS, `${memberships('links')} order by 1, 2`, 'select month from source'].map((sql) => db.query(sql)));
-    return { month: source!.rows[0]?.month ?? null, albums: albums!.rows, links: links!.rows, bands: bands!.rows, members: members!.rows };
+    const [albums, labels, links, bands, members, source] = await Promise.all([GRAPH_ALBUMS, GRAPH_LABELS, GRAPH_LINKS, GRAPH_BANDS, `${memberships('links')} order by 1, 2`, 'select month from source'].map((sql) => db.query(sql)));
+    return { month: source!.rows[0]?.month ?? null, albums: albums!.rows, labels: labels!.rows, links: links!.rows, bands: bands!.rows, members: members!.rows };
   });
 
   // An empty list means the two are not connected.

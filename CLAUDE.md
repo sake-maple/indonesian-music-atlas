@@ -33,7 +33,7 @@ Node 22.18+ runs the TypeScript directly, so there is no build step. Use only er
   - [x] 2. Band members on the map and in Connect
   - [x] 3. New map and opening page: start from an act and grow by clicking. The opening acts are picked by decade, not by hand. Whole map stays, to show at a glance how big and connected the scene is
   - [x] 4. Eras: browse by decade, using the earliest year of any version. 78% of Indonesian releases have a year
-  - [ ] 5. Genres, styles and labels as more ways in
+  - [x] 5. Genres, styles and labels as more ways in. Discogs' "Not On Label" entries are left out, because they mean self-released
   - [ ] 6. Every act that looks Indonesian, about 10,200 with 22,900 albums. Starting rule: at least half of their releases came out in Indonesia, then Discogs profiles, then exceptions. Needs new data storage, since `data/releases.jsonl` would near GitHub's 100 MB file limit, and an indexed `db/duplicates.sql`
   - Later: cities, stories, listening links. Discogs lacks them, so they need work by hand
 
@@ -51,6 +51,7 @@ Node 22.18+ runs the TypeScript directly, so there is no build step. Use only er
 - Acts in `data/follow.json` are followed to every label and country, which includes reissues such as the Demajors LPs. The list holds Aksara's Indonesian acts, plus 36 Indonesian acts that were already in the atlas as guests, on a track or in the credits (step 6, stage 1). Other credited people and guests are not followed. rumahsakit's 1997 debut is out of this version.
 - Prototype credits that Discogs lacks are kept with `source = 'manual'` and `verified = false`.
 - Possible duplicates are flagged, never merged automatically. The owner doesn't want to fix data by hand, so nothing may wait for a review. Fixes belong on Discogs first.
+- Merging updates the site before the database, so new API code must also work on the old tables for a few minutes. See `to_jsonb` in `src/api.ts`.
 - Each load rebuilds every table, so manual fixes belong in `db/manual.sql`, never in the database itself.
 
 - The data comes from the monthly dumps, not the Discogs API: the API terms forbid showing data more than six hours old.

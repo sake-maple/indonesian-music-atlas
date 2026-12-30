@@ -7,6 +7,7 @@ do $$ begin
   assert not exists (select from links l join artist_aliases x on x.alias_id = l.artist_id), 'an alias is in links';
   assert (select count(*) from source) = 1, 'data/source.json should hold one month';
   assert exists (select from artists where is_band), 'no band members found';
+  assert exists (select from releases where genres <> '{}') and exists (select from releases where styles <> '{}'), 'no genres or styles found';
   assert exists (select from name_variations) and exists (select from discogs_aliases), 'no name variations or aliases found';
   assert exists (select from visible_releases) and (select count(*) from visible_releases) < (select count(*) from releases), 'hiding foreign releases did not work';
 end $$;

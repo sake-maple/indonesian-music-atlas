@@ -70,7 +70,7 @@ Then open http://localhost:5173. `npm run web:build` makes the production files 
 
 | Request | Returns |
 | --- | --- |
-| `/search?q=narotama` | Up to 20 artists and albums, including misspelled names |
+| `/search?q=narotama` | Up to 20 artists, albums and labels, including misspelled names |
 | `/artists/3867211` | An artist, with every release and role |
 | `/releases/5224981` | A release, with its credits and other versions |
 | `/route?from=6867973&to=7240217` | The shortest route between two artists, through records and band members. `steps` is empty if there is none. Add `&skipCompilations=true` to avoid compilations |

@@ -32,7 +32,11 @@ before(async () => {
     update artists set in_band = true where id = 3;
     insert into members values (1,6,'Citra Lama'),(1,3,'Citra'),(1,77,'Not Credited (2)');
     insert into releases (id, master_id, title, formats) values (1,10,'Satu','{CD}'),(2,null,'Dua','{CD}'),(3,null,'Tiga','{CD}'),(4,null,'Empat','{CD}'),(5,null,'Lima','{CD}'),(6,10,'Satu','{Cassette}');
+    update releases set genres = '{Rock}', styles = '{Punk}' where id = 1;
+    update releases set genres = '{Pop,Rock}' where id = 6;
+    insert into labels values (3,'Rekaman (2)'),(4,'Not On Label (Ana Self-released)');
     insert into release_labels select id, 1, 'AK' from releases;
+    insert into release_labels values (1,3,'R'),(1,4,'none');
     insert into release_companies values (3,2,'Distributed By');
     insert into credits (release_id, artist_id, credited_as, kind, role, verified) values
       (1,1,'Ana','main',null,true),(1,2,'Budi N.','credit','Drums',true),
@@ -115,6 +119,20 @@ test('graph has one entry per album, merges aliases and leaves out hidden releas
   assert.deepEqual(albums.map((a: any) => [a.id, a.versions, a.compilation]), [[1, [1, 6], false], [2, [2], true], [3, [3], false], [4, [4], true]]);
   assert.deepEqual(links.map((l: any) => `${l.artistId}-${l.albumId}`), ['1-1', '2-1', '2-2', '3-2', '3-3', '4-3', '5-4']);
   assert.deepEqual(links[1], { artistId: 2, name: 'Budi Narottama', albumId: 1, main: false, track: false, roles: ['Drums'], verified: true });
+});
+
+test('an album has the genres, styles and labels of all its versions, without the self-released label', async () => {
+  const { albums, labels } = (await get('/graph')).body;
+  assert.deepEqual([albums[0].genres, albums[0].styles, albums[0].labels], [['Pop', 'Rock'], ['Punk'], [1, 3]]);
+  assert.deepEqual([albums[1].genres, albums[1].styles], [[], []]);
+  assert.deepEqual(labels, [{ id: 1, name: 'Label' }, { id: 3, name: 'Rekaman' }]);
+  assert.deepEqual((await get('/search?q=rekaman')).body.results.map((r: any) => [r.type, r.id, r.name]), [['label', 3, 'Rekaman']]);
+  assert.deepEqual((await get('/search?q=self-released')).body.results, []);
+});
+
+test('the site keeps working on a database loaded before genres existed', async () => {
+  await db.query('alter table releases rename column genres to genres_old');
+  try { assert.deepEqual((await get('/graph')).body.albums[0].genres, []); } finally { await db.query('alter table releases rename column genres_old to genres'); }
 });
 
 test('bad input is 400 and hidden or unknown IDs are 404', async () => {
