@@ -131,6 +131,11 @@ const listening = computed(() => {
   if (release.value) return listen(release.value.credits.find((c) => c.kind === 'main' && c.artistId)?.name ?? '', release.value.title);
   return artist.value?.releases.some((r) => r.credits.some((c) => c.kind !== 'credit')) ? listen(artist.value.name) : [];
 });
+const lateCredits = computed(() => !!release.value && !!graph.value?.byKey.get(key({ type: 'release', id: release.value.id }))?.links.some((e) => e.link?.edition));
+/** Set when only a later edition of a record credits this artist. */
+const editionOf = (album: number) => (artist.value && between(`a${artist.value.id}`, `r${album}`)?.link?.edition) || 0;
+/** The year on the map, so a reissue credit doesn't make a record look new. */
+const yearOf = (w: { id: number; year: number | null }) => graph.value?.byKey.get(`r${w.id}`)?.year ?? w.year;
 const unsure = (credits: Credit[]) => credits.every((c) => !c.verified);
 
 const q = ref('');
@@ -228,6 +233,7 @@ onMounted(() => {
             <li v-for="e in sentences" :key="e.key">
               <a :href="link(e.artist)">{{ e.artist.name }}</a> {{ phrase(e.link) }} <a :href="link(e.to)">{{ e.to.name }}</a>
               {{ ' ' }}<span v-if="e.link && !e.link.verified" class="unsure-tag">Unverified</span>
+              <span v-if="e.link?.edition" class="unsure-tag">From the {{ e.link.edition }} edition</span>
             </li>
           </ol>
         </template>
@@ -294,8 +300,9 @@ onMounted(() => {
         <p v-if="onMap < works.length" class="small">The map shows {{ onMap }} of {{ works.length }} records. All of them are listed here.</p>
         <ul class="rows">
           <li v-for="w in works" :key="w.id">
-            <a :href="`#/release/${w.id}`">{{ w.title }}</a>{{ w.year ? `, ${w.year}` : '' }}
+            <a :href="`#/release/${w.id}`">{{ w.title }}</a>{{ yearOf(w) ? `, ${yearOf(w)}` : '' }}
             {{ ' ' }}<span v-if="unsure(w.credits)" class="unsure-tag">Unverified</span>
+            <span v-if="editionOf(w.id)" class="unsure-tag">From the {{ editionOf(w.id) }} edition</span>
             <span class="small">{{ roles(w.credits) }}</span>
           </li>
         </ul>
@@ -331,6 +338,7 @@ onMounted(() => {
           <summary>{{ release.versions.length }} other {{ release.versions.length === 1 ? 'version' : 'versions' }}</summary>
           <ul><li v-for="v in release.versions" :key="v.id"><a :href="`#/release/${v.id}`">{{ [v.country, v.year].filter(Boolean).join(', ') || 'Unknown country' }}</a> {{ v.formats.join(' + ') }}</li></ul>
         </details>
+        <p v-if="lateCredits" class="small">A year on a line means the person is only credited from that edition on.</p>
         <ul class="rows">
           <li v-for="c in people" :key="c[0]!.artistId ?? c[0]!.name">
             <a v-if="c[0]!.artistId" :href="`#/artist/${c[0]!.artistId}`">{{ c[0]!.name }}</a><b v-else>{{ c[0]!.name }}</b>

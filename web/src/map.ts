@@ -15,6 +15,7 @@ export function createMap(el: SVGSVGElement, onOpen: (n: Node) => void) {
   const wide = el.clientWidth > el.clientHeight;
   const svg = select(el);
   let dots: Dot[] = [], edges: Edge[] = [], dotOf = new Map<string, Dot>();
+  let editions = svg.append('g').selectAll<SVGTextElement, Edge>('text');
   let lines = svg.append('g').selectAll<SVGLineElement, Edge>('line'), groups = svg.append('g').selectAll<SVGGElement, Dot>('g'), labels: SVGTextElement[] = [];
 
   const span = (v: number[]) => Math.max(...v) - Math.min(...v) || 1;
@@ -52,6 +53,7 @@ export function createMap(el: SVGSVGElement, onOpen: (n: Node) => void) {
 
     svg.selectAll('*').remove();
     lines = svg.append('g').selectAll<SVGLineElement, Edge>('line').data(edges).join('line');
+    editions = svg.append('g').selectAll<SVGTextElement, Edge>('text').data(edges.filter((e) => e.link?.edition)).join('text').attr('class', 'edition').attr('dy', 4).text((e) => e.link!.edition);
     groups = svg.append('g').selectAll<SVGGElement, Dot>('g').data(dots).join('g').on('click', (_ev, d) => onOpen(d.n));
     groups.each(function (d) {
       const g = select(this);
@@ -106,9 +108,17 @@ export function createMap(el: SVGSVGElement, onOpen: (n: Node) => void) {
           if (free(box, d.n.key, !hot.size && d.n.type === 'band')) { at = [dx, dy]; boxes.push(box); break; }
         }
       }
-      if (!at && (d.n.key === focus || (hot.has(d.n.key) && hot.size < 12))) at = [0, r + 14]; // always name the focus, and every stop on a short route
+      if (!at && (d.n.key === focus || (hot.has(d.n.key) && hot.size < 12))) { at = [0, r + 14]; boxes.push([d.sx - w / 2, d.sy + r + 2, d.sx + w / 2, d.sy + r + 18, `${d.n.key}_`]); } // always name the focus, and every stop on a short route
       text.style.display = at ? '' : 'none';
       if (at) { text.setAttribute('x', String(at[0])); text.setAttribute('y', String(at[1])); }
+    });
+    // The year on a line: this credit is from a later edition than the record's own year. Left out where it would cover something.
+    editions.each(function (e) {
+      const a = dotOf.get(e.artist.key)!, b = dotOf.get(e.to.key)!, x = (a.sx + b.sx) / 2, y = (a.sy + b.sy) / 2, box: Box = [x - 16, y - 8, x + 16, y + 8, `${e.key}_`];
+      const fits = hotEdges.has(e.key) && shown(e.artist) && shown(e.to) && free(box, e.key, false);
+      if (fits) boxes.push(box);
+      this.setAttribute('x', String(x)); this.setAttribute('y', String(y));
+      this.style.display = fits ? '' : 'none';
     });
     if (left) paint();
   }

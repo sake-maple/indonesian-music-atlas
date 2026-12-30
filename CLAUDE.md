@@ -59,6 +59,7 @@ Node 22.18+ runs the TypeScript directly, so there is no build step. Use only er
 - `main` is the live site. Make every change on a short-lived branch and merge it by pull request, never commit to `main` directly. There is no `develop` branch. See "Make a change" in the README.
 - `data/` holds the imported files, which Git ignores. `test/data/` is a small part of the real data from before the whole scene, kept for the tests.
 - Read `links`, not `credits`, for who is on what: it merges duplicate profiles and leaves out placeholders.
+- Versions of an album are one disc, so a credit that only a later edition has carries that edition's year (`edition` on a map link). Connect avoids those credits unless there is no other way: a 2024 reissue's designer didn't work with the 1977 band.
 - Prototype credits that Discogs lacks are kept with `source = 'manual'` and `verified = false`.
 - Possible duplicates are flagged, never merged automatically. The owner doesn't want to fix data by hand, so nothing may wait for a review. Fixes belong on Discogs first.
 - Merging updates the site before the database, so new API code must also work on the old tables for a few minutes.

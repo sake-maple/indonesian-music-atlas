@@ -104,11 +104,13 @@ lateral (select coalesce(x.artist_id, m.band_id) as id) b, lateral (select coale
 where b.id <> p.id and b.id in (select artist_id from ${shown}) and p.id in (select artist_id from ${shown})`;
 
 // The links of one or more dots. Artists are positive and releases negative, so both fit one list.
-// $1: the dots, $2: leave out compilations.
+// $1: the dots, $2: leave out compilations, $3: leave out people only credited on a later edition, such as a reissue's designer.
+const ORIGINAL = `(not $3::boolean or (select min(e.year) >= min(e.year) filter (where k.artist_id is not null) or bool_or(e.year is null and k.artist_id is not null)
+  from albums v join releases e on e.id = v.release_id left join links k on k.release_id = v.release_id and k.artist_id = l.artist_id where v.album_id = al.album_id) is not false)`;
 const NEXT = `
-select l.artist_id as a, -l.release_id as b, l.verified from links l join albums al using (release_id) where l.artist_id = any($1::int[]) and not ($2::boolean and al.compilation)
+select l.artist_id as a, -l.release_id as b, l.verified from links l join albums al using (release_id) where l.artist_id = any($1::int[]) and not ($2::boolean and al.compilation) and ${ORIGINAL}
 union all
-select -l.release_id, l.artist_id, l.verified from links l join albums al using (release_id) where l.release_id in (select -n from unnest($1::int[]) n where n < 0) and not ($2 and al.compilation)
+select -l.release_id, l.artist_id, l.verified from links l join albums al using (release_id) where l.release_id in (select -n from unnest($1::int[]) n where n < 0) and not ($2 and al.compilation) and ${ORIGINAL}
 union all
 select e.a, e.b, true from (${memberships('links')}) m, lateral (values (m."bandId", m."memberId"), (m."memberId", m."bandId")) e(a, b) where e.a = any($1)`;
 
@@ -118,16 +120,16 @@ from unnest($1::int[]) with ordinality n(id, place) left join artists a on a.id 
 
 interface Stop { type: string; id: number; name: string; year: number | null; nextVerified: boolean | null }
 
-/** The shortest route between two artists. Searches from both ends, always the smaller side, until the two meet. */
-async function findRoute(db: Pool, from: number, to: number, skipCompilations: boolean): Promise<Stop[]> {
+/** The shortest route between two artists, through original credits if it can. Searches from both ends, always the smaller side, until the two meet. */
+async function findRoute(db: Pool, from: number, to: number, skipCompilations: boolean, originals = true): Promise<Stop[]> {
   const sides = [from, to].map((id) => ({ steps: new Map([[id, 0]]), edge: [id], depth: 0 }));
   let meet = from === to ? [from] : [];
   while (!meet.length) {
     const [near, far] = sides[0]!.edge.length <= sides[1]!.edge.length ? [sides[0]!, sides[1]!] : [sides[1]!, sides[0]!];
-    const { rows } = await db.query(`select distinct b from (${NEXT}) n`, [near.edge, skipCompilations]);
+    const { rows } = await db.query(`select distinct b from (${NEXT}) n`, [near.edge, skipCompilations, originals]);
     near.depth++;
     near.edge = rows.map((r) => r.b as number).filter((id) => !near.steps.has(id));
-    if (!near.edge.length) return [];
+    if (!near.edge.length) return originals ? findRoute(db, from, to, skipCompilations, false) : [];
     for (const id of near.edge) near.steps.set(id, near.depth);
     meet = near.edge.filter((id) => far.steps.has(id));
   }
@@ -137,7 +139,7 @@ async function findRoute(db: Pool, from: number, to: number, skipCompilations: b
     const path: { id: number; verified: boolean }[] = [];
     for (let id = middle, depth = steps.get(id)!; depth > 0; depth--) {
       const closer = [...steps].filter(([, d]) => d === depth - 1).map(([n]) => n);
-      const { rows } = await db.query(`select b, verified from (${NEXT}) n where b = any($3::int[]) order by verified desc, abs(b) limit 1`, [[id], skipCompilations, closer]);
+      const { rows } = await db.query(`select b, verified from (${NEXT}) n where b = any($4::int[]) order by verified desc, abs(b) limit 1`, [[id], skipCompilations, originals, closer]);
       path.push({ id: rows[0].b, verified: rows[0].verified });
       id = rows[0].b;
     }
@@ -154,6 +156,7 @@ from possible_duplicates d join artists a on a.id = d.a_id join artists b on b.i
 
 // What the map draws, one entry per album. $1: artists and $2: releases to show, or null for the whole map.
 // $3: also show everything linked to them, but at most 40 records of one artist, those that lead furthest first.
+// edition: the year of the first version that credits the artist, when the album is older than that.
 // The kind and number of links of an artist count the whole atlas, not just this part.
 const MAP = `
 with member as materialized (${memberships('links')}
@@ -182,8 +185,11 @@ with member as materialized (${memberships('links')}
   select id as profile, id from shown_artists union all select alias_id, artist_id from artist_aliases where artist_id in (select id from shown_artists)
 ), credited as materialized (
   select p.id as artist_id, al.album_id, bool_or(c.kind = 'main') as main, bool_or(c.kind = 'track') as track,
-         coalesce(array_agg(distinct c.role) filter (where c.role is not null), '{}') as roles, bool_or(c.verified) as verified
-  from profiles p join credits c on c.artist_id = p.profile join albums al on al.release_id = c.release_id group by 1, 2
+         coalesce(array_agg(distinct c.role) filter (where c.role is not null), '{}') as roles, bool_or(c.verified) as verified,
+         case when not bool_or(r.year is null) then min(r.year) end as year
+  from profiles p join credits c on c.artist_id = p.profile join albums al on al.release_id = c.release_id join releases r on r.id = c.release_id group by 1, 2
+), first_year as (
+  select al.album_id, min(r.year) as first from albums al join releases r on r.id = al.release_id where al.album_id in (select id from shown_albums) group by 1
 ), links_of as (
   select artist_id as id, count(*) as links, bool_or(main) as main, bool_or(track) as track from credited group by 1
 ), bands_of as (
@@ -199,8 +205,9 @@ select
   (select coalesce(json_agg(json_build_object('id', a.id, 'name', a.display_name, 'links', l.links + coalesce(b.links, 0),
      'type', ${KIND('p.is_band', 'p.in_band', 'l.main', 'l.track')}) order by a.id), '[]')
    from links_of l join artists a using (id) join profile p using (id) left join bands_of b using (id)) as artists,
-  (select coalesce(json_agg(json_build_object('artistId', artist_id, 'albumId', album_id, 'main', main, 'track', track, 'roles', roles, 'verified', verified) order by artist_id, album_id), '[]')
-   from credited where album_id in (select id from shown_albums)) as links,
+  (select coalesce(json_agg(json_build_object('artistId', artist_id, 'albumId', album_id, 'main', main, 'track', track, 'roles', roles, 'verified', verified,
+     'edition', case when year > first then year end) order by artist_id, album_id), '[]')
+   from credited join first_year using (album_id)) as links,
   (select coalesce(json_agg(m order by m."bandId", m."memberId"), '[]') from member m
    where m."bandId" in (select id from shown_artists) and m."memberId" in (select id from shown_artists)) as members`;
 

@@ -1,7 +1,8 @@
 export interface Album { id: number; title: string; year: number | null; versions: number[] }
 /** links counts the whole atlas, not just the part on the map. */
 export interface Artist { id: number; name: string; type: 'band' | 'act' | 'person'; links: number }
-export interface Link { artistId: number; albumId: number; main: boolean; track: boolean; roles: string[]; verified: boolean }
+/** edition: the year of a later version, such as a reissue, when no earlier one credits the artist. */
+export interface Link { artistId: number; albumId: number; main: boolean; track: boolean; roles: string[]; verified: boolean; edition: number | null }
 export interface MapData { albums: Album[]; artists: Artist[]; links: Link[]; members: { bandId: number; memberId: number }[] }
 export interface Named { id: number; name: string }
 export interface Start { month: string | null; decades: { decade: number | null; records: number }[]; genres: string[]; starts: (Named & { decade: number })[]; map: MapData }
