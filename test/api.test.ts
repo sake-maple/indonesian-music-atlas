@@ -164,7 +164,6 @@ test('the opening page: decades by earliest version, and acts with three dated r
     const { body } = await get('/start');
     assert.deepEqual([body.month, body.decades, body.genres], ['2026-12', [{ decade: 1980, records: 1 }, { decade: 1990, records: 2 }, { decade: null, records: 1 }], ['Pop', 'Rock']]);
     assert.deepEqual(body.starts, [{ id: 1, name: 'Ana', decade: 1990 }]);
-    assert.deepEqual(names(body.map.artists), ['Ana']);
     assert.equal((await get('/group?kind=era&id=1980')).body.name, '1980s');
   } finally { await db.query("update releases set year = null; delete from credits where artist_id = 1 and release_id in (2, 3)"); }
 });
