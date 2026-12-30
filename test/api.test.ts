@@ -79,7 +79,22 @@ test('Discogs aliases and possible duplicates are shown, not merged', async () =
   assert.deepEqual(dewi.possibleDuplicates, [{ id: 2, name: 'Budi Narottama', reason: 'similar spelling' }]);
   assert.deepEqual((await get('/artists/2')).body.possibleDuplicates.map((d: any) => d.id), [4]);
   assert.deepEqual((await get('/artists/3')).body.alsoKnownAs, []);
-  assert.deepEqual((await get('/duplicates')).body.pairs, [{ a: { id: 2, name: 'Budi Narottama' }, b: { id: 4, name: 'Dewi' }, reason: 'similar spelling' }]);
+  assert.deepEqual((await get('/duplicates')).body, { total: 1, pairs: [{ a: { id: 2, name: 'Budi Narottama' }, b: { id: 4, name: 'Dewi' }, reason: 'similar spelling' }] });
+});
+
+test('possible duplicates come in parts, the ones on the same record first, and can be searched by either name', async () => {
+  await db.query(`insert into artists (id, name) select 7000 + n, case n when 150 then '100% Zebra' else 'Orang ' || lpad(n::text, 3, '0') end from generate_series(1, 240) n;
+    insert into possible_duplicates select 7000 + n, 7120 + n, case n when 120 then 'same name, on the same record' else 'same name' end from generate_series(1, 120) n`);
+  try {
+    const one = (await get('/duplicates')).body, two = (await get('/duplicates?skip=100')).body;
+    assert.deepEqual([one.total, one.pairs.length, two.total, two.pairs.length, one.pairs[0].a.id], [121, 100, 121, 21, 7120]);
+    assert.equal(new Set([...one.pairs, ...two.pairs].map((p: any) => p.a.id)).size, 121);
+    assert.deepEqual((await get('/duplicates?skip=500')).body, { total: 121, pairs: [] });
+    // The second name, in other capitals. "%" is a plain character, not "anything".
+    for (const q of ['zEBRA', '100%25', '%20Zebra%20']) assert.deepEqual((await get(`/duplicates?q=${q}`)).body.pairs.map((p: any) => p.b.id), [7150], q);
+    assert.equal((await get('/duplicates?q=nobody')).body.total, 0);
+    assert.equal((await get('/duplicates?skip=-1')).status, 400);
+  } finally { await db.query('delete from possible_duplicates where a_id > 7000; delete from artists where id > 7000'); }
 });
 
 test('band members link both ways, once per person', async () => {

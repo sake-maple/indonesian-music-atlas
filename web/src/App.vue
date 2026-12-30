@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, shallowRef, useTemplateRef, watch } from 'vue';
-import { buildGraph, get, listen, phrase, roles, type ArtistDetail, type Credit, type Graph, type Group, type Hit, type MapData, type Pair, type ReleaseDetail, type Route, type Start, type Step } from './graph.ts';
+import { buildGraph, get, listen, phrase, roles, type ArtistDetail, type Credit, type Graph, type Group, type Hit, type MapData, type Pairs, type ReleaseDetail, type Route, type Start, type Step } from './graph.ts';
 import { createMap } from './map.ts';
 import { keys, parts, stories } from './stories.ts';
 import { createWhole } from './whole.ts';
@@ -41,7 +41,7 @@ const tagLink = (kind: 'genre' | 'style', name: string) => `#/${kind}/${encodeUR
 const steps = shallowRef<Step[]>();
 const artist = shallowRef<ArtistDetail>();
 const release = shallowRef<ReleaseDetail>();
-const pairs = shallowRef<Pair[]>();
+const pairs = shallowRef<Pairs>(); // the possible duplicates read so far
 const chosenGroup = shallowRef<Group>(); // the decade, genre, style or label being looked at
 const opened = shallowRef<string[]>([]); // the last few clicked, oldest first. The map shows these and everything next to them
 const problem = ref('');
@@ -52,6 +52,24 @@ const onStoryMap = (p: { type: string; id: number }) => !!graph.value && (p.type
 let opening: Promise<MapData> | undefined;
 const openingMap = () => (opening ??= get<MapData>(`/map?only=${keys(opener)}`).catch((e) => { opening = undefined; throw e; }));
 
+const pairName = ref(''), pairProblem = ref('');
+const getPairs = (skip = 0) => get<Pairs>(`/duplicates?q=${encodeURIComponent(pairName.value.trim())}&skip=${skip}`);
+/** Reads the list again for the name typed, or adds the next part to it. */
+async function readPairs(before?: Pairs) {
+  const name = pairName.value;
+  let next = before, error = '';
+  try {
+    const part = await getPairs(before?.pairs.length);
+    next = { total: part.total, pairs: [...(before?.pairs ?? []), ...part.pairs] };
+  } catch (e) { error = e instanceof Error ? e.message : String(e); }
+  // Leave it if something newer is there: another name, another page, or the same part from a double click.
+  if (name !== pairName.value || !pairs.value || (before && before !== pairs.value)) return;
+  pairProblem.value = error;
+  if (next) pairs.value = next;
+}
+let pairTimer = 0;
+watch(pairName, () => { clearTimeout(pairTimer); pairTimer = window.setTimeout(readPairs, 150); });
+
 let latest = 0;
 async function load() {
   const mine = ++latest, { page, name, id, to: end, all } = at.value;
@@ -61,7 +79,7 @@ async function load() {
   const grow = !!opened.value.length && !!graph.value?.byKey.has(clicked);
   const open = !clicked ? [] : grow ? [...opened.value.filter((k) => k !== clicked), clicked].slice(-5) : [clicked]; // more than five gets crowded
   const near = () => get<MapData>(`/map?open=${open}`);
-  let next: { steps?: Step[]; artist?: ArtistDetail; release?: ReleaseDetail; pairs?: Pair[]; group?: Group; map?: MapData } = {}, error = '';
+  let next: { steps?: Step[]; artist?: ArtistDetail; release?: ReleaseDetail; pairs?: Pairs; group?: Group; map?: MapData } = {}, error = '';
   const first = Promise.all([start.value ?? get<Start>('/start'), openingMap()]);
   first.catch(() => {}); // handled below, after the page's own data
   try {
@@ -72,7 +90,7 @@ async function load() {
     }
     if (page === 'artist') { const [artist, map] = await Promise.all([get<ArtistDetail>(`/artists/${id}`), near()]); next = { artist, map }; names.set(artist.id, artist.name); }
     if (page === 'release') { const [release, map] = await Promise.all([get<ReleaseDetail>(`/releases/${id}`), near()]); next = { release, map }; }
-    if (page === 'duplicates') next = await get<{ pairs: Pair[] }>('/duplicates');
+    if (page === 'duplicates') next = { pairs: await getPairs() };
     if (page === 'story') { if (!story.value) throw new Error('That is not in the atlas.'); next = { map: await get<MapData>(`/map?only=${keys(story.value)}`) }; }
     if (page === 'map') whole.value ??= await get<Whole>('/whole');
     if (['era', 'genre', 'style', 'label'].includes(page)) { const group = await get<Group>(`/group?kind=${page}&name=${encodeURIComponent(name)}&id=${id || 0}`); next = { group, map: group.map }; }
@@ -316,13 +334,15 @@ onMounted(() => {
       <section v-if="pairs">
         <h2>Possible duplicates</h2>
         <p>These profiles may be the same person, or just have similar names. The atlas keeps them apart until someone confirms it. If you know, suggest the fix on Discogs, and it will show here after a later monthly update.</p>
+        <label>Find a name in this list<input v-model="pairName" type="search" autocomplete="off" maxlength="100"></label>
+        <p class="small" role="status">{{ pairProblem || (pairs.total ? `${count(pairs.total, 'pair')}. Profiles on the same record come first.` : pairName.trim() ? 'No pair with that name.' : 'None right now.') }}</p>
         <ul class="rows">
-          <li v-for="p in pairs" :key="`${p.a.id}-${p.b.id}`">
+          <li v-for="p in pairs.pairs" :key="`${p.a.id}-${p.b.id}`">
             <a :href="`#/artist/${p.a.id}`">{{ p.a.name }}</a> and <a :href="`#/artist/${p.b.id}`">{{ p.b.name }}</a>
             <span class="small">{{ p.reason }} · On Discogs: <a :href="`https://www.discogs.com/artist/${p.a.id}`" target="_blank" rel="noopener">{{ p.a.id }}</a>, <a :href="`https://www.discogs.com/artist/${p.b.id}`" target="_blank" rel="noopener">{{ p.b.id }}</a></span>
           </li>
-          <li v-if="!pairs.length">None right now.</li>
         </ul>
+        <button v-if="pairs.pairs.length < pairs.total" class="go alt" @click="readPairs(pairs)">Show more ({{ pairs.pairs.length }} of {{ pairs.total }})</button>
       </section>
       <section v-if="release">
         <h2>{{ release.title }}</h2>
