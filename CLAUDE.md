@@ -30,8 +30,8 @@ Node 22.18+ runs the TypeScript directly, so there is no build step. Use only er
 - [ ] Step 6: the whole Indonesian scene. Aksara was only the starting point, so don't centre new work on it. In this order, one branch each:
   - [x] 36 acts already in the atlas, now 383 visible releases
   - [x] 1. Automatic fixes: possible-duplicate flags, aliases, search by name variation, monthly import without review
-  - [ ] 2. Band members on the map and in Connect
-  - [ ] 3. New map and opening page: start from an act and grow by clicking. Remove "Starting with Aksara Records"
+  - [x] 2. Band members on the map and in Connect
+  - [ ] 3. New map and opening page: start from an act and grow by clicking.
   - [ ] 4. Eras: browse by decade. 78% of Indonesian releases have a year
   - [ ] 5. Genres, styles and labels as more ways in
   - [ ] 6. Every act that looks Indonesian, about 10,200 with 22,900 albums. Starting rule: at least half of their releases came out in Indonesia, then Discogs profiles, then exceptions. Needs new data storage, since `data/releases.jsonl` would near GitHub's 100 MB file limit, and an indexed `db/duplicates.sql`
@@ -55,4 +55,4 @@ Node 22.18+ runs the TypeScript directly, so there is no build step. Use only er
 
 - The data comes from the monthly dumps, not the Discogs API: the API terms forbid showing data more than six hours old.
 - Releases where Aksara only had another role, such as distributor, are included and labelled with it.
-- Band members come from the artists dump. They are shown on artist pages but are not links for the route finder.
+- Band members come from the artists dump. A member who is also credited on a record is a link on the map and in Connect, 53 of 359 in December 2026. The rest are only names on the band's page, because none of them joins two bands.

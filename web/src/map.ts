@@ -17,7 +17,7 @@ export function createMap(el: SVGSVGElement, graph: Graph, onOpen: (n: Node) => 
   for (const d of dots) { delete (d as Partial<Dot>).x; delete (d as Partial<Dot>).y; }
   const dotOf = new Map(dots.map((d) => [d.n.key, d]));
   forceSimulation(dots)
-    .force('link', forceLink(graph.edges.map((e) => ({ source: dotOf.get(e.artist.key)!, target: dotOf.get(e.album.key)! }))).distance(75).strength(0.35))
+    .force('link', forceLink(graph.edges.map((e) => ({ source: dotOf.get(e.artist.key)!, target: dotOf.get(e.to.key)! }))).distance(75).strength(0.35))
     .force('charge', forceManyBody<Dot>().strength((d) => (d.n.minor ? -60 : -420)))
     .force('x', forceX().strength(wide ? 0.05 : 0.1)).force('y', forceY().strength(wide ? 0.14 : 0.06))
     .force('collide', forceCollide<Dot>((d) => (d.n.minor ? d.r + 3 : d.r * 1.4 + 14)))
@@ -57,11 +57,11 @@ export function createMap(el: SVGSVGElement, graph: Graph, onOpen: (n: Node) => 
     }
     const state = (on: boolean) => (on ? ' on' : hot.size ? ' dim' : '');
     lines.each(function (e) {
-      const a = dotOf.get(e.artist.key)!, b = dotOf.get(e.album.key)!;
+      const a = dotOf.get(e.artist.key)!, b = dotOf.get(e.to.key)!;
       this.setAttribute('x1', String(a.sx)); this.setAttribute('y1', String(a.sy));
       this.setAttribute('x2', String(b.sx)); this.setAttribute('y2', String(b.sy));
-      this.setAttribute('class', `edge${e.link.verified ? '' : ' unsure'}${state(hotEdges.has(e.key))}`);
-      this.style.display = shown(e.artist) ? '' : 'none';
+      this.setAttribute('class', `edge${!e.link ? ' member' : e.link.verified ? '' : ' unsure'}${state(hotEdges.has(e.key))}`);
+      this.style.display = shown(e.artist) && shown(e.to) ? '' : 'none';
     });
     groups.attr('transform', (d) => `translate(${d.sx},${d.sy})`).attr('class', (d) => `node${state(hot.has(d.n.key))}`).style('display', (d) => (shown(d.n) ? null : 'none'));
     groups.select('.sym').attr('transform', `scale(${k})`);

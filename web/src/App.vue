@@ -49,32 +49,30 @@ watch([at, graph], async () => {
   if (panel.value) panel.value.scrollTop = 0;
 }, { immediate: true });
 
+const key = (s: { type: string; id: number }) => (s.type === 'release' ? `r${graph.value!.albumOf.get(s.id)}` : `a${s.id}`);
+const between = (a: string, b: string) => graph.value!.edgeByKey.get(`${a}-${b}`) ?? graph.value!.edgeByKey.get(`${b}-${a}`);
+
 function highlight() {
   const g = graph.value!, nodes = new Set<string>(), edges = new Set<string>();
-  const key = (s: { type: string; id: number }) => (s.type === 'release' ? `r${g.albumOf.get(s.id)}` : `a${s.id}`);
   const list = steps.value ?? [];
   list.forEach((s, i) => {
     nodes.add(key(s));
     const other = list[i + 1];
-    if (other) edges.add(s.type === 'artist' ? `${key(s)}-${key(other)}` : `${key(other)}-${key(s)}`);
+    const edge = other && between(key(s), key(other));
+    if (edge) edges.add(edge.key);
   });
   const chosen = artist.value ? g.byKey.get(`a${artist.value.id}`) : release.value ? g.byKey.get(`r${g.albumOf.get(release.value.id)}`) : undefined;
   if (chosen) {
     nodes.add(chosen.key);
-    for (const e of chosen.links) { nodes.add(e.artist.key); nodes.add(e.album.key); edges.add(e.key); }
+    for (const e of chosen.links) { nodes.add(e.artist.key); nodes.add(e.to.key); edges.add(e.key); }
   }
   map?.highlight(nodes, edges);
 }
 
-/** Artist, record, artist, record... becomes one sentence per link. */
+/** One sentence per link: an artist on a record, or a member of a band. */
 const sentences = computed(() => {
-  const g = graph.value, list = steps.value ?? [];
-  if (!g) return [];
-  return list.slice(1).flatMap((s, i) => {
-    const [a, r] = s.type === 'release' ? [list[i]!, s] : [s, list[i]!];
-    const edge = g.edgeByKey.get(`a${a.id}-r${g.albumOf.get(r.id)}`);
-    return edge ? [edge] : [];
-  });
+  const list = steps.value ?? [];
+  return graph.value ? list.slice(1).flatMap((s, i) => between(key(list[i]!), key(s)) ?? []) : [];
 });
 
 const byName = (a: Node, b: Node) => a.name.localeCompare(b.name);
@@ -144,7 +142,7 @@ onMounted(async () => {
 <template>
   <header>
     <h1>Indonesian Music Atlas</h1>
-    <p>Discs are records, big dots are bands and acts, small dots are credited people. Starting with Aksara Records and its artists.</p>
+    <p>Discs are records, big dots are bands and acts, small dots are credited people. Dotted lines join bands and their members.</p>
   </header>
 
   <div class="map">
@@ -192,8 +190,8 @@ onMounted(async () => {
           <h2>{{ steps[0]!.name }} to {{ steps.at(-1)!.name }} in {{ sentences.length }} steps</h2>
           <ol class="steps">
             <li v-for="e in sentences" :key="e.key">
-              <a :href="link(e.artist)">{{ e.artist.name }}</a> {{ phrase(e.link) }} <a :href="link(e.album)">{{ e.album.name }}</a>
-              {{ ' ' }}<span v-if="!e.link.verified" class="unsure-tag">Unverified</span>
+              <a :href="link(e.artist)">{{ e.artist.name }}</a> {{ phrase(e.link) }} <a :href="link(e.to)">{{ e.to.name }}</a>
+              {{ ' ' }}<span v-if="e.link && !e.link.verified" class="unsure-tag">Unverified</span>
             </li>
           </ol>
         </template>

@@ -73,14 +73,25 @@ select coalesce(al.artist_id, x.id) as id from unnest($1::int[]) with ordinality
 left join artist_aliases al on al.alias_id = x.id
 where coalesce(al.artist_id, x.id) in (select artist_id from links) order by x.n`;
 
-// Walks artist -> release -> artist, one step at a time. "union" drops repeats, so each
+/** Bands and members that are both on the map, with duplicate profiles merged. `shown` holds the artists in links. */
+const memberships = (shown: string) => `
+select distinct b.id as "bandId", p.id as "memberId" from members m
+left join artist_aliases x on x.alias_id = m.band_id left join artist_aliases y on y.alias_id = m.member_id,
+lateral (select coalesce(x.artist_id, m.band_id) as id) b, lateral (select coalesce(y.artist_id, m.member_id) as id) p
+where b.id <> p.id and b.id in (select artist_id from ${shown}) and p.id in (select artist_id from ${shown})`;
+
+// Walks artist -> release -> artist, or straight between a band and its member, one step at a time. "union" drops repeats, so each
 // step costs at most one pass over the links. Releases are negative so both fit one column.
-// ponytail: always walks all 20 steps (10 records). Stop early if step 6 makes this slow.
+// ponytail: always walks all 20 steps (at least 10 people). Stop early if step 6 makes this slow.
 const ROUTE = `
-with recursive edges as materialized (
-  select x.a, x.b, l.verified from links l join albums al using (release_id),
+with recursive shown as materialized (
+  select * from links
+), edges as materialized (
+  select x.a, x.b, l.verified from shown l join albums al using (release_id),
   lateral (values (l.artist_id, -l.release_id), (-l.release_id, l.artist_id)) x(a, b)
   where not ($3::boolean and al.compilation)
+  union all
+  select x.a, x.b, true from (${memberships('shown')}) m, lateral (values (m."bandId", m."memberId"), (m."memberId", m."bandId")) x(a, b)
 ), walk as (
   select $1::int as node, 0 as depth
   union
@@ -141,8 +152,8 @@ export function buildApi(db: Pool, opts: FastifyServerOptions = {}) {
   app.get('/duplicates', async () => ({ pairs: (await db.query(DUPLICATES)).rows }));
 
   app.get('/graph', async () => {
-    const [albums, links, bands, source] = await Promise.all([GRAPH_ALBUMS, GRAPH_LINKS, GRAPH_BANDS, 'select month from source'].map((sql) => db.query(sql)));
-    return { month: source!.rows[0]?.month ?? null, albums: albums!.rows, links: links!.rows, bands: bands!.rows };
+    const [albums, links, bands, members, source] = await Promise.all([GRAPH_ALBUMS, GRAPH_LINKS, GRAPH_BANDS, `${memberships('links')} order by 1, 2`, 'select month from source'].map((sql) => db.query(sql)));
+    return { month: source!.rows[0]?.month ?? null, albums: albums!.rows, links: links!.rows, bands: bands!.rows, members: members!.rows };
   });
 
   // An empty list means the two are not connected.
