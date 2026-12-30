@@ -8,11 +8,27 @@ export function createWhole(el: HTMLCanvasElement, data: Whole, onOpen: (id: num
   const ctx = el.getContext('2d')!, near: number[][] = data.acts.map(() => []);
   for (const [a, b] of data.lines) { near[a]!.push(b); near[b]!.push(a); }
   let view = zoomIdentity, queued = 0, over = -1, W = 0, H = 0;
+  // Drawing the lines is slow, so they are kept as a picture that moves with the map and is redrawn when it stops.
+  const picture = document.createElement('canvas'), pen = picture.getContext('2d')!;
+  let drawn: typeof view | undefined, moving = 0;
   const size = (records: number) => Math.max(0.9, radius(records) * view.k);
+
+  function drawLines(at: [number, number][]) {
+    const scale = devicePixelRatio || 1;
+    picture.width = el.width; picture.height = el.height; // also clears it
+    pen.setTransform(scale, 0, 0, scale, 0, 0);
+    pen.strokeStyle = '#fff'; pen.lineWidth = Math.min(1.2, 0.5 + view.k / 3);
+    for (const [a, b] of data.lines) { // one by one: a single shape with every line took 0.7 s in Firefox
+      const [x, y] = at[a]!, [u, v] = at[b]!;
+      if (Math.max(x, u) < 0 || Math.max(y, v) < 0 || Math.min(x, u) > W || Math.min(y, v) > H) continue;
+      pen.beginPath(); pen.moveTo(x, y); pen.lineTo(u, v); pen.stroke();
+    }
+    drawn = view;
+  }
 
   function draw() {
     queued = 0;
-    const scale = devicePixelRatio || 1, { acts, lines } = data;
+    const scale = devicePixelRatio || 1, { acts } = data;
     ctx.setTransform(scale, 0, 0, scale, 0, 0);
     ctx.clearRect(0, 0, W, H);
     const at = acts.map((a) => view.apply([a[3], a[4]]));
@@ -31,7 +47,11 @@ export function createWhole(el: HTMLCanvasElement, data: Whole, onOpen: (id: num
       ctx.fillStyle = style; ctx.fill();
     };
     const all = acts.map((_, i) => i), hot = over < 0 ? [] : [over, ...near[over]!];
-    stroke(lines, `rgba(255,255,255,${over < 0 ? 0.2 : 0.08})`, Math.min(1.2, 0.5 + view.k / 3));
+    if (!drawn || (!moving && drawn !== view)) drawLines(at);
+    const by = view.k / drawn!.k;
+    ctx.globalAlpha = over < 0 ? 0.2 : 0.08;
+    ctx.drawImage(picture, view.x - drawn!.x * by, view.y - drawn!.y * by, W * by, H * by);
+    ctx.globalAlpha = 1;
     fill(all.filter((i) => !acts[i]![5]), 'rgba(255,255,255,.4)');
     fill(all.filter((i) => acts[i]![5]), over < 0 ? '#fff' : 'rgba(255,255,255,.55)');
     if (over >= 0) {
@@ -72,7 +92,10 @@ export function createWhole(el: HTMLCanvasElement, data: Whole, onOpen: (id: num
     return best;
   }
 
-  const zoomer = d3zoom<HTMLCanvasElement, unknown>().on('zoom', (ev) => { view = ev.transform; paint(); });
+  const zoomer = d3zoom<HTMLCanvasElement, unknown>().on('zoom', (ev) => {
+    view = ev.transform; paint();
+    clearTimeout(moving); moving = window.setTimeout(() => { moving = 0; paint(); }, 120);
+  });
   select(el).call(zoomer).on('dblclick.zoom', null)
     .on('pointermove', (ev: PointerEvent) => { if (ev.pointerType !== 'mouse' || ev.buttons) return; const i = find(ev, 6); if (i !== over) { over = i; el.style.cursor = i < 0 ? 'grab' : 'pointer'; paint(); } })
     .on('pointerleave', () => { over = -1; paint(); })
@@ -89,6 +112,7 @@ export function createWhole(el: HTMLCanvasElement, data: Whole, onOpen: (id: num
     const k = Math.min(W / (x1 - x0), room / (y1 - y0)) * 0.94;
     zoomer.scaleExtent([k / 2, 4]);
     select(el).call(zoomer.transform, zoomIdentity.translate(W / 2 - (k * (x0 + x1)) / 2, room / 2 - (k * (y0 + y1)) / 2).scale(k));
+    drawn = undefined;
     draw();
   }
   const resize = new ResizeObserver(fit);
@@ -99,6 +123,6 @@ export function createWhole(el: HTMLCanvasElement, data: Whole, onOpen: (id: num
       const still = matchMedia('(prefers-reduced-motion:reduce)').matches;
       select(el).transition().duration(still ? 0 : 300).call(zoomer.scaleBy, by);
     },
-    stop() { resize.disconnect(); cancelAnimationFrame(queued); },
+    stop() { resize.disconnect(); cancelAnimationFrame(queued); clearTimeout(moving); },
   };
 }
