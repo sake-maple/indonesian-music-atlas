@@ -85,6 +85,13 @@ const title = () => {
   return artist.value?.name ?? release.value?.title ?? chosenGroup.value?.name ?? story.value?.title ?? fixed[page];
 };
 
+/** A hundred acts are too many for a phone, so it gets the 30 with the most records. */
+function biggest({ acts, map }: Group): MapData {
+  if (wide.value || acts.length <= 30) return map;
+  const keep = new Set(acts.slice(0, 30).map((a) => a.id));
+  return { ...map, artists: map.artists.filter((a) => keep.has(a.id)), members: map.members.filter((m) => keep.has(m.bandId) && keep.has(m.memberId)), links: map.links.filter((l) => keep.has(l.artistId)), near: map.near?.filter(([a, b]) => keep.has(a) && keep.has(b)) };
+}
+
 let latest = 0, before = ''; // the page that was open
 async function load() {
   const mine = ++latest, { page, name, id, to: end, all } = at.value;
@@ -110,7 +117,7 @@ async function load() {
     if (page === 'duplicates') next = { pairs: await getPairs() };
     if (page === 'story') { if (!story.value) throw new Error('That is not in the atlas.'); next = { map: await get<MapData>(`/map?only=${keys(story.value)}`) }; }
     if (page === 'map') whole.value ??= await get<Whole>('/whole');
-    if (['era', 'genre', 'style', 'label'].includes(page)) { const group = await get<Group>(`/group?kind=${page}&name=${encodeURIComponent(name)}&id=${id || 0}`); next = { group, map: group.map }; }
+    if (['era', 'genre', 'style', 'label'].includes(page)) { const group = await get<Group>(`/group?kind=${page}&name=${encodeURIComponent(name)}&id=${id || 0}`); next = { group, map: biggest(group) }; }
   } catch (e) { error = e instanceof Error ? e.message : String(e); }
   let openingData: MapData;
   try { [start.value, openingData] = await first; failed.value = ''; } catch (e) { failed.value = e instanceof Error ? e.message : String(e); return; }
@@ -257,8 +264,9 @@ onMounted(() => {
 
   <div id="lead"></div>
   <p v-if="home" class="pitch">See who played on whose record</p>
+  <p v-else-if="chosenGroup" class="pitch">{{ chosenGroup.name }}: who links to whom</p>
 
-  <div class="map" :class="{ less: !home && at.page !== 'map' }">
+  <div class="map" :class="{ less: !home && !chosenGroup && at.page !== 'map' }">
     <canvas v-if="at.page === 'map' && whole" ref="canvas" role="img" aria-label="Map of every act. Search above for the same acts as text."></canvas>
     <svg v-show="at.page !== 'map'" ref="svg" role="img" aria-label="Map of records, bands and people. The panel holds the same information as text."></svg>
     <div class="tools">
@@ -274,7 +282,8 @@ onMounted(() => {
     <li v-if="graph.nodes.some((n) => n.type === 'record')"><i class="disc"></i>Record</li>
     <li><i class="dot"></i>Band or act</li>
     <li v-if="graph.nodes.some((n) => n.type === 'person')"><i class="dot person"></i>Other person</li>
-    <li v-if="graph.edges.some((e) => !e.link)"><i class="line member"></i>Band member</li>
+    <li v-if="graph.edges.some((e) => !e.link && !e.near)"><i class="member"></i>Band member</li>
+    <li v-if="graph.edges.some((e) => e.near)"><i class="near"></i>Share a record or a person, in any year</li>
     <li v-if="graph.edges.some((e) => e.link?.edition)"><i class="year">{{ graph.edges.find((e) => e.link?.edition)!.link!.edition }}</i>Credited from that later edition</li>
   </ul>
 
@@ -477,6 +486,7 @@ onMounted(() => {
           <a v-if="at.page === 'label' && at.id > 0" class="inline" :href="`https://www.discogs.com/label/${at.id}`" target="_blank" rel="noopener">Open on Discogs</a>
         </p>
         <nav v-if="chosenGroup.styles.length" class="tags" aria-label="Styles"><a v-for="name in chosenGroup.styles" :key="name" :href="tagLink('style', name)">{{ name }}</a></nav>
+        <p v-if="graph.nodes.length < chosenGroup.acts.length" class="small">The map shows the {{ graph.nodes.length }} acts with the most records.</p>
         <a v-for="a in chosenGroup.acts" :key="a.id" :href="`#/artist/${a.id}`"><div>{{ a.name }}</div><span>{{ count(a.records, 'record') }}</span></a>
         <p v-if="chosenGroup.actCount > chosenGroup.acts.length" class="small">The {{ chosenGroup.acts.length }} acts with the most records, of {{ chosenGroup.actCount }}.</p>
         <h2 v-if="at.page === 'label'">Records</h2>

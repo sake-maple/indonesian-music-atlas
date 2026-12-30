@@ -170,6 +170,10 @@ test('groups count each album once, with the genres, styles and labels of all it
   assert.deepEqual(await group('kind=label&id=3'), ['Rekaman', 1, ['Ana'], ['Satu']]);
   assert.deepEqual(await group('kind=era'), ['Year unknown', 4, ['Ana', 'Dewi'], ['Dua', 'Empat']]); // the last two have no main artist
   assert.deepEqual((await get('/group?kind=label&id=1')).body.map.artists.map((a: any) => a.id), [1, 4]);
+  // Its acts are joined as on the whole map, and only to each other.
+  const { body: { acts, map } } = await get('/group?kind=era'), saved = (await get('/whole')).body;
+  const lines = saved.lines.map((l: number[]) => l.map((i) => saved.acts[i][0])).filter((l: number[]) => l.every((id) => acts.some((x: any) => x.id === id)));
+  assert.deepEqual(map.near, lines);
   for (const q of ['kind=label&id=4', 'kind=label&id=99', 'kind=genre&name=Dangdut', 'kind=era&id=1970']) assert.equal((await get(`/group?${q}`)).status, 404, q);
 });
 

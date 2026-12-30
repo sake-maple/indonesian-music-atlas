@@ -264,6 +264,14 @@ select
   (select coalesce(json_agg(m order by m."bandId", m."memberId"), '[]') from member m
    where m."bandId" in (select id from shown_artists) and m."memberId" in (select id from shown_artists)) as members`;
 
+// The lines of the whole map between these acts ($1): they share a record or a person, in any year.
+const NEAR = `
+with act as materialized (
+  select o.place - 1 as place, (o.act->>0)::int as id from whole_map, jsonb_array_elements(doc::jsonb->'acts') with ordinality o(act, place) where (o.act->>0)::int = any($1::int[])
+)
+select coalesce(json_agg(json_build_array(a.id, b.id) order by a.place, b.place), '[]') as near
+from whole_map, jsonb_array_elements(doc::jsonb->'lines') l(line) join act a on a.place = (line->>0)::int join act b on b.place = (line->>1)::int`;
+
 // Albums with the earliest year of any version, and who released them.
 const ALBUM_YEARS = `
 al as materialized (
@@ -385,7 +393,9 @@ export function buildApi(db: Pool, opts: FastifyServerOptions = {}) {
     const group = (await db.query(GROUP, [req.query.kind, req.query.name, req.query.id])).rows[0];
     if (!group.records) return reply.code(404).send({ statusCode: 404, error: 'Not Found', message: 'Not in the atlas' });
     const ids = (list: { id: number }[]) => list.map((x) => x.id);
-    return { ...group, map: await (group.acts.length ? map(ids(group.acts), []) : map([], ids(group.listed))) };
+    if (!group.acts.length) return { ...group, map: await map([], ids(group.listed)) };
+    const [drawn, near] = await Promise.all([map(ids(group.acts), []), db.query(NEAR, [ids(group.acts)])]);
+    return { ...group, map: { ...drawn, near: near.rows[0].near } };
   });
 
   // An empty list means the two are not connected.

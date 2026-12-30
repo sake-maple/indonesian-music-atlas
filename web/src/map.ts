@@ -66,8 +66,8 @@ export function createMap(el: SVGSVGElement, onOpen: (n: Node) => void) {
     dotOf = new Map(dots.map((d) => [d.n.key, d]));
     edges = graph.edges;
     layOut(dots, edges.map((e) => [dotOf.get(e.artist.key)!, dotOf.get(e.to.key)!]), wide, start);
-    // Without links, only the names need room, so fill the shape of the map.
-    if (!edges.length && dots.length > 2) {
+    // A map of acts only has many names, so it fills the space. Stretching never brings a dot closer to a line.
+    if (dots.length > 2 && !dots.some((d) => d.n.type === 'record')) {
       const wide = span(dots.map((d) => d.x)), high = span(dots.map((d) => d.y)), [W, H] = room(), by = W / H / (wide / high);
       for (const d of dots) if (by > 1) d.x *= by; else d.y /= by;
     }
@@ -116,7 +116,7 @@ export function createMap(el: SVGSVGElement, onOpen: (n: Node) => void) {
       const a = dotOf.get(e.artist.key)!, b = dotOf.get(e.to.key)!;
       this.setAttribute('x1', String(a.sx)); this.setAttribute('y1', String(a.sy));
       this.setAttribute('x2', String(b.sx)); this.setAttribute('y2', String(b.sy));
-      this.setAttribute('class', `edge${!e.link ? ' member' : e.link.verified ? '' : ' unsure'}${e.link?.edition ? ' late' : ''}${state(hotEdges.has(e.key))}`);
+      this.setAttribute('class', `edge${e.near ? ' near' : !e.link ? ' member' : e.link.verified ? '' : ' unsure'}${e.link?.edition ? ' late' : ''}${state(hotEdges.has(e.key))}`);
       this.style.display = shown(e.artist) && shown(e.to) ? '' : 'none';
     });
     groups.attr('transform', (d) => `translate(${d.sx},${d.sy})`).attr('class', (d) => `node${state(hot.has(d.n.key))}`).style('display', (d) => (shown(d.n) ? null : 'none'));
