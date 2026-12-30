@@ -25,8 +25,7 @@ export const names = reactive(new Map([[2305947, 'God Bless'], [1175876, 'White 
 /** The opening page, which is also what shows when a page can't open. */
 const front = computed(() => (graph.value ? !(artist.value || release.value || pairs.value || group.value || telling.value || at.value.page === 'about' || (at.value.page === 'map' && whole.value)) : home.value));
 /** These pages have no map and take the full width. */
-export const full = computed(() => connecting.value || front.value);
-export const opened = computed(() => !!artist.value || !!release.value); // the map shows it and everything next to it
+export const full = computed(() => connecting.value || !!release.value || front.value);
 export const story = computed(() => (at.value.page === 'story' ? stories.find((s) => s.slug === at.value.name) : undefined));
 export const title = computed(() => {
   const ends = steps.value?.length ? `${steps.value[0]!.name} to ${steps.value.at(-1)!.name}` : 'Connect';

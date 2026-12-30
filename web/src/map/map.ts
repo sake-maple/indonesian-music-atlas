@@ -29,19 +29,15 @@ function offLines(dots: Dot[], lines: [Dot, Dot][]) {
 }
 
 /**
- * What was opened in the middle, and everything next to it in two columns, so every name fits and no line passes behind anyone.
- * A record has its own credits on the left and those from later editions on the right. An act has its records from old to new,
- * down the left and then the right, and its members or bands after them. False if there are too many for that.
+ * An act in the middle and everything next to it in two columns, so every name fits and no line passes behind anyone: its records
+ * from old to new, down the left and then the right, and its members or bands after them. False if there are too many for that.
  */
 export function columns(dots: Dot[], edges: Edge[], opened: string, [wide, high] = [460, 660]): boolean { // the space between the names
   const hub = dots.find((d) => d.n.key === opened), near = new Map(edges.flatMap((e) => (e.artist.key === opened ? [[e.to.key, e]] : e.to.key === opened ? [[e.artist.key, e]] : []) as [string, Edge][]));
   if (!hub || dots.some((d) => d !== hub && !near.has(d.n.key))) return false;
-  const main = (d: Dot) => Number(!!near.get(d.n.key)!.link?.main), year = (d: Dot) => (d.n.type === 'record' ? d.n.year ?? 9998 : 9999);
-  const all = dots.filter((d) => d !== hub).sort(hub.n.type === 'record' ? (a, b) => main(b) - main(a) || b.n.degree - a.n.degree || a.n.id - b.n.id : (a, b) => year(a) - year(b) || a.n.id - b.n.id);
-  const late = (d: Dot) => hub.n.type === 'record' && !!near.get(d.n.key)!.link?.edition;
-  let left = all.filter((d) => !late(d)), right = all.filter(late);
-  if (!right.length || !left.length || Math.max(left.length, right.length) > 26) { left = all.slice(0, Math.ceil(all.length / 2)); right = all.slice(left.length); }
-  const most = Math.max(left.length, right.length), row = hub.n.type === 'record' ? 46 : 60;
+  const year = (d: Dot) => (d.n.type === 'record' ? d.n.year ?? 9998 : 9999);
+  const all = dots.filter((d) => d !== hub).sort((a, b) => year(a) - year(b) || a.n.id - b.n.id);
+  const left = all.slice(0, Math.ceil(all.length / 2)), right = all.slice(left.length), most = left.length, row = 60;
   if (most > 26) return false;
   hub.x = hub.y = 0;
   for (const [list, side, x] of [[left, 'left', -1], [right, 'right', 1]] as const) list.forEach((d, i) => { d.x = x * Math.max(110, Math.min(230, wide / 2), most * row * Math.max(0.25, Math.min(0.35, wide / high / 2))); d.y = (i - (list.length - 1) / 2) * row; d.side = side; });

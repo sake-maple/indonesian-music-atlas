@@ -19,8 +19,6 @@ h2~h2,.list h2{font-size:30px}
 .panel{flex:1;background:var(--card);padding:18px 16px 28px;border-radius:0 0 6px 6px}
 .pitch{color:#fff;background:var(--night);font:900 26px/1 var(--big);margin:0;padding:16px 16px 0}
 @media(max-width:859.9px){
-.sleeve{float:left;width:96px;height:64px;margin:2px 14px 10px 0;border-radius:5px;display:grid;place-items:center;align-content:start;padding-top:8px;font:900 19px/22px var(--big);color:#1c1358;background:radial-gradient(circle at 28px 47px,#ffb3cf 4px,#1c1358 5px 10px,#0000 11px),radial-gradient(circle at 68px 47px,#ffb3cf 4px,#1c1358 5px 10px,#0000 11px),linear-gradient(#fff,#fff) 50% 8px/80px 22px no-repeat var(--hot)}
-.sleeve~.tags{clear:left}
 .rail.rows li{position:relative;border:0;padding:0 0 16px 30px}
 .rail.rows li::before{content:"";position:absolute;z-index:1;left:0;top:3px;width:18px;height:18px;border-radius:50%;background:var(--hot);border:3px solid var(--tape)}
 .rail.rows li::after{content:"";position:absolute;left:6px;top:14px;bottom:-10px;width:6px;background:var(--tape)}
@@ -28,14 +26,13 @@ h2~h2,.list h2{font-size:30px}
 @media(min-width:860px){
 #app{height:100%;padding:0 32px 24px;display:grid;grid-template:auto auto minmax(0,1fr)/minmax(0,1fr) var(--side);overflow:hidden}
 #app::before{content:"";grid-area:2/1/4/2;background:var(--night);border-radius:6px 0 0 6px}
-.sleeve{display:none}
 .pitch{grid-area:2/1;background:none;font-size:clamp(38px,4.6vw,64px);padding:22px 24px 0}
 .panel{grid-area:2/2/4/3;overflow-y:auto;overscroll-behavior:contain;scroll-padding:12px 0;padding:24px 26px 28px;border-radius:0 0 6px 0}}
 @media(min-width:860px) and (max-width:1099.9px){:root{--side:380px}#app{padding:0 16px 16px}}
 
-/* The opening page: no map, and the whole page scrolls at every size. */
+/* Pages without a map: the whole page scrolls at every size. */
 .panel.full{padding:0;background:none}
-.full .small{color:inherit;margin-top:28px}
+.full>.small{color:inherit;margin-top:28px}
 @media(min-width:860px){#app:has(>.full){display:block;height:auto;overflow:visible}#app:has(>.full)::before{display:none}.panel.full{overflow:visible}}
 /* The three colours of a row of cassettes. */
 .shelf a,.chart thead th{--c:light-dark(#1c1358,#4a3d9c);--t:#fff}
@@ -64,3 +61,6 @@ h2~h2,.list h2{font-size:30px}
 .unsure-tag{font-size:13px;font-weight:700;color:var(--hott);white-space:nowrap}
 .versions ul{margin:6px 0 12px;padding-left:18px}
 .versions summary{cursor:pointer;min-height:32px}
+/* Tape that is drawn, on a route and between editions. */
+@keyframes down{from{clip-path:inset(0 -4px 100%)}to{clip-path:inset(0 -4px)}}
+@keyframes along{from{clip-path:inset(-4px 100% -4px 0)}to{clip-path:inset(-4px 0)}}

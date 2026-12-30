@@ -1,14 +1,14 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import type { Graph } from '../map/graph.ts';
-import { opened } from '../state/atlas.ts';
+import { artist } from '../state/atlas.ts';
 
 const props = defineProps<{ graph: Graph }>();
 const edition = computed(() => props.graph.edges.find((e) => e.link?.edition)?.link!.edition);
 </script>
 
 <template>
-  <ul class="key" :class="{ extra: opened }" aria-label="What the map shows">
+  <ul class="key" :class="{ extra: artist }" aria-label="What the map shows">
     <li v-if="graph.nodes.some((n) => n.type === 'record')"><i class="tape"></i>Record</li>
     <li><i class="dot"></i>Band or act</li>
     <li v-if="graph.nodes.some((n) => n.type === 'person')"><i class="dot person"></i>Other person</li>

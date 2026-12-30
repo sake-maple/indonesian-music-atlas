@@ -52,3 +52,19 @@ export function roles(credits: Credit[]): string {
 
 /** What somebody did on a record, from its link on the map. */
 export const linkRoles = (l: Link) => { const all = [l.main ? 'Main artist' : '', ...l.roles].filter(Boolean); return all.length ? all : [l.track ? 'Track artist' : 'Role unknown']; };
+
+/** What to call a version: "On this 1977 cassette". */
+export function medium(formats: string[]): string {
+  const first = formats[0]?.split(',')[0] ?? '';
+  return ({ Cassette: 'cassette', CD: 'CD', CDr: 'CDr', Vinyl: 'vinyl', Shellac: 'shellac', File: 'digital release', DVD: 'DVD' } as Record<string, string>)[first] ?? 'release';
+}
+
+/** Every version of a record by year, the ones without a year last, and who is only credited from that year on. */
+export interface Edition { year: number | null; versions: Pick<ReleaseDetail, 'id' | 'country' | 'formats'>[]; people: { id: number; name: string; link: Link }[] }
+export function editions(release: Pick<ReleaseDetail, 'id' | 'year' | 'country' | 'formats' | 'versions'>, people: Edition['people']): Edition[] {
+  const byYear = new Map<number | null, Edition>();
+  const at = (year: number | null) => { if (!byYear.has(year)) byYear.set(year, { year, versions: [], people: [] }); return byYear.get(year)!; };
+  for (const v of [release, ...release.versions]) at(v.year).versions.push(v);
+  for (const p of people) if (p.link.edition) at(p.link.edition).people.push(p);
+  return [...byYear.values()].sort((a, b) => (a.year ?? 9999) - (b.year ?? 9999));
+}
