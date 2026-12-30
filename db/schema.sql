@@ -3,7 +3,13 @@
 create extension if not exists pg_trgm;
 create extension if not exists fuzzystrmatch;  -- levenshtein, for possible duplicates
 
-drop view if exists albums, links, visible_releases;
+-- links and albums are views here, and tables after db/prepare.sql.
+do $$ declare old record; begin
+  for old in select relname, relkind from pg_class where relnamespace = 'public'::regnamespace and relname in ('albums', 'links') loop
+    execute format('drop %s %I', case old.relkind when 'v' then 'view' else 'table' end, old.relname);
+  end loop;
+end $$;
+drop view if exists visible_releases;
 drop table if exists source, possible_duplicates, name_variations, discogs_aliases, members, release_companies, credits, artist_aliases, release_labels, releases, labels, artists;
 
 create table artists (

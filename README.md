@@ -38,7 +38,7 @@ Then, after each import or `git pull`:
 npm run db:load
 ```
 
-This rebuilds every table from `data/`, then applies the hand-made fixes in `db/manual.sql`. It is one transaction, so a failed load changes nothing. **Edits made directly in the database are lost on the next load.** Put them in `db/manual.sql`.
+This rebuilds every table from `data/`, applies the hand-made fixes in `db/manual.sql`, then prepares the table of links that Connect reads (`db/prepare.sql`). It is one transaction, so a failed load changes nothing. **Edits made directly in the database are lost on the next load.** Put them in `db/manual.sql`.
 
 ## Names and duplicates
 
@@ -49,7 +49,7 @@ This rebuilds every table from `data/`, then applies the hand-made fixes in `db/
 | Alias: the same person on separate profiles, on purpose | "Also known as", never merged |
 | Two profiles that may be one person by mistake | Flagged as a possible duplicate, never merged automatically |
 
-Each load finds possible duplicates with `db/duplicates.sql`. It compares names only, so some flags are wrong and some duplicates are missed. The site lists them under **Possible duplicates**.
+Each load finds possible duplicates with `db/duplicates.sql`. Two similar names are not enough: the pair also needs a record, a colleague or a small label in common, or a listed spelling that looks alike. Some flags are still wrong and some duplicates are missed. The site lists them under **Possible duplicates**.
 
 The best fix is on Discogs itself, because it arrives with a later import. To act sooner, add the pair to `merges` in `db/manual.sql`, or to `not_duplicates` to stop flagging it. A fix for a profile that Discogs later removes is skipped with a warning.
 

@@ -201,3 +201,17 @@ test('the Vercel entry point answers under /api and only lets good answers be ca
   assert.deepEqual([missing.status, missing.headers.get('cache-control')], [404, null]);
   server.close();
 });
+
+// Last, because it changes the data.
+test('a possible duplicate needs more than a shared name, and routes stay the same on prepared tables', async () => {
+  const sql = (file: string) => readFile(new URL(`../db/${file}.sql`, import.meta.url), 'utf8');
+  const before = (await get('/route?from=1&to=4')).body.steps;
+  await db.query(`
+    insert into artists (id, name) values (20,'Rudi Hartono (2)'),(21,'Rudi Hartono (3)'),(22,'Rudi Hartono (4)');
+    insert into releases (id, title, formats) values (20,'Bersama','{CD}'),(22,'Sendiri','{CD}');
+    insert into credits (release_id, artist_id, credited_as, kind, verified) values (20,20,'Rudi','main',true),(20,21,'Rudi','credit',true),(22,22,'Rudi','main',true)`);
+  await db.query(`begin; create temp table not_duplicates (a int, b int) on commit drop; delete from possible_duplicates; ${await sql('prepare')}; ${await sql('duplicates')}; commit`);
+  assert.deepEqual((await get('/duplicates')).body.pairs.map((p: any) => [p.a.id, p.b.id, p.reason]), [[20, 21, 'same name, on the same record']]);
+  assert.ok(before.length > 1);
+  assert.deepEqual((await get('/route?from=1&to=4')).body.steps, before);
+});

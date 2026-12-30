@@ -110,36 +110,50 @@ left join artist_aliases x on x.alias_id = m.band_id left join artist_aliases y 
 lateral (select coalesce(x.artist_id, m.band_id) as id) b, lateral (select coalesce(y.artist_id, m.member_id) as id) p
 where b.id <> p.id and b.id in (select artist_id from ${shown}) and p.id in (select artist_id from ${shown})`;
 
-// Walks artist -> release -> artist, or straight between a band and its member, one step at a time. "union" drops repeats, so each
-// step costs at most one pass over the links. Releases are negative so both fit one column.
-// ponytail: always walks all 20 steps (at least 10 people). Stop early if step 6 makes this slow.
-const ROUTE = `
-with recursive shown as materialized (
-  select * from links
-), edges as materialized (
-  select x.a, x.b, l.verified from shown l join albums al using (release_id),
-  lateral (values (l.artist_id, -l.release_id), (-l.release_id, l.artist_id)) x(a, b)
-  where not ($3::boolean and al.compilation)
-  union all
-  select x.a, x.b, true from (${memberships('shown')}) m, lateral (values (m."bandId", m."memberId"), (m."memberId", m."bandId")) x(a, b)
-), walk as (
-  select $1::int as node, 0 as depth
-  union
-  select e.b, w.depth + 1 from walk w join edges e on e.a = w.node where w.depth < 20
-), dist as materialized (
-  select node, min(depth) as depth from walk group by node
-), back as (
-  select node, depth, null::boolean as verified from dist where node = $2::int
-  union all
-  select p.a, b.depth - 1, p.verified from back b cross join lateral (
-    select e.a, e.verified from edges e join dist d on d.node = e.a
-    where e.b = b.node and d.depth = b.depth - 1 order by e.verified desc, abs(e.a) limit 1) p
-  where b.depth > 0
-)
-select case when b.node > 0 then 'artist' else 'release' end as type, abs(b.node) as id,
-       coalesce(a.display_name, r.title) as name, r.year, b.verified as "nextVerified"
-from back b left join artists a on a.id = b.node left join releases r on r.id = -b.node
-order by b.depth`;
+// The links of one or more dots. Artists are positive and releases negative, so both fit one list.
+// $1: the dots, $2: leave out compilations.
+const NEXT = `
+select l.artist_id as a, -l.release_id as b, l.verified from links l join albums al using (release_id) where l.artist_id = any($1::int[]) and not ($2::boolean and al.compilation)
+union all
+select -l.release_id, l.artist_id, l.verified from links l join albums al using (release_id) where l.release_id in (select -n from unnest($1::int[]) n where n < 0) and not ($2 and al.compilation)
+union all
+select e.a, e.b, true from (${memberships('links')}) m, lateral (values (m."bandId", m."memberId"), (m."memberId", m."bandId")) e(a, b) where e.a = any($1)`;
+
+const STEPS = `
+select case when n.id > 0 then 'artist' else 'release' end as type, abs(n.id) as id, coalesce(a.display_name, r.title) as name, r.year
+from unnest($1::int[]) with ordinality n(id, place) left join artists a on a.id = n.id left join releases r on r.id = -n.id order by n.place`;
+
+interface Stop { type: string; id: number; name: string; year: number | null; nextVerified: boolean | null }
+
+/** The shortest route between two artists. Searches from both ends, always the smaller side, until the two meet. */
+async function findRoute(db: Pool, from: number, to: number, skipCompilations: boolean): Promise<Stop[]> {
+  const sides = [from, to].map((id) => ({ steps: new Map([[id, 0]]), edge: [id], depth: 0 }));
+  let meet = from === to ? [from] : [];
+  while (!meet.length) {
+    const [near, far] = sides[0]!.edge.length <= sides[1]!.edge.length ? [sides[0]!, sides[1]!] : [sides[1]!, sides[0]!];
+    const { rows } = await db.query(`select distinct b from (${NEXT}) n`, [near.edge, skipCompilations]);
+    near.depth++;
+    near.edge = rows.map((r) => r.b as number).filter((id) => !near.steps.has(id));
+    if (!near.edge.length) return [];
+    for (const id of near.edge) near.steps.set(id, near.depth);
+    meet = near.edge.filter((id) => far.steps.has(id));
+  }
+  // From the meeting point back to each end, preferring verified links.
+  const middle = meet.sort((a, b) => Math.abs(a) - Math.abs(b))[0]!;
+  const [start, end] = await Promise.all(sides.map(async ({ steps }) => {
+    const path: { id: number; verified: boolean }[] = [];
+    for (let id = middle, depth = steps.get(id)!; depth > 0; depth--) {
+      const closer = [...steps].filter(([, d]) => d === depth - 1).map(([n]) => n);
+      const { rows } = await db.query(`select b, verified from (${NEXT}) n where b = any($3::int[]) order by verified desc, abs(b) limit 1`, [[id], skipCompilations, closer]);
+      path.push({ id: rows[0].b, verified: rows[0].verified });
+      id = rows[0].b;
+    }
+    return path;
+  }));
+  const ids = [...start!.map((s) => s.id).reverse(), middle, ...end!.map((s) => s.id)];
+  const verified = [...start!.map((s) => s.verified).reverse(), ...end!.map((s) => s.verified)];
+  return (await db.query(STEPS, [ids])).rows.map((s, i) => ({ ...s, nextVerified: verified[i] ?? null }));
+}
 
 const DUPLICATES = `
 select json_build_object('id', a.id, 'name', a.display_name) as a, json_build_object('id', b.id, 'name', b.display_name) as b, d.reason
@@ -306,7 +320,7 @@ export function buildApi(db: Pool, opts: FastifyServerOptions = {}) {
   }, async (req, reply) => {
     const ends = (await db.query(CANONICAL, [[req.query.from, req.query.to]])).rows;
     if (ends.length < 2) return reply.code(404).send({ statusCode: 404, error: 'Not Found', message: 'Not in the atlas' });
-    const steps: { type: string; id: number }[] = (await db.query(ROUTE, [ends[0].id, ends[1].id, req.query.skipCompilations])).rows;
+    const steps = await findRoute(db, ends[0].id, ends[1].id, req.query.skipCompilations);
     const ids = (type: string) => steps.filter((s) => s.type === type).map((s) => s.id);
     return { from: ends[0], to: ends[1], steps, map: await map(steps.length ? ids('artist') : ends.map((e) => e.id), ids('release')) };
   });
