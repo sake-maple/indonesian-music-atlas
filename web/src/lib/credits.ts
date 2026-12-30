@@ -3,13 +3,17 @@ import type { Credit, Link, ReleaseDetail } from './api.ts';
 
 const some = (list: string[], max: number) => (list.length <= max + 1 ? list.join(', ') : `${list.slice(0, max).join(', ')} and ${list.length - max} more`);
 
-/** Goes between the two ends of an edge: "Ade Paloh | is credited with Vocals on | Centralismo". */
-export function phrase(l: Link | null): string {
-  if (!l) return 'is or was a member of'; // Discogs doesn't say when
-  if (l.main) return 'released';
+/** Goes between two stops of a route, which can run from the artist to the record or back: "Ade Paloh | is credited with Vocals on | Centralismo | released by | Sore". */
+export function hop(l: Link | null, fromArtist: boolean): string {
+  if (!l) return fromArtist ? 'is or was a member of' : 'has or had as a member'; // Discogs doesn't say when
+  if (l.main) return fromArtist ? 'released' : 'released by';
   const known = l.roles.filter((r) => r !== 'Performer');
-  if (known.length) return `is credited with ${some(known, 3)} on`;
-  return l.track || l.roles.length ? 'performed on' : 'worked on';
+  if (known.length) {
+    const list = some(known, 3);
+    return fromArtist ? `is credited with ${list} on` : `with ${list}${/\bby$/i.test(list) ? '' : ' by'}`; // "Arranged By" already ends that way
+  }
+  if (l.track || l.roles.length) return fromArtist ? 'performed on' : 'with a performance by';
+  return fromArtist ? 'worked on' : 'with work by';
 }
 
 /** Searches, not links to one album: Discogs has no listening links. A title like "Ketabo / Ampar Ampar Pisang" is two songs, and "=" starts a translation, so only the first part counts. */

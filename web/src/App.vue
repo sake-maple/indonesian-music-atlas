@@ -14,7 +14,7 @@ import MapPage from './pages/MapPage.vue';
 import RecordPage from './pages/RecordPage.vue';
 import StoriesPage from './pages/StoriesPage.vue';
 import { at, connecting, telling } from './state/address.ts';
-import { artist, failed, front, graph, group, load, pairs, problem, release, start, title, whole } from './state/atlas.ts';
+import { artist, failed, full, graph, group, load, pairs, problem, release, start, title, whole } from './state/atlas.ts';
 
 const panel = useTemplateRef('panel');
 let before = ''; // the page that was open
@@ -41,9 +41,9 @@ onMounted(go);
   <SiteHeader />
   <p v-if="group" class="pitch">{{ group.name }}: who links to whom</p>
   <AtlasMap />
-  <MapKey v-if="graph && !front && at.page !== 'map'" :graph="graph" />
+  <MapKey v-if="graph && !full && at.page !== 'map'" :graph="graph" />
 
-  <main ref="panel" class="panel" :class="{ full: front }" tabindex="-1">
+  <main ref="panel" class="panel" :class="{ full: full }" tabindex="-1">
     <p v-if="failed" role="alert">{{ failed }}</p>
     <p v-else-if="!graph || !start">Loading the atlas…</p>
     <ConnectPage v-else-if="connecting" />
