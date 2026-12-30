@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
-import { buildGraph, get, phrase, roles, type ArtistDetail, type Credit, type Graph, type GraphData, type Node, type ReleaseDetail, type Step } from './graph.ts';
+import { buildGraph, get, phrase, roles, type ArtistDetail, type Credit, type Graph, type GraphData, type Node, type Pair, type ReleaseDetail, type Step } from './graph.ts';
 import { createMap } from './map.ts';
 
 // The address holds the page's state, so links can be shared and the back button works.
-//   #/route/<from>/<to>[/all]   #/artist/<id>   #/release/<id>   #/explore
+//   #/route/<from>/<to>[/all]   #/artist/<id>   #/release/<id>   #/explore   #/duplicates
 const START = '#/route/3611092/7240217'; // The Adams to Bilal Indrajaya
 const parse = () => {
   const [, page = '', a, b, all] = (location.hash || START).split('/');
@@ -28,6 +28,7 @@ const link = (n: { type: string; id: number }) => `#/${n.type === 'record' || n.
 const steps = shallowRef<Step[]>();
 const artist = shallowRef<ArtistDetail>();
 const release = shallowRef<ReleaseDetail>();
+const pairs = shallowRef<Pair[]>();
 const problem = ref('');
 
 let latest = 0;
@@ -35,14 +36,15 @@ watch([at, graph], async () => {
   if (!graph.value) return;
   const mine = ++latest, { page, id, to: end, all } = at.value;
   if (page === 'route') { from.value = id; to.value = end; skip.value = !all; }
-  let next: { steps?: Step[]; artist?: ArtistDetail; release?: ReleaseDetail } = {}, error = '';
+  let next: { steps?: Step[]; artist?: ArtistDetail; release?: ReleaseDetail; pairs?: Pair[] } = {}, error = '';
   try {
     if (page === 'route') next = await get<{ steps: Step[] }>(`/route?from=${id}&to=${end}&skipCompilations=${!all}`);
     if (page === 'artist') next = { artist: await get<ArtistDetail>(`/artists/${id}`) };
+    if (page === 'duplicates') next = await get<{ pairs: Pair[] }>('/duplicates');
     if (page === 'release') next = { release: await get<ReleaseDetail>(`/releases/${id}`) };
   } catch (e) { error = e instanceof Error ? e.message : String(e); }
   if (mine !== latest) return; // a newer click has already replaced this one
-  steps.value = next.steps; artist.value = next.artist; release.value = next.release; problem.value = error;
+  steps.value = next.steps; artist.value = next.artist; release.value = next.release; pairs.value = next.pairs; problem.value = error;
   highlight();
   if (panel.value) panel.value.scrollTop = 0;
 }, { immediate: true });
@@ -206,6 +208,12 @@ onMounted(async () => {
           <template v-if="artist.otherProfiles.length">Also credited as {{ artist.otherProfiles.join(', ') }} · </template>
           <a :href="`https://www.discogs.com/artist/${artist.id}`" target="_blank" rel="noopener">Open on Discogs</a>
         </p>
+        <p v-if="artist.alsoKnownAs.length">Also known as
+          <template v-for="(k, i) in artist.alsoKnownAs" :key="k.name">{{ i ? ', ' : '' }}<a v-if="k.id" class="name" :href="`#/artist/${k.id}`">{{ k.name }}</a><template v-else>{{ k.name }}</template></template>
+        </p>
+        <p v-for="d in artist.possibleDuplicates" :key="d.id" class="small">
+          <span class="unsure-tag">Possible duplicate</span> of <a class="name" :href="`#/artist/${d.id}`">{{ d.name }}</a>: {{ d.reason }}. <a href="#/duplicates">How to fix it</a>
+        </p>
         <p v-if="artist.members.length">Members, current and past:
           <template v-for="(m, i) in artist.members" :key="m.name">{{ i ? ', ' : '' }}<a v-if="m.id" class="name" :href="`#/artist/${m.id}`">{{ m.name }}</a><template v-else>{{ m.name }}</template></template>
         </p>
@@ -222,6 +230,17 @@ onMounted(async () => {
             {{ ' ' }}<span v-if="unsure(w.credits)" class="unsure-tag">Unverified</span>
             <span class="small">{{ roles(w.credits) }}</span>
           </li>
+        </ul>
+      </section>
+      <section v-if="pairs">
+        <h2>Possible duplicates</h2>
+        <p>These profiles may be the same person, or just have similar names. The atlas keeps them apart until someone confirms it. If you know, suggest the fix on Discogs, and it will show here after a later monthly update.</p>
+        <ul class="rows">
+          <li v-for="p in pairs" :key="`${p.a.id}-${p.b.id}`">
+            <a :href="`#/artist/${p.a.id}`">{{ p.a.name }}</a> and <a :href="`#/artist/${p.b.id}`">{{ p.b.name }}</a>
+            <span class="small">{{ p.reason }} · On Discogs: <a :href="`https://www.discogs.com/artist/${p.a.id}`" target="_blank" rel="noopener">{{ p.a.id }}</a>, <a :href="`https://www.discogs.com/artist/${p.b.id}`" target="_blank" rel="noopener">{{ p.b.id }}</a></span>
+          </li>
+          <li v-if="!pairs.length">None right now.</li>
         </ul>
       </section>
       <section v-if="release">
@@ -251,7 +270,7 @@ onMounted(async () => {
     </template>
 
     <p class="small">
-      Credits come from <a href="https://www.discogs.com/" target="_blank" rel="noopener">Discogs</a><template v-if="month">, {{ month }}</template>, plus a few unverified ones added by hand. Not complete.
+      Credits come from <a href="https://www.discogs.com/" target="_blank" rel="noopener">Discogs</a><template v-if="month">, {{ month }}</template>, plus a few unverified ones added by hand. Not complete. <a href="#/duplicates">Possible duplicates</a>.
       Not affiliated with, sponsored or endorsed by Discogs or Aksara Records.
     </p>
   </main>

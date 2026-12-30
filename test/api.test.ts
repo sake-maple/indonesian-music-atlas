@@ -24,6 +24,9 @@ before(async () => {
       (6,'Citra Lama',null),(7,'Foreign Act','foreign'),(8,'Various','placeholder'),(9,'Hidden Guest',null);
     insert into artist_aliases values (6,3);
     insert into labels values (1,'Label'),(2,'Aksara');
+    insert into name_variations values (2,'Boedi N'),(6,'C. Lama');
+    insert into discogs_aliases values (4,1,'Ana (8)'),(4,88,'Dewi Solo (3)'),(3,6,'Citra Lama');
+    insert into possible_duplicates values (2,4,'similar spelling');
     insert into source values ('2026-12');
     update artists set is_band = true where id = 1;
     update artists set in_band = true where id = 3;
@@ -53,6 +56,7 @@ test('search finds partial, misspelled and alias names, and hides foreign releas
   assert.deepEqual(await names('bud'), ['artist 2 Budi Narottama']);
   assert.deepEqual(await names('Budi Narotama'), ['artist 2 Budi Narottama']);
   assert.deepEqual(await names('Citra Lama'), ['artist 3 Citra']);
+  assert.deepEqual(await names('Boedi'), ['artist 2 Budi Narottama']);
   assert.deepEqual(await names('Satu'), ['release 1 Satu']);
   assert.equal((await names('a'))[0], 'artist 1 Ana');
   for (const q of ['Foreign Act', 'Hidden Guest', 'Lima', 'Various', '%', "'"]) assert.deepEqual(await names(q), [], q);
@@ -63,6 +67,15 @@ test('artist details merge duplicate profiles', async () => {
   assert.deepEqual([body.id, body.name, body.otherProfiles, body.releases.map((r: any) => r.id)], [3, 'Citra', ['Citra Lama'], [2, 3]]);
   assert.equal(body.releases[0].credits[0].verified, false);
   assert.deepEqual((await get('/artists/1')).body.releases.map((r: any) => r.id), [1]);
+});
+
+test('Discogs aliases and possible duplicates are shown, not merged', async () => {
+  const dewi = (await get('/artists/4')).body;
+  assert.deepEqual(dewi.alsoKnownAs, [{ id: 1, name: 'Ana' }, { id: null, name: 'Dewi Solo' }]);
+  assert.deepEqual(dewi.possibleDuplicates, [{ id: 2, name: 'Budi Narottama', reason: 'similar spelling' }]);
+  assert.deepEqual((await get('/artists/2')).body.possibleDuplicates.map((d: any) => d.id), [4]);
+  assert.deepEqual((await get('/artists/3')).body.alsoKnownAs, []);
+  assert.deepEqual((await get('/duplicates')).body.pairs, [{ a: { id: 2, name: 'Budi Narottama' }, b: { id: 4, name: 'Dewi' }, reason: 'similar spelling' }]);
 });
 
 test('band members link both ways, once per person', async () => {

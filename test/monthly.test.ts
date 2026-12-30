@@ -10,7 +10,7 @@ import { join, resolve } from 'node:path';
 import { Readable } from 'node:stream';
 import { test } from 'node:test';
 import { download } from '../src/download.ts';
-import { extract, extractArtists } from '../src/extract.ts';
+import { checkDrop, extract, extractArtists } from '../src/extract.ts';
 import { artist, dump, release } from './fixture.ts';
 
 test('a download that breaks or stalls resumes where it stopped', async () => {
@@ -46,14 +46,19 @@ test('follows an artist to other labels, but not when they are only a track arti
 
 test('reads members and groups of the wanted artists only', async () => {
   const xml = '<artists>\n<artist><id>1</id><name>Band (2)</name><members><name id="2">Ana &amp; Co</name><name id="3">Budi</name></members></artist>' +
-    '<artist><id>12</id><name>Other</name></artist><artist><id>2</id><name>Ana &amp; Co</name><groups><name id="1">Band (2)</name></groups></artist>\n</artists>';
+    '<artist><id>12</id><name>Other</name></artist><artist><id>2</id><name>Ana &amp; Co</name><namevariations><name>A. Co</name></namevariations><aliases><name id="7">Ana Solo</name></aliases><groups><name id="1">Band (2)</name></groups></artist>\n</artists>';
   assert.deepEqual(await extractArtists({ source: Readable.from([Buffer.from(xml)]), gzip: false, ids: new Set([1, 2]) }), [
-    { id: 1, name: 'Band (2)', members: [{ id: 2, name: 'Ana & Co' }, { id: 3, name: 'Budi' }], groups: [] },
-    { id: 2, name: 'Ana & Co', members: [], groups: [{ id: 1, name: 'Band (2)' }] },
+    { id: 1, name: 'Band (2)', members: [{ id: 2, name: 'Ana & Co' }, { id: 3, name: 'Budi' }], groups: [], variations: [], aliases: [] },
+    { id: 2, name: 'Ana & Co', members: [], groups: [{ id: 1, name: 'Band (2)' }], variations: ['A. Co'], aliases: [{ id: 7, name: 'Ana Solo' }] },
   ]);
 });
 
-test('the report flags what a person should check, and manual fixes survive new data', () => {
+test('a sudden drop in releases stops the import', () => {
+  assert.doesNotThrow(() => checkDrop(400, 395));
+  assert.throws(() => checkDrop(400, 300), /Only 300 releases, down from 400/);
+});
+
+test('the report lists what changed, and manual fixes survive new data', () => {
   const root = resolve(import.meta.dirname, '..'), dir = mkdtempSync(join(tmpdir(), 'atlas-')), name = 'indonesian_music_atlas_report_test';
   const env = { ...process.env, PGDATABASE: name, PGOPTIONS: '-c client_min_messages=warning' };
   const run = (cmd: string, ...args: string[]) => execFileSync(cmd, args, { cwd: dir, env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
@@ -79,15 +84,13 @@ test('the report flags what a person should check, and manual fixes survive new 
     rows.push({ ...gone, id: 999999902, masterId: null, title: 'Brand New', artists: [{ artistId: 999999903, name: 'Unknown Visitors', creditedAs: null }], credits: [], tracks: [] });
     writeFileSync(file, rows.map((r) => `${JSON.stringify(r)}\n`).join(''));
 
-    const [review = '', changes = ''] = load().split('## Changes');
-    assert.match(review, /## Needs a look/);
-    assert.match(review, /New act: Unknown Visitors, on Brand New.*999999903/);
+    const review = load();
+    assert.match(review, /New act: Unknown Visitors, on Brand New \(ID 999999903\)/);
     assert.ok(review.includes(`Release no longer in the data: ${gone.title}`));
     assert.ok(review.includes('is no longer credited on Kamar Gelap'));
-    assert.match(review, /Aprilia Apsarri and Aprilia Apsari may be the same person.*\(999999901, 2099670\)/);
+    assert.match(review, /Possible duplicate: Aprilia Apsari \(2099670\) and Aprilia Apsarri \(999999901\), similar spelling/);
     assert.match(review, /Discogs now credits Fay Ismail on JKT: SKRG/);
-    assert.equal(review.match(/^- /gm)?.length, 5, review);
-    assert.match(changes, /New release: Brand New/);
+    assert.match(review, /New release: Brand New/);
 
     assert.match(run('psql', '-X', '-At', '-c', `select l.id < 0 from labels l join release_labels rl on rl.label_id = l.id where l.name = 'Only A Name' and rl.release_id = ${jkt.id}`), /^t$/m);
     const kept = run('psql', '-X', '-At', '-c', `select (select count(*) from credits where source = 'manual'), (select count(*) from artist_aliases), (select count(*) from artists where flag = 'foreign')`).trim();

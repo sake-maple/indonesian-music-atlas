@@ -1,4 +1,4 @@
--- Hand-made fixes, applied after every load. An ID that is no longer in the data stops the load.
+-- Hand-made fixes, applied after every load. A fix for an ID that is no longer in the data is skipped, with a warning.
 
 create temp table flags (id int, flag text, name text) on commit drop;
 insert into flags values
@@ -17,11 +17,9 @@ insert into flags values
   (652776, 'foreign', 'Pelle Carlberg');
 update artists a set flag = f.flag from flags f where f.id = a.id;
 
--- Discogs writes this name in lowercase.
-update artists set name = 'Fariz RM' where id = 3675544;
-
--- The same person on two Discogs profiles.
-insert into artist_aliases (alias_id, artist_id) values
+-- The same person on two Discogs profiles by mistake. Profiles that Discogs lists as aliases don't belong here.
+create temp table merges (alias_id int, artist_id int) on commit drop;
+insert into merges values
   (3838863, 2099657),  -- Adi Permana -> Adhy Permana
   (3908483, 3867211),  -- Aghi Narotama -> Aghi Narottama
   (9561139, 3867211),  -- Aghi Narrotama -> Aghi Narottama
@@ -42,7 +40,6 @@ insert into artist_aliases (alias_id, artist_id) values
   (15944652, 11348228), -- Tonny Dwi Setiaji -> Tony Setiaji
   (12551525, 5332856), -- Dzulki Sunarya -> Zulki Sunarya
   (12963249, 4350042), -- Dories Kalmas -> Dorie Kalmas
-  (6036056, 5760210), -- Uce Hariono -> Uce Haryono
   (6866417, 6185551), -- Iwan Madjid -> Iwan Majid
   (7457031, 6312524), -- Sammy Paltam -> Sammy Paitam
   (9070450, 6315030), -- Boy Delihaye -> Boy Dlihaye
@@ -53,9 +50,7 @@ insert into artist_aliases (alias_id, artist_id) values
   (3810030, 2099663), -- Mian Meuthia -> Mian Meutia
   (3018876, 470727), -- Kho Hok Lai -> Khoe Hok Laij
   (8245619, 6893201), -- W.R. Soepratman -> W. R. Supratman
-  (18326430, 5857037), -- Vira Talisa Dharmawan -> Vira Talisa
   (6879168, 6363207), -- Randslam -> Rand Slam
-  (6879166, 3415816), -- Evil Cutz -> DJ Evil Cutz
   (7800010, 4930049), -- Symphony (two profiles)
   (9070447, 7868834), -- Mrs. Herawati -> Herawati
   (7006482, 3609748), -- Harmoni Adi -> Adhie Harmonie
@@ -63,14 +58,22 @@ insert into artist_aliases (alias_id, artist_id) values
   (1968487, 7545604), -- Azfansadra Karim -> Adra Karim
   (3867205, 7545604); -- Azfansadra K -> Adra Karim
 
+insert into artist_aliases
+select m.* from merges m join artists a on a.id = m.alias_id join artists b on b.id = m.artist_id;
+
+-- Different people with similar names. Add a pair, such as (1, 2), to stop flagging it.
+create temp table not_duplicates (a int, b int) on commit drop;
+
 -- Discogs credits this name without linking the profile.
-update credits set artist_id = 4490527 where artist_id is null and credited_as = 'Hanindito Sidharta';
+update credits set artist_id = 4490527 where artist_id is null and credited_as = 'Hanindito Sidharta' and exists (select from artists where id = 4490527);
 
 -- From the prototype. Not on Discogs, so unverified and with no known role.
-insert into credits (release_id, artist_id, credited_as, kind, source, verified) values
+insert into credits (release_id, artist_id, credited_as, kind, source, verified)
+select v.* from (values
   (5227378, 2099658, 'Fay Ismail', 'credit', 'manual', false),          -- JKT: SKRG
   (5227378, 2099657, 'Adhy Permana', 'credit', 'manual', false),
   (5227378, 2099656, 'Indra Ameng', 'credit', 'manual', false),
   (5227378, 1856951, 'David Tarigan', 'credit', 'manual', false),
   (5227378, 4490527, 'Hanindito Sidharta', 'credit', 'manual', false),
-  (5227378, 6933732, 'Leonardo Ringo', 'credit', 'manual', false);
+  (5227378, 6933732, 'Leonardo Ringo', 'credit', 'manual', false)
+) v(release_id, artist_id) join releases r on r.id = v.release_id join artists a on a.id = v.artist_id;

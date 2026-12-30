@@ -27,16 +27,21 @@ Node 22.18+ runs the TypeScript directly, so there is no build step. Use only er
 - [x] Step 4: Fastify API: search, artist and release details, route between two artists. See `src/api.ts`
 - [x] Step 5a: Vue site in `web/`: map, Connect and Explore. The prototype's Stories tab is left out until there are real stories
 - [x] Step 5b: online at https://indonesian-music-atlas.vercel.app since 30 December 2026. Vercel runs the site and API, Neon the database. See "Put it online" in the README
-- [ ] Step 6: all Indonesian releases, in stages. The December 2026 dump has about 10,200 acts that look Indonesian, meaning at least half of their releases came out in Indonesia
-  - [x] Stage 1: 36 acts already in the atlas, now 383 visible releases
-  - [ ] Stage 2: about 650 acts that share a person with the atlas. Needs a map that starts from one act, and a rule for who is Indonesian
-  - [ ] Stage 3: everyone. `data/releases.jsonl` would near GitHub's 100 MB file limit
+- [ ] Step 6: the whole Indonesian scene. Aksara was only the starting point, so don't centre new work on it. In this order, one branch each:
+  - [x] 36 acts already in the atlas, now 383 visible releases
+  - [x] 1. Automatic fixes: possible-duplicate flags, aliases, search by name variation, monthly import without review
+  - [ ] 2. Band members on the map and in Connect
+  - [ ] 3. New map and opening page: start from an act and grow by clicking. Remove "Starting with Aksara Records"
+  - [ ] 4. Eras: browse by decade. 78% of Indonesian releases have a year
+  - [ ] 5. Genres, styles and labels as more ways in
+  - [ ] 6. Every act that looks Indonesian, about 10,200 with 22,900 albums. Starting rule: at least half of their releases came out in Indonesia, then Discogs profiles, then exceptions. Needs new data storage, since `data/releases.jsonl` would near GitHub's 100 MB file limit, and an indexed `db/duplicates.sql`
+  - Later: cities, stories, listening links. Discogs lacks them, so they need work by hand
 
 ## Proposed approach
 
 - PostgreSQL, with recursive queries for the route finder rather than a graph database, and `pg_trgm` for typo-tolerant name search.
 - No Kafka, microservices or user accounts for now.
-- `artist_aliases` is for people with two separate Discogs profiles. Name variations on one profile already share an ID.
+- Don't mix up the names. `artist_aliases` holds duplicate profiles merged by hand. `discogs_aliases` holds Discogs' own aliases, which stay separate. `name_variations` (ANV) are spellings on one profile, which already share an ID.
 - In step 6, `country = Indonesia` alone misses foreign pressings. Collect the artists first, then make a second pass for their other releases.
 
 ## Decisions
@@ -45,6 +50,7 @@ Node 22.18+ runs the TypeScript directly, so there is no build step. Use only er
 - Foreign albums that Aksara released locally are imported but hidden. Read `visible_releases` and `links`, not the raw tables.
 - Acts in `data/follow.json` are followed to every label and country, which includes reissues such as the Demajors LPs. The list holds Aksara's Indonesian acts, plus 36 Indonesian acts that were already in the atlas as guests, on a track or in the credits (step 6, stage 1). Other credited people and guests are not followed. rumahsakit's 1997 debut is out of this version.
 - Prototype credits that Discogs lacks are kept with `source = 'manual'` and `verified = false`.
+- Possible duplicates are flagged, never merged automatically. The owner doesn't want to fix data by hand, so nothing may wait for a review. Fixes belong on Discogs first.
 - Each load rebuilds every table, so manual fixes belong in `db/manual.sql`, never in the database itself.
 
 - The data comes from the monthly dumps, not the Discogs API: the API terms forbid showing data more than six hours old.
