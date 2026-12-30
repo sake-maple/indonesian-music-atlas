@@ -57,22 +57,28 @@ npm run db:load
 
 This rebuilds every table from `out/releases.jsonl`, then applies the hand-made fixes in `db/manual.sql`. It is one transaction, so a failed load changes nothing. **Edits made directly in the database are lost on the next load.** Put them in `db/manual.sql`.
 
-## Run the API
+## Run the site
 
-After loading the database:
+After loading the database, start the API and the site in two terminals:
 
 ```sh
 npm start
+npm run web
 ```
 
-It listens on http://127.0.0.1:3100. `npm run dev` restarts it when a file changes. Set `PORT`, `HOST` or `DATABASE_URL` to change the defaults.
+Then open http://localhost:5173. `npm run web:build` makes the production files in `web/dist`. If the API runs elsewhere, set `API_URL` before `npm run web`.
+
+## The API
+
+`npm start` listens on http://127.0.0.1:3100. `npm run dev` restarts it when a file changes. Set `PORT`, `HOST` or `DATABASE_URL` to change the defaults.
 
 | Request | Returns |
 | --- | --- |
 | `/search?q=narotama` | Up to 20 artists and albums, including misspelled names |
 | `/artists/3867211` | An artist, with every release and role |
 | `/releases/5224981` | A release, with its credits and other versions |
-| `/route?from=6867973&to=7240217` | The shortest route between two artists. `steps` is empty if there is none |
+| `/route?from=6867973&to=7240217` | The shortest route between two artists. `steps` is empty if there is none. Add `&skipCompilations=true` to avoid compilations |
+| `/graph` | Everything the map draws, with one entry per album |
 
 IDs are Discogs IDs. Hidden releases return 404. In a route, `nextVerified` is false when the link to the next step is an unverified credit.
 

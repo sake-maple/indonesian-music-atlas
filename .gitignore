@@ -3,3 +3,4 @@ out/
 dumps/
 *.xml.gz
 .claude/
+dist/

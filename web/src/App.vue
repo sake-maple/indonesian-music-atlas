@@ -1,0 +1,248 @@
+<script setup lang="ts">
+import { computed, nextTick, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
+import { buildGraph, get, phrase, roles, type Album, type ArtistDetail, type Credit, type Graph, type Link, type Node, type ReleaseDetail, type Step } from './graph.ts';
+import { createMap } from './map.ts';
+
+// The address holds the page's state, so links can be shared and the back button works.
+//   #/route/<from>/<to>[/all]   #/artist/<id>   #/release/<id>   #/explore
+const START = '#/route/3611092/7240217'; // The Adams to Bilal Indrajaya
+const parse = () => {
+  const [, page = '', a, b, all] = (location.hash || START).split('/');
+  return { page, id: Number(a), to: Number(b), all: all === 'all' };
+};
+const at = ref(parse());
+addEventListener('hashchange', () => { at.value = parse(); });
+
+const graph = shallowRef<Graph>();
+const failed = ref('');
+const svg = useTemplateRef('svg');
+const panel = useTemplateRef('panel');
+let map: ReturnType<typeof createMap> | undefined;
+
+const connecting = computed(() => at.value.page === 'route');
+const from = ref(0), to = ref(0), skip = ref(true); // the last route, kept while exploring
+const routeLink = (a: number, b: number, skipping = skip.value) => `#/route/${a}/${b}${skipping ? '' : '/all'}`;
+const setRoute = (a: number, b: number, skipping = skip.value) => { location.hash = routeLink(a, b, skipping); };
+const link = (n: { type: string; id: number }) => `#/${n.type === 'record' || n.type === 'release' ? 'release' : 'artist'}/${n.id}`;
+
+const steps = shallowRef<Step[]>();
+const artist = shallowRef<ArtistDetail>();
+const release = shallowRef<ReleaseDetail>();
+const problem = ref('');
+
+let latest = 0;
+watch([at, graph], async () => {
+  if (!graph.value) return;
+  const mine = ++latest, { page, id, to: end, all } = at.value;
+  if (page === 'route') { from.value = id; to.value = end; skip.value = !all; }
+  let next: { steps?: Step[]; artist?: ArtistDetail; release?: ReleaseDetail } = {}, error = '';
+  try {
+    if (page === 'route') next = await get<{ steps: Step[] }>(`/route?from=${id}&to=${end}&skipCompilations=${!all}`);
+    if (page === 'artist') next = { artist: await get<ArtistDetail>(`/artists/${id}`) };
+    if (page === 'release') next = { release: await get<ReleaseDetail>(`/releases/${id}`) };
+  } catch (e) { error = e instanceof Error ? e.message : String(e); }
+  if (mine !== latest) return; // a newer click has already replaced this one
+  steps.value = next.steps; artist.value = next.artist; release.value = next.release; problem.value = error;
+  highlight();
+  if (panel.value) panel.value.scrollTop = 0;
+}, { immediate: true });
+
+function highlight() {
+  const g = graph.value!, nodes = new Set<string>(), edges = new Set<string>();
+  const key = (s: { type: string; id: number }) => (s.type === 'release' ? `r${g.albumOf.get(s.id)}` : `a${s.id}`);
+  const list = steps.value ?? [];
+  list.forEach((s, i) => {
+    nodes.add(key(s));
+    const other = list[i + 1];
+    if (other) edges.add(s.type === 'artist' ? `${key(s)}-${key(other)}` : `${key(other)}-${key(s)}`);
+  });
+  const chosen = artist.value ? g.byKey.get(`a${artist.value.id}`) : release.value ? g.byKey.get(`r${g.albumOf.get(release.value.id)}`) : undefined;
+  if (chosen) {
+    nodes.add(chosen.key);
+    for (const e of chosen.links) { nodes.add(e.artist.key); nodes.add(e.album.key); edges.add(e.key); }
+  }
+  map?.highlight(nodes, edges);
+}
+
+/** Artist, record, artist, record... becomes one sentence per link. */
+const sentences = computed(() => {
+  const g = graph.value, list = steps.value ?? [];
+  if (!g) return [];
+  return list.slice(1).flatMap((s, i) => {
+    const [a, r] = s.type === 'release' ? [list[i]!, s] : [s, list[i]!];
+    const edge = g.edgeByKey.get(`a${a.id}-r${g.albumOf.get(r.id)}`);
+    return edge ? [edge] : [];
+  });
+});
+
+const byName = (a: Node, b: Node) => a.name.localeCompare(b.name);
+const choices = computed(() => (['act', 'person'] as const).map((type) => ({
+  label: type === 'act' ? 'Bands and acts' : 'People', nodes: (graph.value?.nodes ?? []).filter((n) => n.type === type).sort(byName),
+})));
+
+const people = computed(() => {
+  const grouped = new Map<string, Credit[]>();
+  for (const c of release.value?.credits ?? []) {
+    if (c.kind === 'main' && !c.artistId) continue; // "Various"
+    const key = String(c.artistId ?? c.name);
+    grouped.set(key, [...(grouped.get(key) ?? []), c]);
+  }
+  return [...grouped.values()];
+});
+/** Versions of one album become one entry. */
+const works = computed(() => {
+  const grouped = new Map<number, { id: number; title: string; year: number | null; credits: Credit[] }>();
+  for (const r of artist.value?.releases ?? []) {
+    const id = graph.value?.albumOf.get(r.id) ?? r.id;
+    const known = grouped.get(id);
+    grouped.set(id, { id, title: graph.value?.byKey.get(`r${id}`)?.name ?? r.title, year: known?.year ?? r.year, credits: [...(known?.credits ?? []), ...r.credits] });
+  }
+  return [...grouped.values()];
+});
+const unsure = (credits: Credit[]) => credits.every((c) => !c.verified);
+
+const q = ref('');
+const found = shallowRef<Step[]>();
+let timer = 0;
+watch(q, (text) => {
+  clearTimeout(timer);
+  if (!text.trim()) { found.value = undefined; return; }
+  timer = window.setTimeout(async () => {
+    try {
+      const { results } = await get<{ results: Step[] }>(`/search?q=${encodeURIComponent(text)}`);
+      if (q.value === text) found.value = results;
+    } catch { if (q.value === text) found.value = []; }
+  }, 150);
+});
+const KIND = { record: 'Record', act: 'Act', person: 'Person' };
+const hits = computed(() => {
+  const g = graph.value;
+  if (!g) return [];
+  if (found.value) return found.value.flatMap((s) => g.byKey.get(s.type === 'release' ? `r${g.albumOf.get(s.id)}` : `a${s.id}`) ?? []);
+  return g.nodes.filter((n) => n.type !== 'record').sort((a, b) => b.links.length - a.links.length).slice(0, 8);
+});
+
+const showAll = ref(false);
+watch(showAll, (all) => map?.setShowAll(all));
+
+onMounted(async () => {
+  try {
+    graph.value = buildGraph(await get<{ albums: Album[]; links: Link[] }>('/graph'));
+  } catch (e) { failed.value = e instanceof Error ? e.message : String(e); return; }
+  await nextTick();
+  if (!svg.value) return; // the page was closed while loading
+  map = createMap(svg.value, graph.value, (n) => { location.hash = link(n); });
+  highlight();
+});
+</script>
+
+<template>
+  <header>
+    <h1>Indonesian Music Atlas</h1>
+    <p>Discs are records, big dots are bands and acts, small dots are credited people. Starting with Aksara Records.</p>
+  </header>
+
+  <div class="map">
+    <svg ref="svg" role="img" aria-label="Map of records, bands and people. The panel holds the same information as text."></svg>
+    <div class="tools">
+      <button :aria-pressed="showAll" @click="showAll = !showAll">{{ showAll ? 'Key people only' : 'Show everyone' }}</button>
+      <a href="#/explore">Whole map</a>
+    </div>
+  </div>
+
+  <main ref="panel" class="panel">
+    <nav class="tabs">
+      <a :href="from ? routeLink(from, to) : START" :aria-current="connecting ? 'page' : undefined">Connect</a>
+      <a href="#/explore" :aria-current="connecting ? undefined : 'page'">Explore</a>
+    </nav>
+
+    <p v-if="failed" role="alert">{{ failed }}</p>
+    <p v-else-if="!graph">Loading the map…</p>
+
+    <template v-else-if="connecting">
+      <div class="pick">
+        <label>From
+          <select :value="from" @change="setRoute(Number(($event.target as HTMLSelectElement).value), to)">
+            <optgroup v-for="g in choices" :key="g.label" :label="g.label"><option v-for="n in g.nodes" :key="n.id" :value="n.id">{{ n.name }}</option></optgroup>
+          </select>
+        </label>
+        <button class="swap" aria-label="Swap the two names" @click="setRoute(to, from)">
+          <svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h15M14 3l4 4-4 4M19 15H4M8 11l-4 4 4 4" /></svg>
+        </button>
+        <label>To
+          <select :value="to" @change="setRoute(from, Number(($event.target as HTMLSelectElement).value))">
+            <optgroup v-for="g in choices" :key="g.label" :label="g.label"><option v-for="n in g.nodes" :key="n.id" :value="n.id">{{ n.name }}</option></optgroup>
+          </select>
+        </label>
+      </div>
+      <label class="check"><input type="checkbox" :checked="skip" @change="setRoute(from, to, !skip)">Skip compilations, so routes run through people</label>
+      <div aria-live="polite">
+        <p v-if="problem">{{ problem }}</p>
+        <p v-else-if="from === to">Pick two different names to see how they connect.</p>
+        <template v-else-if="steps && !steps.length">
+          <h2>No route yet</h2>
+          <p>{{ skip ? 'Without compilations, these two never meet. Untick “Skip compilations” to look again.' : 'Nothing in the atlas links these two.' }}</p>
+        </template>
+        <template v-else-if="steps">
+          <h2>{{ steps[0]!.name }} to {{ steps.at(-1)!.name }} in {{ sentences.length }} steps</h2>
+          <ol class="steps">
+            <li v-for="e in sentences" :key="e.key">
+              <a :href="link(e.artist)">{{ e.artist.name }}</a> {{ phrase(e.link) }} <a :href="link(e.album)">{{ e.album.name }}</a>
+              {{ ' ' }}<span v-if="!e.link.verified" class="unsure-tag">Unverified</span>
+            </li>
+          </ol>
+        </template>
+      </div>
+    </template>
+
+    <template v-else>
+      <p v-if="problem" role="alert">{{ problem }}</p>
+      <section v-if="artist">
+        <h2>{{ artist.name }}</h2>
+        <p class="small">
+          <template v-if="artist.otherProfiles.length">Also credited as {{ artist.otherProfiles.join(', ') }} · </template>
+          <a :href="`https://www.discogs.com/artist/${artist.id}`" target="_blank" rel="noopener">Open on Discogs</a>
+        </p>
+        <div class="row">
+          <a class="go" :href="routeLink(artist.id, to === artist.id ? from : to)">Start route here</a>
+          <a class="go alt" :href="routeLink(from === artist.id ? to : from, artist.id)">End route here</a>
+        </div>
+        <ul class="rows">
+          <li v-for="w in works" :key="w.id">
+            <a :href="`#/release/${w.id}`">{{ w.title }}</a>{{ w.year ? `, ${w.year}` : '' }}
+            {{ ' ' }}<span v-if="unsure(w.credits)" class="unsure-tag">Unverified</span>
+            <span class="small">{{ roles(w.credits) }}</span>
+          </li>
+        </ul>
+      </section>
+      <section v-if="release">
+        <h2>{{ release.title }}</h2>
+        <p class="small">
+          {{ [release.year, release.labels.map((l) => `${l.name} ${l.catalogNumber}`).join(', '), release.formats.join(' + ')].filter(Boolean).join(' · ') }} ·
+          <a :href="`https://www.discogs.com/release/${release.id}`" target="_blank" rel="noopener">Open on Discogs</a>
+        </p>
+        <p v-if="release.versions.length" class="small">Other versions:
+          <template v-for="(v, i) in release.versions" :key="v.id">{{ i ? ', ' : '' }}<a :href="`#/release/${v.id}`">{{ v.formats.join(' + ') }}</a></template>
+        </p>
+        <ul class="rows">
+          <li v-for="c in people" :key="c[0]!.artistId ?? c[0]!.name">
+            <a v-if="c[0]!.artistId" :href="`#/artist/${c[0]!.artistId}`">{{ c[0]!.name }}</a><b v-else>{{ c[0]!.name }}</b>
+            {{ ' ' }}<span v-if="unsure(c)" class="unsure-tag">Unverified</span>
+            <span class="small">{{ roles(c) }}</span>
+          </li>
+          <li v-if="!people.length">Discogs lists no credits for this version.</li>
+        </ul>
+      </section>
+      <label>Find a band, record or person<input v-model="q" type="search" autocomplete="off" maxlength="100"></label>
+      <div class="list">
+        <a v-for="n in hits" :key="n.key" :href="link(n)"><div>{{ n.name }}</div><span>{{ KIND[n.type] }}</span></a>
+        <p v-if="!hits.length">Nothing by that name in the atlas.</p>
+      </div>
+    </template>
+
+    <p class="small">
+      Credits come from <a href="https://www.discogs.com/" target="_blank" rel="noopener">Discogs</a>, December 2026, plus a few unverified ones added by hand. Not complete.
+      Not affiliated with, sponsored or endorsed by Discogs or Aksara Records.
+    </p>
+  </main>
+</template>

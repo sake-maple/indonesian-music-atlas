@@ -12,6 +12,7 @@ A clickable prototype exists as a claude.ai artifact, with hand-collected credit
 - `npm test`, `npm run typecheck`, `npm run bench`
 - `npm run extract -- --input dumps/releases.xml.gz`
 - `npm run compare`
+- `npm run web` runs the site on port 5173. It needs the API running too
 - `npm start` runs the API on port 3100, `npm run dev` restarts it on changes
 - `npm run db:load` rebuilds the local `indonesian_music_atlas` database. Needs PostgreSQL 18's `psql` on the `PATH`
 
@@ -24,7 +25,8 @@ Node 22.18+ runs the TypeScript directly, so there is no build step. Use only er
 - [x] Step 2: PostgreSQL tables, keyed on Discogs IDs. See `db/`
 - [ ] Step 3: repeatable monthly import. Same result when run twice, and manual fixes survive updates
 - [x] Step 4: Fastify API: search, artist and release details, route between two artists. See `src/api.ts`
-- [ ] Step 5: Vue site on that API, then put it online
+- [x] Step 5a: Vue site in `web/`: map, Connect and Explore. The prototype's Stories tab is left out until there are real stories
+- [ ] Step 5b: put it online
 - [ ] Step 6: all Indonesian releases
 
 ## Proposed approach

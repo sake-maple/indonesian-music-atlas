@@ -2,7 +2,7 @@
 -- Edits made directly in the database are lost: put them in db/manual.sql.
 create extension if not exists pg_trgm;
 
-drop view if exists links, visible_releases;
+drop view if exists albums, links, visible_releases;
 drop table if exists credits, artist_aliases, release_labels, releases, labels, artists;
 
 create table artists (
@@ -75,3 +75,12 @@ join visible_releases r on r.id = c.release_id
 join artists a on a.id = c.artist_id and a.flag is distinct from 'placeholder'
 left join artist_aliases al on al.alias_id = c.artist_id
 group by 1, 2;
+
+-- Versions of one album share an album_id: the ID of the version with the most credits.
+create view albums as
+select r.id as release_id,
+       first_value(r.id) over (partition by coalesce(r.master_id, -r.id)
+         order by (select count(*) from credits c where c.release_id = r.id) desc, r.id) as album_id,
+       exists (select from credits c join artists a on a.id = c.artist_id
+               where c.release_id = r.id and c.kind = 'main' and a.flag = 'placeholder') as compilation
+from visible_releases r;

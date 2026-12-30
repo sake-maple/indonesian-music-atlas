@@ -12,17 +12,12 @@ with names as (
   from credits c join artists a on a.id = c.artist_id
   left join artist_aliases al on al.alias_id = c.artist_id,
   lateral (values (a.display_name), (c.credited_as)) n(name)
-), albums as (
-  -- One result per album: the version with the most credits.
-  select distinct on (coalesce(r.master_id, -r.id)) r.id, r.title, r.year
-  from visible_releases r
-  order by coalesce(r.master_id, -r.id), (select count(*) from credits c where c.release_id = r.id) desc, r.id
 ), scored as (
   select 'artist' as type, a.id, a.display_name as name, null::smallint as year, max(s.score) as score
   from names n join artists a on a.id = n.id, lateral (select ${score('n.name')}) s(score)
   where n.id in (select artist_id from links) group by a.id
   union all
-  select 'release', r.id, r.title, r.year, s.score from albums r, lateral (select ${score('r.title')}) s(score)
+  select 'release', r.id, r.title, r.year, s.score from releases r join albums al on al.album_id = r.id and al.release_id = r.id, lateral (select ${score('r.title')}) s(score)
 )
 select type, id, name, year from scored where score >= 0.4 order by score desc, name, id limit 20`;
 
@@ -66,8 +61,9 @@ where coalesce(al.artist_id, x.id) in (select artist_id from links) order by x.n
 // ponytail: always walks all 20 steps (10 records). Stop early if step 6 makes this slow.
 const ROUTE = `
 with recursive edges as materialized (
-  select artist_id as a, -release_id as b, verified from links
-  union all select -release_id, artist_id, verified from links
+  select x.a, x.b, l.verified from links l join albums al using (release_id),
+  lateral (values (l.artist_id, -l.release_id), (-l.release_id, l.artist_id)) x(a, b)
+  where not ($3::boolean and al.compilation)
 ), walk as (
   select $1::int as node, 0 as depth
   union
@@ -87,6 +83,19 @@ select case when b.node > 0 then 'artist' else 'release' end as type, abs(b.node
 from back b left join artists a on a.id = b.node left join releases r on r.id = -b.node
 order by b.depth`;
 
+// Everything the map draws, one entry per album.
+const GRAPH_ALBUMS = `
+select r.id, r.title, r.year, al.compilation, (select json_agg(v.release_id order by v.release_id) from albums v where v.album_id = r.id) as versions
+from albums al join releases r on r.id = al.release_id where al.album_id = al.release_id order by r.id`;
+
+const GRAPH_LINKS = `
+select a.id as "artistId", a.display_name as name, al.album_id as "albumId", bool_or(c.kind = 'main') as main, bool_or(c.kind = 'track') as track,
+       coalesce(array_agg(distinct c.role) filter (where c.role is not null), '{}') as roles, bool_or(c.verified) as verified
+from credits c join albums al on al.release_id = c.release_id
+left join artist_aliases x on x.alias_id = c.artist_id
+join artists a on a.id = coalesce(x.artist_id, c.artist_id) and a.flag is distinct from 'placeholder'
+group by a.id, al.album_id order by a.id, al.album_id`;
+
 export function buildApi(db: Pool, opts: FastifyServerOptions = {}) {
   const app = Fastify(opts);
 
@@ -101,13 +110,18 @@ export function buildApi(db: Pool, opts: FastifyServerOptions = {}) {
     });
   }
 
+  app.get('/graph', async () => {
+    const [albums, links] = await Promise.all([db.query(GRAPH_ALBUMS), db.query(GRAPH_LINKS)]);
+    return { albums: albums.rows, links: links.rows };
+  });
+
   // An empty list means the two are not connected.
-  app.get<{ Querystring: { from: number; to: number } }>('/route', {
-    schema: { querystring: { type: 'object', required: ['from', 'to'], properties: { from: id, to: id } } },
+  app.get<{ Querystring: { from: number; to: number; skipCompilations: boolean } }>('/route', {
+    schema: { querystring: { type: 'object', required: ['from', 'to'], properties: { from: id, to: id, skipCompilations: { type: 'boolean', default: false } } } },
   }, async (req, reply) => {
     const ends = (await db.query(CANONICAL, [[req.query.from, req.query.to]])).rows;
     if (ends.length < 2) return reply.code(404).send({ statusCode: 404, error: 'Not Found', message: 'Not in the atlas' });
-    return { steps: (await db.query(ROUTE, [ends[0].id, ends[1].id])).rows };
+    return { steps: (await db.query(ROUTE, [ends[0].id, ends[1].id, req.query.skipCompilations])).rows };
   });
 
   return app;
