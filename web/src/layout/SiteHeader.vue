@@ -1,16 +1,8 @@
 <script setup lang="ts">
-import { useTemplateRef } from 'vue';
+import SearchBox from '../components/SearchBox.vue';
 import type { Hit } from '../lib/api.ts';
-import HitList from '../components/HitList.vue';
 import { at, connecting, connectLink, link, tagLink, telling } from '../state/address.ts';
-import { useSearch } from '../state/search.ts';
 
-const { q, found, failed, search, clear } = useSearch();
-const finder = useTemplateRef('finder');
-/** The results lie over the page, so going on with the page closes them. */
-const leave = (ev: Event) => { if (found.value && !finder.value?.contains(ev.target as Element)) clear(); };
-addEventListener('pointerdown', leave);
-addEventListener('focusin', leave);
 const hitLink = (h: Hit) => (h.type === 'genre' || h.type === 'style' ? tagLink(h.type, h.name) : link(h));
 </script>
 
@@ -20,16 +12,47 @@ const hitLink = (h: Hit) => (h.type === 'genre' || h.type === 'style' ? tagLink(
       <h1>Indonesian Music Atlas</h1>
       <a class="by" href="#/about">Made by 「ＲＩＣＫ」</a>
     </div>
-    <nav class="nav" aria-label="Main">
-      <a href="#/explore" :aria-current="connecting || telling || ['map', 'about'].includes(at.page) ? undefined : 'page'"><svg viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="8" /><circle cx="11" cy="11" r="2.5" /></svg>Explore</a>
-      <a :href="connectLink" :aria-current="connecting ? 'page' : undefined"><svg viewBox="0 0 22 22" aria-hidden="true"><circle cx="4" cy="17" r="2.6" /><circle cx="18" cy="5" r="2.6" /><path d="M6 15 16 7" /></svg>Connect</a>
-      <a href="#/stories" :aria-current="telling ? 'page' : undefined"><svg viewBox="0 0 22 22" aria-hidden="true"><path d="M3 5h16M3 11h16M3 17h10" /></svg>Stories</a>
-      <a href="#/map" :aria-current="at.page === 'map' ? 'page' : undefined"><svg viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="1.6" /><circle cx="4" cy="6" r="1.6" /><circle cx="17" cy="5" r="1.6" /><circle cx="6" cy="17" r="1.6" /><circle cx="18" cy="15" r="1.6" /></svg>Whole map</a>
-    </nav>
-    <div ref="finder" class="find" role="search">
-      <svg viewBox="0 0 22 22" aria-hidden="true"><circle cx="9.5" cy="9.5" r="6.5" /><path d="m14.5 14.5 5 5" /></svg>
-      <input v-model="q" type="search" autocomplete="off" maxlength="100" aria-label="Find a band, record, person, label or style" placeholder="Find a band, record or person" @keydown.esc="clear()">
-      <HitList v-if="found" class="hits" :hits="found" :failed="failed" :to="hitLink" none="Nothing by that name in the atlas." @pick="clear()" @retry="search()" />
+    <div class="find" role="search">
+      <SearchBox :to="hitLink" none="Nothing by that name in the atlas." aria-label="Find a band, record, person, label or style" placeholder="Find a band, record or person" />
     </div>
+    <nav class="nav" aria-label="Main">
+      <a href="#/explore" :aria-current="connecting || telling || ['map', 'about'].includes(at.page) ? undefined : 'page'"><span>Explore</span></a>
+      <a :href="connectLink" :aria-current="connecting ? 'page' : undefined"><span>Connect</span></a>
+      <a href="#/stories" :aria-current="telling ? 'page' : undefined"><span>Stories</span></a>
+      <a href="#/map" :aria-current="at.page === 'map' ? 'page' : undefined"><span>Whole map</span></a>
+    </nav>
   </header>
 </template>
+
+<style>
+header{display:grid;gap:10px;padding-top:12px}
+.brand{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:0 12px}
+h1{font-size:clamp(26px,7.7vw,31px);white-space:nowrap}
+.by{font-size:12.5px;font-weight:700;padding:5px 0;white-space:nowrap}
+/* The tabs stand on the card, like the ones on a cassette's inlay. */
+.nav{display:flex;gap:4px}
+.nav a{position:relative;isolation:isolate;flex:1 1 auto;display:grid;place-items:center;height:46px;padding:0 4px;font:800 clamp(17px,5.4vw,21px)/1 var(--big);text-decoration:none;white-space:nowrap}
+.nav a::before{content:"";position:absolute;z-index:-1;inset:0;border-radius:5px 5px 0 0;background:var(--card);box-shadow:inset 0 0 0 var(--hot);transition:top .22s var(--spring),box-shadow .22s}
+.nav span{transition:transform .22s var(--spring)}
+.nav [aria-current]{color:#fff}
+.nav [aria-current]::before{background:var(--night)}
+.nav :focus-visible{outline-offset:-4px}
+.nav [aria-current]:focus-visible{outline-color:#fff}
+/* Only the tab's background and name rise. The link itself stays, so the pointer can't fall off its lower edge. */
+@media(hover:hover){
+.nav a:not([aria-current]):hover::before{top:-7px;box-shadow:inset 0 5px 0 var(--hot)}
+.nav a:not([aria-current]):hover span{transform:translateY(-2px)}}
+@media(min-width:860px){
+header{grid-area:1/1/2/3;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:10px 32px;padding-top:16px}
+.brand{justify-content:flex-start;gap:0 14px}
+h1{font-size:44px}
+.by{font-size:14px}
+.nav{grid-column:1/3;justify-self:end;width:var(--side);gap:6px} /* as wide as the panel below */
+.nav a{height:48px;font-size:25px}}
+@media(min-width:1320px){
+header{grid-template-columns:auto minmax(0,1fr) var(--side);align-items:end}
+.brand{display:grid;padding-bottom:8px}
+h1{font-size:58px}
+.find{padding-bottom:12px}
+.nav{grid-column:auto}}
+</style>

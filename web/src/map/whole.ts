@@ -17,7 +17,7 @@ export function createWhole(el: HTMLCanvasElement, data: Whole, onOpen: (id: num
     const scale = devicePixelRatio || 1;
     picture.width = el.width; picture.height = el.height; // also clears it
     pen.setTransform(scale, 0, 0, scale, 0, 0);
-    pen.strokeStyle = '#fff'; pen.lineWidth = Math.min(1.2, 0.5 + view.k / 3);
+    pen.strokeStyle = '#ffb3cf'; pen.lineWidth = Math.min(1.2, 0.5 + view.k / 3);
     for (const [a, b] of data.lines) { // one by one: a single shape with every line took 0.7 s in Firefox
       const [x, y] = at[a]!, [u, v] = at[b]!;
       if (Math.max(x, u) < 0 || Math.max(y, v) < 0 || Math.min(x, u) > W || Math.min(y, v) > H) continue;
@@ -53,17 +53,17 @@ export function createWhole(el: HTMLCanvasElement, data: Whole, onOpen: (id: num
     ctx.drawImage(picture, view.x - drawn!.x * by, view.y - drawn!.y * by, W * by, H * by);
     ctx.globalAlpha = 1;
     fill(all.filter((i) => !acts[i]![5]), 'rgba(255,255,255,.4)');
-    fill(all.filter((i) => acts[i]![5]), over < 0 ? '#fff' : 'rgba(255,255,255,.55)');
+    fill(all.filter((i) => acts[i]![5]), over < 0 ? '#ffb3cf' : 'rgba(255,179,207,.5)');
     if (over >= 0) {
-      stroke(near[over]!.map((b) => [over, b]), '#ffd63d', 2);
-      fill(hot, '#ffd63d', 2);
+      stroke(near[over]!.map((b) => [over, b]), '#ff7a3d', 2);
+      fill(hot, '#ff7a3d', 2);
       fill(hot, '#fff');
     }
 
     // Names: the act under the pointer, then the ones with the most records, wherever there is room.
     const boxes: [number, number, number, number][] = [];
     const large = all.filter((i) => size(acts[i]![2]) > 6); // names don't cover these
-    ctx.font = '600 13px Gabarito,"Trebuchet MS",sans-serif'; ctx.textAlign = 'center'; ctx.lineJoin = 'round'; ctx.lineWidth = 4;
+    ctx.font = '700 14px "Sofia Sans","Trebuchet MS",sans-serif'; ctx.textAlign = 'center'; ctx.lineJoin = 'round'; ctx.lineWidth = 4;
     ctx.strokeStyle = getComputedStyle(el).backgroundColor; ctx.fillStyle = '#fff';
     const most = Math.round(Math.min(90, (W * H) / 9000));
     for (const i of new Set([...hot, ...all])) {
@@ -117,7 +117,7 @@ export function createWhole(el: HTMLCanvasElement, data: Whole, onOpen: (id: num
   }
   const resize = new ResizeObserver(fit);
   resize.observe(el);
-  void document.fonts.load('600 13px Gabarito').then(paint, () => {}); // a canvas doesn't redraw itself when a font arrives
+  void document.fonts.load('700 14px "Sofia Sans"').then(paint, () => {}); // a canvas doesn't redraw itself when a font arrives
   return {
     zoom(by: number) {
       const still = matchMedia('(prefers-reduced-motion:reduce)').matches;
