@@ -1,164 +1,68 @@
 # Indonesian Music Atlas
 
-Maps how Indonesian bands, records and people connect, built on Discogs data. It covers every Indonesian act on Discogs, with their records from any country.
+**[indonesian-music-atlas.vercel.app](https://indonesian-music-atlas.vercel.app)**
 
-## Monthly import
+A map of how Indonesian bands, records and people connect: who played on whose record, who was in which band, and how to get from one act to another.
 
-Once a month, a few days after the 1st, run this on your computer:
+[![The opening page: records, people and lines on a red map, with search, decades and genres beside it](docs/first-screen.jpg)](https://indonesian-music-atlas.vercel.app)
 
-```sh
-npm run update
-```
+It holds 13,167 acts and 30,052 records, from the 1920s to today (December 2026), built from the data [Discogs](https://www.discogs.com/) publishes every month.
 
-It reads the [Discogs data dumps](https://data.discogs.com/) while they download, decides who gets in, collects their releases, loads them into your local database and compares them with last month. If every check passes, it saves the data as a [GitHub release](../../releases) with a report of what changed, and GitHub puts it online.
+- **[Stories](https://indonesian-music-atlas.vercel.app/#/stories):** short tales of who worked with whom, drawn on the map
+- **[Connect](https://indonesian-music-atlas.vercel.app/#/route/1457124/3609750):** pick two names and see the records and people between them, such as Koes Plus to Sore in 4 steps
+- **[Explore](https://indonesian-music-atlas.vercel.app/#/explore):** start from an act, decade, genre or label, and grow the map by clicking
+- **[Whole map](https://indonesian-music-atlas.vercel.app/#/map):** every act at once
 
-- **It needs no review**, and skipping a month does no harm. For an earlier month, use `npm run update -- 2027-01`.
-- **If it fails**, nothing goes online. Run it again: it skips what is already done. Losing more than a tenth of the releases also counts as a failure.
-- **Set up once:** `brew install gh`, then `gh auth login` with the GitHub account that owns this repo.
-
-It can't run on GitHub itself, because Discogs refuses downloads from GitHub's servers. [`import.yml`](.github/workflows/import.yml) is kept without a schedule, in case that changes.
-
-To import without putting anything online:
-
-```sh
-npm install
-npm run import -- 2027-01
-npm run db:load
-npm run db:report
-```
-
-The import reads the dumps twice, about 24 GB, but stores almost nothing. If you already have the files, add `--releases <file> --artists <file>`. From disk it takes under 5 minutes.
-
-It writes `data/releases.jsonl`, `data/artists.jsonl` (band members, aliases and name variations) and `data/source.json` (the month). They are too big for Git. To skip the import, download `atlas-data.tar.gz` from the newest release into this folder and unpack it with `tar -xzf atlas-data.tar.gz`. `npm run data:pack` makes that file from `data/`.
-
-### Who gets in
-
-| | Gets in |
-| --- | --- |
-| The act's Discogs profile says it is Indonesian | Yes, with its records from every country |
-| The profile says it is foreign | No, unless it shares a record with an act that is in |
-| The profile doesn't say | Yes, if at least half its releases came out in Indonesia |
-| A compilation by various artists | Yes, if at least half its known acts are in |
-
-The rule is in `src/who.ts`. There is no list to maintain: fix a mistake on Discogs, and it arrives with a later import.
-
-## Load it into PostgreSQL
-
-You need PostgreSQL 18 running locally, with `psql` on your `PATH`. Create the database once:
-
-```sh
-createdb indonesian_music_atlas
-```
-
-Then, after each import:
-
-```sh
-npm run db:load
-```
-
-This rebuilds every table from `data/`, applies the hand-made fixes in `db/manual.sql`, then prepares what Connect and search read (`db/prepare.sql`). It is one transaction, so a failed load changes nothing. **Edits made directly in the database are lost on the next load.** Put them in `db/manual.sql`.
-
-## Names and duplicates
-
-| On Discogs | Here |
-| --- | --- |
-| Main name (PAN) | The name shown |
-| Name variation (ANV): another spelling on the same profile | Found by search, never a duplicate |
-| Alias: the same person on separate profiles, on purpose | "Also known as", never merged |
-| Two profiles that may be one person by mistake | Flagged as a possible duplicate, never merged automatically |
-
-Each load finds possible duplicates with `db/duplicates.sql`. Two similar names are not enough: the pair also needs a record, a colleague or a small label in common, or a listed spelling that looks alike. Some flags are still wrong and some duplicates are missed. The site lists them under **Possible duplicates**.
-
-The best fix is on Discogs itself, because it arrives with a later import. To act sooner, add the pair to `merges` in `db/manual.sql`, or to `not_duplicates` to stop flagging it. A fix for a profile that Discogs later removes is skipped with a warning.
-
-## Run the site
-
-After loading the database, start the API and the site in two terminals:
-
-```sh
-npm start
-npm run web
-```
-
-Then open http://localhost:5173. `npm run web:build` makes the production files in `web/dist`. If the API runs elsewhere, set `API_URL` before `npm run web`.
-
-## The API
-
-`npm start` listens on http://127.0.0.1:3100. `npm run dev` restarts it when a file changes. Set `PORT`, `HOST` or `DATABASE_URL` to change the defaults.
-
-| Request | Returns |
-| --- | --- |
-| `/search?q=narotama` | Up to 20 artists, albums and labels, including misspelled names, after matching genres and styles. Add `&artistsOnly=true` for artists alone |
-| `/artists/3867211` | An artist, with every release and role |
-| `/releases/5224981` | A release, with its credits and other versions |
-| `/route?from=6867973&to=7240217` | The shortest route between two artists, through records and band members. `steps` is empty if there is none, and `map` holds its part of the map. Add `&skipCompilations=true` to avoid compilations |
-| `/duplicates` | Every pair of profiles that may be one person |
-| `/start` | The opening page: decades, genres and acts to start from |
-| `/group?kind=era&id=2000` | The records and acts of a decade. Also `kind=genre&name=Jazz`, `kind=style&name=Punk` and `kind=label&id=482669`. Lists stop at 100 |
-| `/map?open=a3675544,r5224981` | Up to five opened artists (`a`) and releases (`r`), and what is next to them. At most 40 records of one artist |
-| `/whole` | The whole map: every act with its place, and the lines between them. `npm run db:load` works it out |
-
-IDs are Discogs IDs. In a route, `nextVerified` is false when the link to the next step is an unverified credit.
-
-`npm test` also needs PostgreSQL running and `psql` on your `PATH`. It creates and removes its own test databases.
-
-## Put it online
-
-[Vercel](https://vercel.com) runs the site and the API (`api/index.ts`, `vercel.json`). [Neon](https://neon.com) runs the database. Both have free plans. Push this repo first, then set them up once:
-
-1. **Neon:** create a project with PostgreSQL 18 in **AWS Singapore**. In its SQL editor, paste `db/reader.sql`, replace the password with a long random one, and run it. This makes `atlas_reader`, a user that can only read.
-2. **GitHub:** in Neon, choose **Connect**, turn connection pooling **off**, and copy the owner's address. In the GitHub repo, open **Settings > Secrets and variables > Actions** and save it as a secret named `NEON_ADMIN_URL`. Then run `npm run update` on your computer.
-3. **Vercel:** import the GitHub repo. Before deploying, add an environment variable named `DATABASE_URL`: Neon's address with connection pooling **on**, for the user `atlas_reader` and its password.
-
-Never put either address in a file or a commit.
-
-After that it runs by itself. A push to `main` updates the site. After each import, and when `db/` changes on `main`, [`publish.yml`](.github/workflows/publish.yml) loads the newest data release into Neon. A failed load keeps the old data. Vercel keeps copies of answers for an hour, then refreshes them in the background, so the first visit after an import may still show the old data.
-
-## Make a change
-
-`main` is the live site, so changes go through a short-lived branch:
-
-1. Update `main`, then branch from it. Name the branch after the change, such as `add-stories-tab`.
-2. Commit and push the branch, then open a pull request on GitHub.
-3. Wait for [`test.yml`](.github/workflows/test.yml) to pass, and look at Vercel's preview link. Previews read the live database, so changes in `db/` don't show there.
-4. Choose **Squash and merge**, then delete the branch. Merging puts it online.
-
-To undo a change, open its pull request and choose **Revert**.
-
-## Other labels
-
-`npm run extract -- --input releases.xml.gz --label-id 180441` reads a downloaded dump for any label and writes `releases.jsonl` and `summary.json` to `out/`. Repeat `--label-id` for several labels. `--out` changes the folder, and `--checksum` checks the file's SHA-256.
-
-`npm run compare` checks the prototype's credits against `data/`.
+Made by [「ＲＩＣＫ」](https://github.com/sake-maple).
 
 ## How it works
 
+```mermaid
+flowchart LR
+  A[Discogs monthly dumps] -->|import, on my computer| B[Data file on a GitHub release]
+  B -->|GitHub Actions| C[(PostgreSQL on Neon)]
+  C --> D[Fastify API on Vercel]
+  D --> E[Vue and D3 site]
 ```
-.xml.gz -> SHA-256 -> gunzip -> split on </release> -> check the artist IDs as bytes -> parse XML -> JSONL
-```
 
-**Search before parsing.** Nearly all of the dump is irrelevant, so the importer cuts it into records as raw bytes and only parses the ones by a chosen act. When extracting a label instead, the byte search can hit an unrelated ID, so the parsed label is checked again.
+TypeScript throughout, run directly by Node without a build step. Only the site itself is bundled, with Vite. The data updates with one command a month, and nothing waits for a review by hand.
 
-**Memory doesn't grow with the file.** Only the current chunk, the matching releases and two counts per artist are held.
+## The interesting problems
 
-**Safe to run again.** Output is sorted, written to a temporary file and then renamed. The same dump always gives the same `releases.jsonl`.
+**A designer who worked on a 1977 album in 2024.** All versions of an album share one disc on the map, so the designer of a 2024 vinyl reissue of *Badai Pasti Berlalu* looked like part of the 1977 session, and Connect used that to link musicians who never worked together. About 2,600 of 142,720 links had this problem. Now each one shows the year of its edition, and routes use original credits when they can.
 
-**Cut-off downloads fail loudly.** A dump that ends early is an error, never a smaller result.
+**Finding 37,167 releases among 19.7 million.** The releases dump is 63 GB of XML. The importer cuts it into records as raw bytes, looks for the artist IDs it wants, and only parses the matches. From disk, the whole import takes under 5 minutes, and memory doesn't grow with the size of the dump.
 
-## Benchmark
+**Who counts as Indonesian?** Discogs has no field for it, and the country of a release isn't enough: foreign records are pressed in Indonesia, and Indonesian ones abroad. So [a rule](src/who.ts) reads the act's profile, and falls back to where most of its records came out. There is no list to keep up to date.
 
-`npm run bench` streams made-up releases. Measured in a cloud container, without gzip:
+**The same person, twice.** Discogs has duplicate profiles, but also aliases that are separate on purpose, and different people who share a name. The atlas flags likely duplicates only when something besides the name supports it, such as a shared record, and [shows them](https://indonesian-music-atlas.vercel.app/#/duplicates) instead of merging them.
 
-| Releases | XML | Time | Peak memory |
-| --- | --- | --- | --- |
-| 200,000 | 0.6 GB | 1.5 s | 146 MB |
-| 1,000,000 | 3.1 GB | 7.5 s | 146 MB |
+**Shortest routes without a graph database.** Connect searches from both ends at once, always growing the smaller side, until the two meet. In plain PostgreSQL that takes about half a second.
 
-The real December 2026 dump has 19.7 million releases (63 GB of XML, 11.4 GB zipped). Extracting one label from disk took 80 seconds and 183 MB of memory on an Apple M2.
+**Drawing 13,167 dots smoothly.** Redrawing every line on each movement took 231 ms a frame in Firefox. Keeping the lines as a picture that moves with the map, and redrawing it when the map stops, brought that down to 24 ms.
 
 ## Known limits
 
+- The atlas only knows what people have added to Discogs. Fix a mistake there, and it arrives with a later monthly update.
 - Whether an act is Indonesian is read from the start of its Discogs profile, so an unusual sentence can be misread. An act without a profile that mostly released abroad is missed.
-- Band members come from the artists dump, without dates, so current and past members look the same. The map and Connect use the ones who are also credited on a record here. Other members are only names on the band's page.
+- Discogs lists band members without dates, so current and past members look the same.
+- A credit that only a reissue lists may still be original. The atlas can't tell, so it shows the edition's year.
 
-Uses Discogs data but is not affiliated with, sponsored or endorsed by Discogs.
+## Run it yourself
+
+You need Node 22.18 or newer and PostgreSQL 18. Download `atlas-data.tar.gz` from the [newest release](../../releases/latest) into this folder, then:
+
+```sh
+tar -xzf atlas-data.tar.gz
+npm install
+createdb indonesian_music_atlas
+npm run db:load
+npm start      # the API
+npm run web    # the site, in a second terminal
+```
+
+Open http://localhost:5173. [docs/running.md](docs/running.md) covers the monthly import, the API, tests and hosting.
+
+## Licence
+
+The code is under the [MIT licence](LICENSE). The data comes from the [Discogs data dumps](https://data.discogs.com/), which Discogs releases under [CC0](https://creativecommons.org/publicdomain/zero/1.0/). This project uses Discogs data but is not affiliated with, sponsored or endorsed by Discogs.

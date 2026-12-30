@@ -3,7 +3,8 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Streams the monthly Discogs releases dump and keeps one label's releases.",
+  "description": "A map of how Indonesian bands, records and people connect, built on Discogs data.",
+  "license": "MIT",
   "engines": {
     "node": ">=22.18"
   },
@@ -12,7 +13,7 @@
     "import": "node src/import.ts",
     "extract": "node src/cli.ts",
     "compare": "node src/compare-cli.ts",
-    "data:pack": "mkdir -p out && tar -czf out/atlas-data.tar.gz data/releases.jsonl data/artists.jsonl data/source.json",
+    "data:pack": "mkdir -p out && tar --owner=0 --group=0 --numeric-owner -czf out/atlas-data.tar.gz data/releases.jsonl data/artists.jsonl data/source.json",
     "db:load": "psql -X -q -1 -v ON_ERROR_STOP=1 -d ${PGDATABASE:-indonesian_music_atlas} -f db/schema.sql -f db/load.sql -f db/manual.sql -f db/prepare.sql -f db/duplicates.sql -f db/check.sql && node src/load-map.ts",
     "db:report": "psql -X -q -At -v ON_ERROR_STOP=1 -d ${PGDATABASE:-indonesian_music_atlas} -f db/report.sql",
     "start": "node src/server.ts",
