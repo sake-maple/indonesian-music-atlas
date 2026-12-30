@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, shallowRef, useTemplateRef, watch } from 'vue';
-import { buildGraph, get, phrase, roles, type ArtistDetail, type Credit, type Graph, type Group, type Hit, type MapData, type Pair, type ReleaseDetail, type Route, type Start, type Step } from './graph.ts';
+import { buildGraph, get, listen, phrase, roles, type ArtistDetail, type Credit, type Graph, type Group, type Hit, type MapData, type Pair, type ReleaseDetail, type Route, type Start, type Step } from './graph.ts';
 import { createMap } from './map.ts';
 import { createWhole } from './whole.ts';
 import type { Whole } from '../../src/whole.ts';
@@ -121,6 +121,11 @@ const works = computed(() => {
   return [...grouped.values()];
 });
 const onMap = computed(() => works.value.filter((w) => graph.value?.byKey.has(`r${w.id}`)).length);
+/** Nothing for people who are only credited, such as designers: nobody can listen to them. */
+const listening = computed(() => {
+  if (release.value) return listen(release.value.credits.find((c) => c.kind === 'main' && c.artistId)?.name ?? '', release.value.title);
+  return artist.value?.releases.some((r) => r.credits.some((c) => c.kind !== 'credit')) ? listen(artist.value.name) : [];
+});
 const unsure = (credits: Credit[]) => credits.every((c) => !c.verified);
 
 const q = ref('');
@@ -248,6 +253,9 @@ onMounted(() => {
           <template v-if="artist.otherProfiles.length">Also credited as {{ artist.otherProfiles.join(', ') }} · </template>
           <a :href="`https://www.discogs.com/artist/${artist.id}`" target="_blank" rel="noopener">Open on Discogs</a>
         </p>
+        <nav v-if="listening.length" class="tags" aria-label="Listen">
+          <a v-for="s in listening" :key="s.name" :href="s.url" target="_blank" rel="noopener">Search on {{ s.name }}</a>
+        </nav>
         <p v-if="artist.alsoKnownAs.length">Also known as
           <template v-for="(k, i) in artist.alsoKnownAs" :key="k.name">{{ i ? ', ' : '' }}<a v-if="k.id" class="name" :href="`#/artist/${k.id}`">{{ k.name }}</a><template v-else>{{ k.name }}</template></template>
         </p>
@@ -290,6 +298,9 @@ onMounted(() => {
           {{ [release.year, release.country, release.formats.join(' + ')].filter(Boolean).join(' · ') }} ·
           <a :href="`https://www.discogs.com/release/${release.id}`" target="_blank" rel="noopener">Open on Discogs</a>
         </p>
+        <nav class="tags" aria-label="Listen">
+          <a v-for="s in listening" :key="s.name" :href="s.url" target="_blank" rel="noopener">Search on {{ s.name }}</a>
+        </nav>
         <p class="small">
           <template v-for="(l, i) in release.labels" :key="i">{{ i ? ', ' : 'Label: ' }}<a v-if="l.id" :href="`#/label/${l.id}`">{{ l.name }}</a><template v-else>{{ l.name }}</template>{{ l.catalogNumber === 'none' ? '' : ` ${l.catalogNumber}` }}</template>
         </p>
