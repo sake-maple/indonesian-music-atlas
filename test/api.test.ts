@@ -237,6 +237,25 @@ test('the opening page prefers acts on compilations over acts with more records'
   assert.deepEqual((await get('/start')).body.starts.map((a: any) => a.name), ['Dua Kompilasi', 'Satu Kompilasi']);
 });
 
+test('without compilations, singers on different songs of a record do not connect, not even through its designer', async () => {
+  // Side A by Koes and Bimbo, one song together. Side B by Chrisye. An orchestra backs them all, and somebody drew the cover.
+  await db.query(`
+    insert into artists (id, name) values (61,'Koes'),(62,'Bimbo'),(63,'Chrisye B'),(64,'Orkes'),(65,'Cover Artist');
+    insert into releases (id, title, formats) values (3101,'Musik Santai','{LP}'),(3102,'Another','{LP}');
+    insert into albums select id, id, false from releases where id in (3101, 3102);
+    insert into credits (release_id, artist_id, credited_as, kind, tracks) values (3101,61,'','track','A1'),(3101,61,'','track','A2'),(3101,62,'','track','A2'),(3101,63,'','track','B1'),(3101,64,'','main',null),(3101,65,'','credit',null);
+    insert into links select distinct artist_id, release_id, true from credits where release_id = 3101`);
+  const route = async (from: number, to: number, skip = true) => (await get(`/route?from=${from}&to=${to}&skipCompilations=${skip}`)).body.steps.map((s: any) => s.id);
+  assert.deepEqual(await route(61, 63), []);
+  assert.deepEqual(await route(61, 63, false), [61, 3101, 63]);
+  assert.deepEqual(await route(61, 62), [61, 3101, 62]); // the same song
+  assert.deepEqual([await route(61, 64), await route(65, 63)], [[61, 3101, 64], [65, 3101, 63]]); // the whole record
+  // Another record of the orchestra and the third singer makes it a real link.
+  await db.query(`insert into credits (release_id, artist_id, credited_as, kind) values (3102,64,'','main'),(3102,63,'','credit'); insert into links values (64, 3102, true), (63, 3102, true)`);
+  assert.deepEqual(await route(61, 63), [61, 3101, 64, 3102, 63]);
+  assert.deepEqual(await route(63, 61), [63, 3102, 64, 3101, 61]);
+});
+
 test('a credit that only a reissue has shows its year, and routes avoid it when they can', async () => {
   // Badai Pasti Berlalu came out in 1977. Only the 2024 vinyl credits Herry Sutresna, who also worked with Senyawa.
   await db.query(`
