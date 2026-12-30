@@ -2,7 +2,7 @@
 import { select } from 'd3-selection';
 import 'd3-transition';
 import { zoom as d3zoom, zoomIdentity } from 'd3-zoom';
-import { radius, type Whole } from '../../src/whole.ts';
+import { radius, type Whole } from '../../../src/whole.ts';
 
 export function createWhole(el: HTMLCanvasElement, data: Whole, onOpen: (id: number) => void) {
   const ctx = el.getContext('2d')!, near: number[][] = data.acts.map(() => []);

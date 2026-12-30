@@ -42,17 +42,39 @@ Node 22.18+ runs the TypeScript directly, so there is no build step. Use only er
     - [x] 6.4 All the data, chosen by the rule below. It lives in a monthly GitHub release (`atlas-data.tar.gz`), not in Git. No more special import of Aksara's label, lists of acts to follow or foreign acts to hide. Placeholder names are flagged by rule. An act's map shows at most 40 records
     - [x] 6.5 Opening page: for each decade, the two acts on the most compilations. Counting records favoured net labels with hundreds of small releases
   - [x] Portfolio polish: an About page (`#/about`), the credit "Made by 「ＲＩＣＫ」", and a picture for shared links (`web/public/preview.jpg`, a drawing of the December 2026 map that isn't updated monthly)
-  - [x] Listening links: Spotify and YouTube searches on each act and record (`listen` in `web/src/graph.ts`). Searches need no upkeep, unlike links to exact albums
-  - [x] Stories: `web/src/stories.ts`, written by hand, checked against the credits. The map shows exactly what a story links to. The first story is also the map on the opening page
-  - [ ] Redesign: Direction 1 "In order" (same red, maps with a reading order) plus the track-by-track table from Direction 2, from https://claude.ai/artifact/3zU9xDgqvzcdNkfRsnJVtU. One branch each:
+  - [x] Listening links: Spotify and YouTube searches on each act and record (`listen` in `web/src/lib/credits.ts`). Searches need no upkeep, unlike links to exact albums
+  - [x] Stories: `web/src/lib/stories.ts`, written by hand, checked against the credits. The map shows exactly what a story links to. The first story is also the map on the opening page
+  - [x] Redesign: Direction 1 "In order" (same red, maps with a reading order) plus the track-by-track table from Direction 2, from https://claude.ai/artifact/3zU9xDgqvzcdNkfRsnJVtU. One branch each:
     - [x] 1. Small screens: under 860 px the page scrolls, and one finger is for the page, two for the map. Credits above versions, page titles, focus, honest search errors
     - [x] 2. Later editions: the map always shows the year, at the free spot nearest the middle of the line
     - [x] 3. New header and opening page: search at the top of every page, one menu (at the bottom on phones), the story first, a key instead of an introduction
     - [x] 4. Decades, genres, styles and labels: lines between acts, read from the whole map (`NEAR` in `src/api.ts`). They can come from any year, and the key says so. A phone gets the 30 biggest acts
-    - [x] 5a. Maps in reading order: two columns for a record (`columns` in `web/src/map.ts`), up to 52 people, routes from left to right (`inSteps`), stories from old to new. On small screens the list replaces the map of a record or route
+    - [x] 5a. Maps in reading order: two columns for a record (`columns` in `web/src/map/map.ts`), up to 52 people, routes from left to right (`inSteps`), stories from old to new. On small screens the list replaces the map of a record or route
     - [x] 5b. An act's map is two columns too, its records from old to new. Rings were tried: they left 8 of Chrisye's 42 names out. The map no longer grows: opening something starts a clean map
-    - [x] 5c. Songs on record pages, with who sings and who writes each one (`songs` in `web/src/graph.ts`). The titles were already in the imported files, now in `releases.songs`. A credit whose song is unclear stays in the list of people only, such as "song 2" on a cassette with A1 and B1
+    - [x] 5c. Songs on record pages, with who sings and who writes each one (`songs` in `web/src/lib/credits.ts`). The titles were already in the imported files, now in `releases.songs`. A credit whose song is unclear stays in the list of people only, such as "song 2" on a cassette with A1 and B1
+  - [ ] Rebrand to Direction 2, "Kaset", from the same artifact (`bold-*.html`): the site as a cassette's inlay card, in pink, indigo and orange. Chosen on 31 December 2026 to stand out in a portfolio, while there are hardly any visitors. Animations are wanted, and none of them run with reduced motion. One branch each:
+    - [x] 1. Front end split into parts, with no visible change. See "Front end" below
+    - [ ] 2. The look on every page at once: colours, type, header tabs. Search boxes with Reka UI's Combobox
+    - [ ] 3. Opening page: the story as a chart, one tape per person and a dot per credit, and decades as cassettes
+    - [ ] 4. Connect: tape that winds from one reel to the other
+    - [ ] 5. Record page: the unfolded card, and a timeline of who came in with each edition
+    - [ ] 6. Decade pages: a shelf of cassettes with arcs between acts
+    - [ ] 7. Whole map: a grid with an index. Act pages in the same style
   - Later: cities. Discogs lacks them, so they need work by hand
+
+## Front end
+
+`web/src/`, from the outside in. A part may import from the ones below it, never from the ones above:
+
+- `App.vue`: the frame. Picks the page and moves the focus
+- `layout/`: header, map, key and footer, on every page
+- `pages/`: one file per page, shown in the panel
+- `components/`: parts that pages share
+- `state/`: `address.ts` reads the address and makes links, `atlas.ts` loads a page's data and holds it, `search.ts` is one search box
+- `map/`: the drawing, without Vue
+- `lib/`: the API's types, and turning credits into words
+
+`npm run typecheck` also checks the `.vue` files, through `vue-tsc`. That needs TypeScript 6, because `vue-tsc` doesn't run on 7 yet.
 
 ## Proposed approach
 

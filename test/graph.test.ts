@@ -1,9 +1,11 @@
 // How the site turns one part of the atlas into dots and lines.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { columns, inSteps, layOut, type Dot } from '../web/src/map.ts';
-import { buildGraph, listen, songs, type Credit } from '../web/src/graph.ts';
-import { keys, parts, stories } from '../web/src/stories.ts';
+import { columns, inSteps, layOut, type Dot } from '../web/src/map/map.ts';
+import { buildGraph } from '../web/src/map/graph.ts';
+import type { Credit } from '../web/src/lib/api.ts';
+import { listen, songs } from '../web/src/lib/credits.ts';
+import { keys, parts, stories } from '../web/src/lib/stories.ts';
 
 test('dots and lines keep what the server knows about the whole atlas', () => {
   const g = buildGraph({
