@@ -26,7 +26,7 @@ Node 22.18+ runs the TypeScript directly, so there is no build step. Use only er
 - [x] Step 3: monthly import, run by GitHub in `.github/workflows/import.yml`. **Not yet run on GitHub.** After an import it starts `publish.yml`, which loads the data into Neon
 - [x] Step 4: Fastify API: search, artist and release details, route between two artists. See `src/api.ts`
 - [x] Step 5a: Vue site in `web/`: map, Connect and Explore. The prototype's Stories tab is left out until there are real stories
-- [ ] Step 5b: put it online on Vercel (site and API) and Neon (database). Files are ready, see "Put it online" in the README. **Accounts not set up, never deployed.**
+- [x] Step 5b: online at https://indonesian-music-atlas.vercel.app since 30 December 2026. Vercel runs the site and API, Neon the database. See "Put it online" in the README
 - [ ] Step 6: all Indonesian releases
 
 ## Proposed approach
@@ -38,6 +38,7 @@ Node 22.18+ runs the TypeScript directly, so there is no build step. Use only er
 
 ## Decisions
 
+- `main` is the live site. Make every change on a short-lived branch and merge it by pull request, never commit to `main` directly. Only the monthly import does. There is no `develop` branch. See "Make a change" in the README.
 - Foreign albums that Aksara released locally are imported but hidden. Read `visible_releases` and `links`, not the raw tables.
 - Acts in `data/follow.json` are followed to every label and country, which includes reissues such as the Demajors LPs. Credited people and guests are not followed. rumahsakit's 1997 debut is out of this version.
 - Prototype credits that Discogs lacks are kept with `source = 'manual'` and `verified = false`.

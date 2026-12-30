@@ -10,6 +10,7 @@ import { buildApi } from '../src/api.ts';
 const NAME = 'indonesian_music_atlas_test';
 const admin = new pg.Client('postgres://localhost/postgres');
 const db = new pg.Pool({ connectionString: `postgres://localhost/${NAME}` });
+db.on('error', () => {}); // the forced cleanup below can cut off a connection that is still closing
 const app = buildApi(db);
 
 before(async () => {
@@ -40,7 +41,8 @@ before(async () => {
 after(async () => {
   await app.close();
   await db.end();
-  await admin.query(`drop database if exists ${NAME}`);
+  // force: the Vercel entry point keeps its own connection open for a few seconds.
+  await admin.query(`drop database if exists ${NAME} with (force)`);
   await admin.end();
 });
 

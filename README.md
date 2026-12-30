@@ -80,6 +80,17 @@ Never put either address in a file or a commit.
 
 After that it runs by itself. A push to `main` updates the site. When `data/` or `db/` changes on `main`, including after a monthly import, [`publish.yml`](.github/workflows/publish.yml) loads it into Neon. A failed load keeps the old data. Vercel keeps copies of answers for an hour, then refreshes them in the background, so the first visit after an import may still show the old data.
 
+## Make a change
+
+`main` is the live site, so changes go through a short-lived branch:
+
+1. Update `main`, then branch from it. Name the branch after the change, such as `add-stories-tab`.
+2. Commit and push the branch, then open a pull request on GitHub.
+3. Wait for [`test.yml`](.github/workflows/test.yml) to pass, and look at Vercel's preview link. Previews read the live database, so changes in `data/` or `db/` don't show there.
+4. Choose **Squash and merge**, then delete the branch. Merging puts it online.
+
+To undo a change, open its pull request and choose **Revert**. The monthly import is the one exception: when nothing needs checking, it commits its data straight to `main`.
+
 ## Other labels
 
 `npm run extract -- --input releases.xml.gz --label-id 180441` reads a downloaded dump for any label and writes `releases.jsonl` and `summary.json` to `out/`. Repeat `--label-id` for several labels. `--out` changes the folder, and `--checksum` checks the file's SHA-256.
