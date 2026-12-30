@@ -9,7 +9,7 @@ import type { Whole } from '../../src/whole.ts';
 // The address holds the page's state, so links can be shared and the back button works.
 //   #/explore (the opening page)   #/route/<from>/<to>[/all]   #/artist/<id>   #/release/<id>   #/map
 //   #/era/<decade or unknown>   #/genre/<name>   #/style/<name>   #/label/<id>   #/duplicates   #/about   #/stories   #/story/<slug>
-const START = '#/route/1457124/3609750'; // Koes Plus to Sore
+const START = '#/route/2305947/1175876'; // God Bless to White Shoes And The Couples Company
 const opener = stories[0]!; // on the map until something is opened
 const parse = () => {
   const [, page = '', a, b, all] = (location.hash || '#/explore').split('/');
@@ -34,7 +34,8 @@ const connecting = computed(() => at.value.page === 'route');
 const from = ref(0), to = ref(0), skip = ref(true); // the last route, kept while exploring
 const routeLink = (a: number, b: number, skipping = skip.value) => `#/route/${a}/${b}${skipping ? '' : '/all'}`;
 const setRoute = (a: number, b: number, skipping = skip.value) => { location.hash = routeLink(a, b, skipping); };
-const names = reactive(new Map<number, string>()); // for the two ends of a route
+const names = reactive(new Map([[2305947, 'God Bless'], [1175876, 'White Shoes And The Couples Company']])); // for the two ends of a route
+const searching = ref(false);
 const link = (n: { type: string; id: number }) => `#/${n.type === 'record' || n.type === 'release' ? 'release' : n.type === 'label' ? 'label' : 'artist'}/${n.id}`;
 const tagLink = (kind: 'genre' | 'style', name: string) => `#/${kind}/${encodeURIComponent(name)}`;
 
@@ -74,6 +75,7 @@ let latest = 0;
 async function load() {
   const mine = ++latest, { page, name, id, to: end, all } = at.value;
   if (page === 'route') { from.value = id || 0; to.value = end || 0; skip.value = !all; }
+  searching.value = page === 'route' && !!id && !!end && id !== end;
   // A dot already on the map adds to it. Anything else starts a new one.
   const clicked = page === 'artist' ? `a${id}` : page === 'release' ? `r${graph.value?.albumOf.get(id) ?? id}` : '';
   const grow = !!opened.value.length && !!graph.value?.byKey.has(clicked);
@@ -99,7 +101,7 @@ async function load() {
   try { [start.value, home] = await first; failed.value = ''; } catch (e) { failed.value = e instanceof Error ? e.message : String(e); return; }
   if (mine !== latest) return; // a newer click has already replaced this one
   graph.value = buildGraph(next.map ?? home);
-  steps.value = next.steps; artist.value = next.artist; release.value = next.release; pairs.value = next.pairs; chosenGroup.value = next.group; problem.value = error;
+  steps.value = next.steps; artist.value = next.artist; release.value = next.release; pairs.value = next.pairs; chosenGroup.value = next.group; problem.value = error; searching.value = false;
   // The dot's own key can differ from the address: a merged profile, or another version of the album.
   const chosen = next.artist ? `a${next.artist.id}` : next.release ? key({ type: 'release', id: next.release.id }) : '';
   opened.value = chosen ? [...open.slice(0, -1).filter((k) => k !== chosen), chosen] : [];
@@ -138,6 +140,11 @@ const people = computed(() => {
     grouped.set(key, [...(grouped.get(key) ?? []), c]);
   }
   return [...grouped.values()];
+});
+/** On the map because of another version of this record. */
+const elsewhere = computed(() => {
+  const here = new Set(release.value?.credits.map((c) => c.artistId));
+  return release.value ? (graph.value?.byKey.get(key({ type: 'release', id: release.value.id }))?.links ?? []).filter((e) => e.link && !here.has(e.artist.id)) : [];
 });
 /** Versions of one album become one entry. */
 const works = computed(() => {
@@ -198,7 +205,7 @@ onMounted(() => {
     <h1>Indonesian Music Atlas</h1>
     <a class="by" href="#/about">Made by 「ＲＩＣＫ」</a>
     <p v-if="at.page === 'map'">Each dot is an act. Lines join acts that share a record or a person. Click one to see its records.</p>
-    <p v-else>Discs are records, big dots bands and acts, small dots people. Dotted lines join bands and members. Click anything to see more.</p>
+    <p v-else>See who played on whose record, who was in which band, and how one act leads to another. Discs are records, big dots acts, small dots people. Dotted lines join bands and members.</p>
   </header>
 
   <div class="map">
@@ -245,7 +252,8 @@ onMounted(() => {
       </div>
       <label class="check"><input type="checkbox" :checked="skip" @change="setRoute(from, to, !skip)">Skip compilations, so routes run through people</label>
       <div aria-live="polite">
-        <p v-if="problem">{{ problem }}</p>
+        <p v-if="searching">Searching for the shortest route…</p>
+        <p v-else-if="problem">{{ problem }}</p>
         <p v-else-if="!from || !to || from === to">Pick two different names to see how they connect.</p>
         <template v-else-if="steps && !steps.length">
           <h2>No route yet</h2>
@@ -373,6 +381,17 @@ onMounted(() => {
           </li>
           <li v-if="!people.length">Discogs lists no credits for this version.</li>
         </ul>
+        <template v-if="elsewhere.length">
+          <h2>Only credited on other versions</h2>
+          <ul class="rows">
+            <li v-for="e in elsewhere" :key="e.key">
+              <a :href="link(e.artist)">{{ e.artist.name }}</a>
+              {{ ' ' }}<span v-if="!e.link!.verified" class="unsure-tag">Unverified</span>
+              <span v-if="e.link!.edition" class="unsure-tag">From the {{ e.link!.edition }} edition</span>
+              <span class="small">{{ [e.link!.main ? 'Main artist' : '', ...e.link!.roles].filter(Boolean).join(', ') || (e.link!.track ? 'Track artist' : 'Role unknown') }}</span>
+            </li>
+          </ul>
+        </template>
       </section>
       <a v-if="at.page === 'explore' && !found" class="opener" :href="`#/story/${opener.slug}`"><span class="small">On the map now</span><b>{{ opener.title }}</b>{{ opener.summary }} <u>Read the story</u></a>
       <label>Find a band, record, person, label or style<input v-model="q" type="search" autocomplete="off" maxlength="100"></label>
