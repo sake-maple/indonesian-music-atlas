@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
-import { buildGraph, eras, get, group, phrase, recordsBy, roles, starters, type ArtistDetail, type Credit, type Graph, type GraphData, type Node, type Pair, type ReleaseDetail, type Step } from './graph.ts';
+import { computed, onMounted, reactive, ref, shallowRef, useTemplateRef, watch } from 'vue';
+import { buildGraph, get, phrase, roles, type ArtistDetail, type Credit, type Graph, type Group, type Hit, type MapData, type Pair, type ReleaseDetail, type Route, type Start, type Step } from './graph.ts';
 import { createMap } from './map.ts';
 
 // The address holds the page's state, so links can be shared and the back button works.
@@ -16,7 +16,8 @@ const parse = () => {
 const at = ref(parse());
 addEventListener('hashchange', () => { at.value = parse(); });
 
-const graph = shallowRef<Graph>();
+const start = shallowRef<Start>(); // the opening page, with the decades and genres other pages also show
+const graph = shallowRef<Graph>(); // only the part of the atlas on the map now
 const failed = ref('');
 const svg = useTemplateRef('svg');
 const panel = useTemplateRef('panel');
@@ -26,6 +27,7 @@ const connecting = computed(() => at.value.page === 'route');
 const from = ref(0), to = ref(0), skip = ref(true); // the last route, kept while exploring
 const routeLink = (a: number, b: number, skipping = skip.value) => `#/route/${a}/${b}${skipping ? '' : '/all'}`;
 const setRoute = (a: number, b: number, skipping = skip.value) => { location.hash = routeLink(a, b, skipping); };
+const names = reactive(new Map<number, string>()); // for the two ends of a route
 const link = (n: { type: string; id: number }) => `#/${n.type === 'record' || n.type === 'release' ? 'release' : n.type === 'label' ? 'label' : 'artist'}/${n.id}`;
 const tagLink = (kind: 'genre' | 'style', name: string) => `#/${kind}/${encodeURIComponent(name)}`;
 
@@ -33,72 +35,55 @@ const steps = shallowRef<Step[]>();
 const artist = shallowRef<ArtistDetail>();
 const release = shallowRef<ReleaseDetail>();
 const pairs = shallowRef<Pair[]>();
+const chosenGroup = shallowRef<Group>(); // the decade, genre, style or label being looked at
+const opened = shallowRef<string[]>([]); // the last few clicked, oldest first. The map shows these and everything next to them
 const problem = ref('');
 
 let latest = 0;
-watch([at, graph], async () => {
-  if (!graph.value) return;
-  const mine = ++latest, { page, id, to: end, all } = at.value;
-  if (page === 'route') { from.value = id; to.value = end; skip.value = !all; }
-  let next: { steps?: Step[]; artist?: ArtistDetail; release?: ReleaseDetail; pairs?: Pair[] } = {}, error = '';
+async function load() {
+  const mine = ++latest, { page, name, id, to: end, all } = at.value;
+  if (page === 'route') { from.value = id || 0; to.value = end || 0; skip.value = !all; }
+  // A dot already on the map adds to it. Anything else starts a new one.
+  const clicked = page === 'artist' ? `a${id}` : page === 'release' ? `r${graph.value?.albumOf.get(id) ?? id}` : '';
+  const grow = !!opened.value.length && !!graph.value?.byKey.has(clicked);
+  const open = !clicked ? [] : grow ? [...opened.value.filter((k) => k !== clicked), clicked].slice(-5) : [clicked]; // more than five gets crowded
+  const near = () => get<MapData>(`/map?open=${open}`);
+  let next: { steps?: Step[]; artist?: ArtistDetail; release?: ReleaseDetail; pairs?: Pair[]; group?: Group; map?: MapData } = {}, error = '';
+  const first = start.value ?? get<Start>('/start');
   try {
-    if (page === 'route') next = await get<{ steps: Step[] }>(`/route?from=${id}&to=${end}&skipCompilations=${!all}`);
-    if (page === 'artist') next = { artist: await get<ArtistDetail>(`/artists/${id}`) };
+    if (page === 'route' && id && end) {
+      const route = await get<Route>(`/route?from=${id}&to=${end}&skipCompilations=${!all}`);
+      next = route;
+      names.set(id, route.from.name).set(end, route.to.name);
+    }
+    if (page === 'artist') { const [artist, map] = await Promise.all([get<ArtistDetail>(`/artists/${id}`), near()]); next = { artist, map }; names.set(artist.id, artist.name); }
+    if (page === 'release') { const [release, map] = await Promise.all([get<ReleaseDetail>(`/releases/${id}`), near()]); next = { release, map }; }
     if (page === 'duplicates') next = await get<{ pairs: Pair[] }>('/duplicates');
-    if (page === 'release') next = { release: await get<ReleaseDetail>(`/releases/${id}`) };
+    if (page === 'map') next = { map: await get<MapData>('/map') };
+    if (['era', 'genre', 'style', 'label'].includes(page)) { const group = await get<Group>(`/group?kind=${page}&name=${encodeURIComponent(name)}&id=${id || 0}`); next = { group, map: group.map }; }
   } catch (e) { error = e instanceof Error ? e.message : String(e); }
+  try { start.value = await first; failed.value = ''; } catch (e) { failed.value = e instanceof Error ? e.message : String(e); return; }
   if (mine !== latest) return; // a newer click has already replaced this one
-  steps.value = next.steps; artist.value = next.artist; release.value = next.release; pairs.value = next.pairs; problem.value = error;
-  highlight();
+  graph.value = buildGraph(next.map ?? start.value.map);
+  steps.value = next.steps; artist.value = next.artist; release.value = next.release; pairs.value = next.pairs; chosenGroup.value = next.group; problem.value = error;
+  // The dot's own key can differ from the address: a merged profile, or another version of the album.
+  const chosen = next.artist ? `a${next.artist.id}` : next.release ? key({ type: 'release', id: next.release.id }) : '';
+  opened.value = chosen ? [...open.slice(0, -1).filter((k) => k !== chosen), chosen] : [];
+  highlight(chosen);
   if (panel.value) panel.value.scrollTop = 0;
-}, { immediate: true });
+}
+watch(at, load);
 
 const key = (s: { type: string; id: number }) => (s.type === 'release' ? `r${graph.value!.albumOf.get(s.id)}` : `a${s.id}`);
 const between = (a: string, b: string) => graph.value!.edgeByKey.get(`${a}-${b}`) ?? graph.value!.edgeByKey.get(`${b}-${a}`);
-
-const starts = computed(() => (graph.value ? starters(graph.value) : []));
-const decades = computed(() => (graph.value ? eras(graph.value) : []));
-const genres = computed(() => recordsBy(graph.value?.nodes ?? [], (a) => a.genres));
-const styles = computed(() => recordsBy(graph.value?.nodes ?? [], (a) => a.styles));
-const labels = computed(() => recordsBy(graph.value?.nodes ?? [], (a) => a.labels));
-/** The decade, genre, style or label being looked at. */
-const chosenGroup = computed(() => {
-  const { page, name, id } = at.value;
-  if (page === 'era') return decades.value.find((e) => e.decade === (id || null));
-  const records = page === 'genre' ? genres.value.get(name) : page === 'style' ? styles.value.get(name) : page === 'label' ? labels.value.get(id) : undefined;
-  return records && group(page === 'label' ? graph.value!.labels.get(id)! : name, records);
-});
-const groupStyles = computed(() => (at.value.page === 'genre' && chosenGroup.value ? [...recordsBy(chosenGroup.value.records, (a) => a.styles).keys()].slice(0, 10) : []));
-const albumOnPage = computed(() => (release.value ? graph.value?.byKey.get(`r${graph.value.albumOf.get(release.value.id)}`)?.album : undefined));
 const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
-const most = computed(() => Math.max(...decades.value.map((e) => e.records.length)));
-const opened = shallowRef<Node[]>([]); // the last few clicked, oldest first. The map shows these and everything next to them
-let onMap = new Set<string>();
+const most = computed(() => Math.max(...(start.value?.decades ?? []).map((d) => d.records)));
 
-function highlight() {
-  const g = graph.value!, nodes = new Set<string>(), edges = new Set<string>();
-  const list = steps.value ?? [];
-  list.forEach((s, i) => {
-    nodes.add(key(s));
-    const other = list[i + 1];
-    const edge = other && between(key(s), key(other));
-    if (edge) edges.add(edge.key);
-  });
-  const chosen = artist.value ? g.byKey.get(`a${artist.value.id}`) : release.value ? g.byKey.get(`r${g.albumOf.get(release.value.id)}`) : undefined;
-  if (chosen) {
-    nodes.add(chosen.key);
-    for (const e of chosen.links) { nodes.add(e.artist.key); nodes.add(e.to.key); edges.add(e.key); }
-  }
-  const page = at.value.page;
-  if (chosen) opened.value = onMap.has(chosen.key) ? [...opened.value.filter((n) => n !== chosen), chosen].slice(-5) : [chosen]; // more than five gets crowded
-  else opened.value = [];
-  let keys = new Set(starts.value.map((s) => s.node.key));
-  if (page === 'route') keys = nodes.size ? nodes : new Set([`a${from.value}`, `a${to.value}`].filter((k) => g.byKey.has(k)));
-  else if (chosenGroup.value) keys = new Set((chosenGroup.value.acts.length ? chosenGroup.value.acts.map((a) => a.node) : chosenGroup.value.records).map((n) => n.key));
-  else if (page === 'map') keys = new Set(g.byKey.keys());
-  else if (chosen) keys = new Set(opened.value.flatMap((n) => [n.key, ...n.links.flatMap((e) => [e.artist.key, e.to.key])]));
-  onMap = chosen ? keys : new Set();
-  map?.show(keys, nodes, edges, chosen?.key, opened.value.length > 1);
+function highlight(chosen: string) {
+  const g = graph.value!, nodes = new Set((steps.value ?? []).map(key)), edges = new Set(sentences.value.map((e) => e.key));
+  if (chosen) nodes.add(chosen);
+  for (const e of g.byKey.get(chosen)?.links ?? []) { nodes.add(e.artist.key); nodes.add(e.to.key); edges.add(e.key); }
+  map?.show(g, nodes, edges, chosen, opened.value.length > 1);
 }
 
 /** One sentence per link: an artist on a record, or a member of a band. */
@@ -106,11 +91,6 @@ const sentences = computed(() => {
   const list = steps.value ?? [];
   return graph.value ? list.slice(1).flatMap((s, i) => between(key(list[i]!), key(s)) ?? []) : [];
 });
-
-const byName = (a: Node, b: Node) => a.name.localeCompare(b.name);
-const choices = computed(() => [{ label: 'Bands', type: 'band' }, { label: 'Other acts', type: 'act' }, { label: 'People', type: 'person' }].map(({ label, type }) => ({
-  label, nodes: (graph.value?.nodes ?? []).filter((n) => n.type === type).sort(byName),
-})));
 
 const people = computed(() => {
   const grouped = new Map<string, Credit[]>();
@@ -134,47 +114,33 @@ const works = computed(() => {
 const unsure = (credits: Credit[]) => credits.every((c) => !c.verified);
 
 const q = ref('');
-const found = shallowRef<Step[]>();
+const found = shallowRef<Hit[]>();
+const picking = ref<'from' | 'to' | ''>(''); // the end of the route being typed
 let timer = 0;
 watch(q, (text) => {
   clearTimeout(timer);
   if (!text.trim()) { found.value = undefined; return; }
   timer = window.setTimeout(async () => {
     try {
-      const { results } = await get<{ results: Step[] }>(`/search?q=${encodeURIComponent(text)}`);
+      const { results } = await get<{ results: Hit[] }>(`/search?q=${encodeURIComponent(text)}&artistsOnly=${connecting.value}`);
       if (q.value === text) found.value = results;
     } catch { if (q.value === text) found.value = []; }
   }, 150);
 });
-watch(at, () => { q.value = ''; }); // a result was opened
-const KIND = { record: 'Record', band: 'Band', act: 'Act', person: 'Person' };
-const hits = computed(() => {
-  const g = graph.value;
-  if (!g || !found.value) return [];
-  const text = q.value.trim().toLowerCase();
-  const tags = (['genre', 'style'] as const).flatMap((kind) => [...(kind === 'genre' ? genres : styles).value.keys()].filter((name) => name.toLowerCase().includes(text)).slice(0, 3)
-    .map((name) => ({ key: `${kind}-${name}`, name, href: tagLink(kind, name), kind: kind === 'genre' ? 'Genre' : 'Style' })));
-  return [...tags, ...found.value.flatMap((s) => {
-    if (s.type === 'label') return { key: `l${s.id}`, name: s.name, href: link(s), kind: 'Label' };
-    const n = g.byKey.get(s.type === 'release' ? `r${g.albumOf.get(s.id)}` : `a${s.id}`);
-    return n ? { key: n.key, name: n.name, href: link(n), kind: KIND[n.type] } : [];
-  })];
-});
+const clear = () => { q.value = ''; picking.value = ''; };
+watch(at, clear); // a result was opened
+const hitLink = (h: Hit) => (h.type === 'genre' || h.type === 'style' ? tagLink(h.type, h.name) : link(h));
+const ends = computed(() => ({ from: from.value, to: to.value }));
+const endName = (side: 'from' | 'to') => names.get(ends.value[side]) ?? '';
+const pickLink = (id: number) => (picking.value === 'from' ? routeLink(id, to.value) : routeLink(from.value, id));
 
-const month = ref('');
+const month = computed(() => start.value?.month && new Date(`${start.value.month}-01T00:00:00Z`).toLocaleDateString('en', { month: 'long', year: 'numeric', timeZone: 'UTC' }));
 const showAll = ref(false);
 watch(showAll, (all) => map?.setShowAll(all));
 
-onMounted(async () => {
-  try {
-    const data = await get<GraphData>('/graph');
-    if (data.month) month.value = new Date(`${data.month}-01T00:00:00Z`).toLocaleDateString('en', { month: 'long', year: 'numeric', timeZone: 'UTC' });
-    graph.value = buildGraph(data);
-  } catch (e) { failed.value = e instanceof Error ? e.message : String(e); return; }
-  await nextTick();
-  if (!svg.value) return; // the page was closed while loading
-  map = createMap(svg.value, graph.value, (n) => { location.hash = link(n); });
-  highlight();
+onMounted(() => {
+  map = createMap(svg.value!, (n) => { location.hash = link(n); });
+  void load();
 });
 </script>
 
@@ -200,28 +166,30 @@ onMounted(async () => {
     </nav>
 
     <p v-if="failed" role="alert">{{ failed }}</p>
-    <p v-else-if="!graph">Loading the map…</p>
+    <p v-else-if="!graph || !start">Loading the map…</p>
 
     <template v-else-if="connecting">
       <div class="pick">
         <label>From
-          <select :value="from" @change="setRoute(Number(($event.target as HTMLSelectElement).value), to)">
-            <optgroup v-for="g in choices" :key="g.label" :label="g.label"><option v-for="n in g.nodes" :key="n.id" :value="n.id">{{ n.name }}</option></optgroup>
-          </select>
+          <input type="search" autocomplete="off" maxlength="100" :value="picking === 'from' ? q : endName('from')" :placeholder="endName('from') || 'Type a name'"
+            @focus="q = ''; picking = 'from'" @blur="q || (picking = '')" @input="picking = 'from'; q = ($event.target as HTMLInputElement).value">
         </label>
         <button class="swap" aria-label="Swap the two names" @click="setRoute(to, from)">
           <svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h15M14 3l4 4-4 4M19 15H4M8 11l-4 4 4 4" /></svg>
         </button>
         <label>To
-          <select :value="to" @change="setRoute(from, Number(($event.target as HTMLSelectElement).value))">
-            <optgroup v-for="g in choices" :key="g.label" :label="g.label"><option v-for="n in g.nodes" :key="n.id" :value="n.id">{{ n.name }}</option></optgroup>
-          </select>
+          <input type="search" autocomplete="off" maxlength="100" :value="picking === 'to' ? q : endName('to')" :placeholder="endName('to') || 'Type a name'"
+            @focus="q = ''; picking = 'to'" @blur="q || (picking = '')" @input="picking = 'to'; q = ($event.target as HTMLInputElement).value">
         </label>
+      </div>
+      <div v-if="found && picking" class="list">
+        <a v-for="h in found" :key="h.id" :href="pickLink(h.id)" @click="names.set(h.id, h.name); clear()"><div>{{ h.name }}</div><span class="kind">{{ h.kind }}</span></a>
+        <p v-if="!found.length">Nobody by that name in the atlas.</p>
       </div>
       <label class="check"><input type="checkbox" :checked="skip" @change="setRoute(from, to, !skip)">Skip compilations, so routes run through people</label>
       <div aria-live="polite">
         <p v-if="problem">{{ problem }}</p>
-        <p v-else-if="from === to">Pick two different names to see how they connect.</p>
+        <p v-else-if="!from || !to || from === to">Pick two different names to see how they connect.</p>
         <template v-else-if="steps && !steps.length">
           <h2>No route yet</h2>
           <p>{{ skip ? 'Without compilations, these two never meet. Untick “Skip compilations” to look again.' : 'Nothing in the atlas links these two.' }}</p>
@@ -288,11 +256,11 @@ onMounted(async () => {
           <a :href="`https://www.discogs.com/release/${release.id}`" target="_blank" rel="noopener">Open on Discogs</a>
         </p>
         <p class="small">
-          <template v-for="(l, i) in release.labels" :key="`${l.id}-${l.catalogNumber}`">{{ i ? ', ' : 'Label: ' }}<a v-if="graph.labels.has(l.id)" :href="`#/label/${l.id}`">{{ graph.labels.get(l.id) }}</a><template v-else>{{ l.name }}</template>{{ l.catalogNumber === 'none' ? '' : ` ${l.catalogNumber}` }}</template>
+          <template v-for="(l, i) in release.labels" :key="i">{{ i ? ', ' : 'Label: ' }}<a v-if="l.id" :href="`#/label/${l.id}`">{{ l.name }}</a><template v-else>{{ l.name }}</template>{{ l.catalogNumber === 'none' ? '' : ` ${l.catalogNumber}` }}</template>
         </p>
-        <nav v-if="albumOnPage" class="tags" aria-label="Genres and styles">
-          <a v-for="t in albumOnPage.genres" :key="`g${t}`" :href="tagLink('genre', t)">{{ t }}</a>
-          <a v-for="t in albumOnPage.styles" :key="`s${t}`" :href="tagLink('style', t)">{{ t }}</a>
+        <nav v-if="release.genres.length || release.styles.length" class="tags" aria-label="Genres and styles">
+          <a v-for="t in release.genres" :key="`g${t}`" :href="tagLink('genre', t)">{{ t }}</a>
+          <a v-for="t in release.styles" :key="`s${t}`" :href="tagLink('style', t)">{{ t }}</a>
         </nav>
         <details v-if="release.versions.length" class="small versions" :open="release.versions.length < 8">
           <summary>{{ release.versions.length }} other {{ release.versions.length === 1 ? 'version' : 'versions' }}</summary>
@@ -309,34 +277,33 @@ onMounted(async () => {
       </section>
       <label>Find a band, record, person, label or style<input v-model="q" type="search" autocomplete="off" maxlength="100"></label>
       <nav v-if="!found && !artist && !release && !pairs" class="eras" aria-label="Records by decade">
-        <a v-for="e in decades" :key="e.name" :href="`#/era/${e.decade ?? 'unknown'}`" :aria-current="e === chosenGroup ? 'page' : undefined" :aria-label="`${e.name}, ${e.records.length} records`" :title="e.name">
-          <span>{{ e.records.length }}</span><i :style="{ height: `${Math.max(3, (e.records.length / most) * 72)}px` }"></i>{{ e.decade ? e.name : '?' }}
+        <a v-for="d in start.decades" :key="d.decade ?? 0" :href="`#/era/${d.decade ?? 'unknown'}`" :aria-current="at.page === 'era' && (at.id || null) === d.decade ? 'page' : undefined" :aria-label="`${d.decade ? `${d.decade}s` : 'Year unknown'}, ${count(d.records, 'record')}`" :title="d.decade ? `${d.decade}s` : 'Year unknown'">
+          <span>{{ d.records }}</span><i :style="{ height: `${Math.max(3, (d.records / most) * 72)}px` }"></i>{{ d.decade ? `${d.decade}s` : '?' }}
         </a>
       </nav>
-      <nav v-if="genres.size && !found && !artist && !release && !pairs" class="tags" aria-label="Genres">
-        <a v-for="name in [...genres.keys()].slice(0, 8)" :key="name" :href="tagLink('genre', name)" :aria-current="at.page === 'genre' && at.name === name ? 'page' : undefined">{{ name }}</a>
+      <nav v-if="start.genres.length && !found && !artist && !release && !pairs" class="tags" aria-label="Genres">
+        <a v-for="name in start.genres" :key="name" :href="tagLink('genre', name)" :aria-current="at.page === 'genre' && at.name === name ? 'page' : undefined">{{ name }}</a>
       </nav>
       <div v-if="chosenGroup && !found" class="list">
         <h2>{{ chosenGroup.name }}</h2>
         <p class="small">
-          {{ count(chosenGroup.records.length, 'record') }} in the atlas{{ at.page !== 'era' ? '.' : at.id ? ', by the earliest year Discogs has for each. Some may be reissues of older music.' : ' without a year on Discogs.' }}
+          {{ count(chosenGroup.records, 'record') }} in the atlas{{ at.page !== 'era' ? '.' : at.id ? ', by the earliest year Discogs has for each. Some may be reissues of older music.' : ' without a year on Discogs.' }}
           <a v-if="at.page === 'label' && at.id > 0" class="inline" :href="`https://www.discogs.com/label/${at.id}`" target="_blank" rel="noopener">Open on Discogs</a>
         </p>
-        <nav v-if="groupStyles.length" class="tags" aria-label="Styles"><a v-for="name in groupStyles" :key="name" :href="tagLink('style', name)">{{ name }}</a></nav>
-        <a v-for="a in chosenGroup.acts" :key="a.node.key" :href="link(a.node)"><div>{{ a.node.name }}</div><span>{{ count(a.records, 'record') }}</span></a>
-        <template v-if="at.page === 'label'">
-          <h2>Records</h2>
-          <a v-for="r in [...chosenGroup.records].sort((a, b) => (a.year ?? 9999) - (b.year ?? 9999))" :key="r.key" :href="link(r)"><div>{{ r.name }}</div><span>{{ r.year ?? '?' }}</span></a>
-        </template>
-        <a v-for="r in at.page === 'label' ? [] : chosenGroup.compilations" :key="r.key" :href="link(r)"><div>{{ r.name }}</div><span>Compilation</span></a>
+        <nav v-if="chosenGroup.styles.length" class="tags" aria-label="Styles"><a v-for="name in chosenGroup.styles" :key="name" :href="tagLink('style', name)">{{ name }}</a></nav>
+        <a v-for="a in chosenGroup.acts" :key="a.id" :href="`#/artist/${a.id}`"><div>{{ a.name }}</div><span>{{ count(a.records, 'record') }}</span></a>
+        <p v-if="chosenGroup.actCount > chosenGroup.acts.length" class="small">The {{ chosenGroup.acts.length }} acts with the most records, of {{ chosenGroup.actCount }}.</p>
+        <h2 v-if="at.page === 'label'">Records</h2>
+        <a v-for="r in chosenGroup.listed" :key="r.id" :href="`#/release/${r.id}`"><div>{{ r.title }}</div><span>{{ at.page === 'label' ? r.year ?? '?' : 'Compilation' }}</span></a>
+        <p v-if="chosenGroup.listedCount > chosenGroup.listed.length" class="small">The first {{ chosenGroup.listed.length }} of {{ chosenGroup.listedCount }}.</p>
       </div>
       <div v-else-if="!found && !artist && !release && !pairs" class="list">
         <h2>Or start with one of these</h2>
-        <a v-for="s in starts" :key="s.node.key" :href="link(s.node)"><div>{{ s.node.name }}</div><span>{{ s.decade }}s</span></a>
+        <a v-for="s in start.starts" :key="s.id" :href="`#/artist/${s.id}`"><div>{{ s.name }}</div><span>{{ s.decade }}s</span></a>
       </div>
       <div v-if="found" class="list">
-        <a v-for="n in hits" :key="n.key" :href="n.href"><div>{{ n.name }}</div><span>{{ n.kind }}</span></a>
-        <p v-if="!hits.length">Nothing by that name in the atlas.</p>
+        <a v-for="h in found" :key="`${h.type}-${h.id ?? h.name}`" :href="hitLink(h)"><div>{{ h.name }}</div><span class="kind">{{ h.kind }}</span></a>
+        <p v-if="!found.length">Nothing by that name in the atlas.</p>
       </div>
     </template>
 

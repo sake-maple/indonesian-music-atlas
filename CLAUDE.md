@@ -34,7 +34,12 @@ Node 22.18+ runs the TypeScript directly, so there is no build step. Use only er
   - [x] 3. New map and opening page: start from an act and grow by clicking. The opening acts are picked by decade, not by hand. Whole map stays, to show at a glance how big and connected the scene is
   - [x] 4. Eras: browse by decade, using the earliest year of any version. 78% of Indonesian releases have a year
   - [x] 5. Genres, styles and labels as more ways in. Discogs' "Not On Label" entries are left out, because they mean self-released
-  - [ ] 6. Every act that looks Indonesian, about 10,200 with 22,900 albums. Starting rule: at least half of their releases came out in Indonesia, then Discogs profiles, then exceptions. Needs new data storage, since `data/releases.jsonl` would near GitHub's 100 MB file limit, and an indexed `db/duplicates.sql`
+  - [ ] 6. The whole scene: about 10,650 acts and 23,300 albums, measured on the December 2026 dump. One branch each:
+    - [x] 6.1 The site loads only the part it shows. Connect's dropdowns became search boxes
+    - [ ] 6.2 New whole map: one dot per act, lines for shared records and people, positions worked out in advance. Replaces the full `/map`, which would be 16 MB, over Vercel's 4.5 MB limit
+    - [ ] 6.3 Faster Connect, from a prepared table of links instead of the views, and duplicate flags that need more than a shared name, such as a shared record or label. Otherwise about 4,650 pairs are flagged, often profiles Discogs already numbers as different people
+    - [ ] 6.4 The rule below, all the data, and storage: a compressed file on a monthly GitHub release instead of `data/*.jsonl` in Git. Ends the special import of Aksara's label
+    - [ ] 6.5 Review the opening page with all the data in
   - Later: cities, stories, listening links. Discogs lacks them, so they need work by hand
 
 ## Proposed approach
@@ -42,7 +47,8 @@ Node 22.18+ runs the TypeScript directly, so there is no build step. Use only er
 - PostgreSQL, with recursive queries for the route finder rather than a graph database, and `pg_trgm` for typo-tolerant name search.
 - No Kafka, microservices or user accounts for now.
 - Don't mix up the names. `artist_aliases` holds duplicate profiles merged by hand. `discogs_aliases` holds Discogs' own aliases, which stay separate. `name_variations` (ANV) are spellings on one profile, which already share an ID.
-- In step 6, `country = Indonesia` alone misses foreign pressings. Collect the artists first, then make a second pass for their other releases.
+- Who gets in (6.4): an act whose Discogs profile says it is Indonesian is in, and one whose profile says foreign is out. If the profile doesn't say, it is in when at least half its releases came out in Indonesia. Tested: keeps all 55 followed acts and none of the 11 marked foreign. Careful with "English: ..." in a profile, which is a translation, not a nationality. Mistakes are fixed on Discogs, not in a list here.
+- `country = Indonesia` alone misses foreign pressings, so an accepted act is followed to every country.
 
 ## Decisions
 
@@ -51,7 +57,7 @@ Node 22.18+ runs the TypeScript directly, so there is no build step. Use only er
 - Acts in `data/follow.json` are followed to every label and country, which includes reissues such as the Demajors LPs. The list holds Aksara's Indonesian acts, plus 36 Indonesian acts that were already in the atlas as guests, on a track or in the credits (step 6, stage 1). Other credited people and guests are not followed. rumahsakit's 1997 debut is out of this version.
 - Prototype credits that Discogs lacks are kept with `source = 'manual'` and `verified = false`.
 - Possible duplicates are flagged, never merged automatically. The owner doesn't want to fix data by hand, so nothing may wait for a review. Fixes belong on Discogs first.
-- Merging updates the site before the database, so new API code must also work on the old tables for a few minutes. See `to_jsonb` in `src/api.ts`.
+- Merging updates the site before the database, so new API code must also work on the old tables for a few minutes.
 - Each load rebuilds every table, so manual fixes belong in `db/manual.sql`, never in the database itself.
 
 - The data comes from the monthly dumps, not the Discogs API: the API terms forbid showing data more than six hours old.

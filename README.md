@@ -70,12 +70,14 @@ Then open http://localhost:5173. `npm run web:build` makes the production files 
 
 | Request | Returns |
 | --- | --- |
-| `/search?q=narotama` | Up to 20 artists, albums and labels, including misspelled names |
+| `/search?q=narotama` | Up to 20 artists, albums and labels, including misspelled names, after matching genres and styles. Add `&artistsOnly=true` for artists alone |
 | `/artists/3867211` | An artist, with every release and role |
 | `/releases/5224981` | A release, with its credits and other versions |
-| `/route?from=6867973&to=7240217` | The shortest route between two artists, through records and band members. `steps` is empty if there is none. Add `&skipCompilations=true` to avoid compilations |
+| `/route?from=6867973&to=7240217` | The shortest route between two artists, through records and band members. `steps` is empty if there is none, and `map` holds its part of the map. Add `&skipCompilations=true` to avoid compilations |
 | `/duplicates` | Every pair of profiles that may be one person |
-| `/graph` | Everything the map draws, with one entry per album |
+| `/start` | The opening page: decades, genres and acts to start from |
+| `/group?kind=era&id=2000` | The records and acts of a decade. Also `kind=genre&name=Jazz`, `kind=style&name=Punk` and `kind=label&id=482669`. Lists stop at 100 |
+| `/map?open=a3675544,r5224981` | Up to five opened artists (`a`) and releases (`r`), and everything next to them. Without `open`, the whole map |
 
 IDs are Discogs IDs. Hidden releases return 404. In a route, `nextVerified` is false when the link to the next step is an unverified credit.
 

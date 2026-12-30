@@ -9,7 +9,7 @@ type Box = [number, number, number, number, string];
 const RADIUS = { record: 24, band: 13, act: 13, person: 7 };
 const RANK = { band: 1, record: 2, act: 2, person: 3 };
 
-export function createMap(el: SVGSVGElement, graph: Graph, onOpen: (n: Node) => void) {
+export function createMap(el: SVGSVGElement, onOpen: (n: Node) => void) {
   let hot = new Set<string>(), hotEdges = new Set<string>(), showAll = false, first = true, queued = 0, focus = '', placed = 0;
   const still = matchMedia('(prefers-reduced-motion:reduce)');
   const wide = el.clientWidth > el.clientHeight;
@@ -17,11 +17,11 @@ export function createMap(el: SVGSVGElement, graph: Graph, onOpen: (n: Node) => 
   let dots: Dot[] = [], edges: Edge[] = [], dotOf = new Map<string, Dot>();
   let lines = svg.append('g').selectAll<SVGLineElement, Edge>('line'), groups = svg.append('g').selectAll<SVGGElement, Dot>('g'), labels: SVGTextElement[] = [];
 
-  /** Lays out these nodes. When growing, dots already on the map stay put and new ones appear around the focus. */
-  function place(keys: Set<string>, grow: boolean) {
-    if (keys.size === dotOf.size && [...keys].every((key) => dotOf.has(key))) return;
+  /** Lays out this part of the atlas. When growing, dots already on the map stay put and new ones appear around the focus. */
+  function place(graph: Graph, grow: boolean) {
+    if (graph.nodes.length === dotOf.size && graph.nodes.every((n) => dotOf.has(n.key))) return;
     const old = grow ? dotOf : new Map<string, Dot>(), start = old.get(focus);
-    dots = graph.nodes.filter((n) => keys.has(n.key)).map((n, i) => {
+    dots = graph.nodes.map((n, i) => {
       const d = { n, r: RADIUS[n.type], sx: 0, sy: 0, label: n.name.length > 28 ? `${n.name.slice(0, 26).trim()}…` : n.name } as Dot;
       const was = old.get(n.key);
       if (was) { d.x = d.fx = was.x; d.y = d.fy = was.y; }
@@ -29,7 +29,7 @@ export function createMap(el: SVGSVGElement, graph: Graph, onOpen: (n: Node) => 
       return d; // without x and y, d3 spreads the dots out itself
     });
     dotOf = new Map(dots.map((d) => [d.n.key, d]));
-    edges = graph.edges.filter((e) => keys.has(e.artist.key) && keys.has(e.to.key));
+    edges = graph.edges;
     forceSimulation(dots)
       .force('link', forceLink(edges.map((e) => ({ source: dotOf.get(e.artist.key)!, target: dotOf.get(e.to.key)! }))).distance(dots.length < 300 ? 130 : 75).strength(0.35))
       .force('charge', forceManyBody<Dot>().strength((d) => (d.n.minor ? -60 : -420)))
@@ -87,7 +87,7 @@ export function createMap(el: SVGSVGElement, graph: Graph, onOpen: (n: Node) => 
 
     // Place the most important labels first, and only where they cover nothing. On the whole map, band names may cover dots.
     const free = (b: Box, key: string, overDots: boolean) => b[0] > 2 && b[2] < W - 2 && !boxes.some((o) => o[4] !== key && !(overDots && !o[4].endsWith('_')) && b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1]);
-    const rank = (d: Dot) => (d.n.key === focus ? -10 : 0) + (hot.has(d.n.key) ? 0 : 10) + RANK[d.n.type] - Math.min(d.n.links.length, 50) / 100;
+    const rank = (d: Dot) => (d.n.key === focus ? -10 : 0) + (hot.has(d.n.key) ? 0 : 10) + RANK[d.n.type] - Math.min(d.n.degree, 50) / 100;
     dots.map((d, i) => [d, labels[i]!] as const).sort((a, b) => rank(a[0]) - rank(b[0])).forEach(([d, text]) => {
       const w = d.label.length * 6.9, r = d.r * k + (hot.has(d.n.key) ? 5 : 0);
       let at: [number, number] | null = null;
@@ -124,7 +124,7 @@ export function createMap(el: SVGSVGElement, graph: Graph, onOpen: (n: Node) => 
   resize.observe(el);
 
   return {
-    show(keys: Set<string>, nodes: Set<string>, lit: Set<string>, chosen = '', grow = false) { focus = chosen; place(keys, grow); hot = nodes; hotEdges = lit; paint(); fit(); },
+    show(graph: Graph, nodes: Set<string>, lit: Set<string>, chosen = '', grow = false) { focus = chosen; place(graph, grow); hot = nodes; hotEdges = lit; paint(); fit(); },
     setShowAll(all: boolean) { showAll = all; paint(); if (!hot.size) fit(); },
   };
 }

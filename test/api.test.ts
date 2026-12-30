@@ -85,7 +85,6 @@ test('Discogs aliases and possible duplicates are shown, not merged', async () =
 test('band members link both ways, once per person', async () => {
   assert.deepEqual((await get('/artists/1')).body.members, [{ id: 3, name: 'Citra' }, { id: null, name: 'Not Credited' }]);
   assert.deepEqual((await get('/artists/3')).body.memberOf, [{ id: 1, name: 'Ana' }]);
-  assert.deepEqual((await get('/graph')).body.bands, [{ id: 1, band: true, inBand: false }, { id: 3, band: false, inBand: true }]);
   assert.deepEqual((await get('/releases/3')).body.companies, [{ name: 'Aksara', role: 'Distributed By' }]);
 });
 
@@ -106,6 +105,12 @@ test('route is the shortest path, through aliases, and marks unverified links', 
   assert.equal((await get('/route?from=1&to=2&skipCompilations=true')).body.steps.length, 3);
 });
 
+test('a route comes with its part of the map, or just the two ends', async () => {
+  const part = async (q: string) => { const { body } = await get(`/route?${q}`); return [body.from.name, body.to.name, body.map.artists.map((a: any) => a.id), body.map.albums.map((a: any) => a.id)]; };
+  assert.deepEqual(await part('from=6&to=4'), ['Citra', 'Dewi', [3, 4], [3]]);
+  assert.deepEqual(await part('from=1&to=5'), ['Ana', 'Eko', [1, 5], []]);
+});
+
 test('route goes through band members, also when compilations are skipped', async () => {
   const names = async (q: string) => (await get(`/route?${q}`)).body.steps.map((s: any) => s.name);
   assert.deepEqual(await names('from=1&to=4'), ['Ana', 'Citra', 'Tiga', 'Dewi']);
@@ -113,30 +118,64 @@ test('route goes through band members, also when compilations are skipped', asyn
   assert.deepEqual(await names('from=2&to=4&skipCompilations=true'), ['Budi Narottama', 'Satu', 'Ana', 'Citra', 'Tiga', 'Dewi']);
 });
 
-test('graph has one entry per album, merges aliases and leaves out hidden releases', async () => {
-  const { albums, links, members } = (await get('/graph')).body;
+const names = (list: any[]) => list.map((x) => x.name ?? x.title);
+
+test('the whole map has one entry per album, merges aliases and leaves out hidden releases', async () => {
+  const { albums, artists, links, members } = (await get('/map')).body;
   assert.deepEqual(members, [{ bandId: 1, memberId: 3 }]); // once, though Citra has two profiles there
-  assert.deepEqual(albums.map((a: any) => [a.id, a.versions, a.compilation]), [[1, [1, 6], false], [2, [2], true], [3, [3], false], [4, [4], true]]);
+  assert.deepEqual(albums.map((a: any) => [a.id, a.versions]), [[1, [1, 6]], [2, [2]], [3, [3]], [4, [4]]]);
+  assert.deepEqual(artists.map((a: any) => [a.id, a.type, a.links]), [[1, 'band', 2], [2, 'act', 2], [3, 'person', 3], [4, 'act', 1], [5, 'person', 1]]);
   assert.deepEqual(links.map((l: any) => `${l.artistId}-${l.albumId}`), ['1-1', '2-1', '2-2', '3-2', '3-3', '4-3', '5-4']);
-  assert.deepEqual(links[1], { artistId: 2, name: 'Budi Narottama', albumId: 1, main: false, track: false, roles: ['Drums'], verified: true });
+  assert.deepEqual(links[1], { artistId: 2, albumId: 1, main: false, track: false, roles: ['Drums'], verified: true });
 });
 
-test('an album has the genres, styles and labels of all its versions, without the self-released label', async () => {
-  const { albums, labels } = (await get('/graph')).body;
-  assert.deepEqual([albums[0].genres, albums[0].styles, albums[0].labels], [['Pop', 'Rock'], ['Punk'], [1, 3]]);
-  assert.deepEqual([albums[1].genres, albums[1].styles], [[], []]);
-  assert.deepEqual(labels, [{ id: 1, name: 'Label' }, { id: 3, name: 'Rekaman' }]);
-  assert.deepEqual((await get('/search?q=rekaman')).body.results.map((r: any) => [r.type, r.id, r.name]), [['label', 3, 'Rekaman']]);
-  assert.deepEqual((await get('/search?q=self-released')).body.results, []);
+test('opened dots bring their neighbours, with the links between them', async () => {
+  const open = async (keys: string) => { const { body } = await get(`/map?open=${keys}`); return [body.artists.map((a: any) => a.id), body.albums.map((a: any) => a.id), body.links.length, body.members.length]; };
+  assert.deepEqual(await open('a1'), [[1, 3], [1], 1, 1]); // Ana, her band member and her record
+  assert.deepEqual(await open('a6'), await open('a3')); // a merged profile
+  assert.deepEqual(await open('r6'), [[1, 2], [1], 2, 0]); // another version of 1
+  assert.deepEqual(await open('a1,r2'), [[1, 2, 3], [1, 2], 4, 1]);
+  assert.equal((await get('/map?open=a1')).body.artists[1].links, 3); // counts links outside this part too
+  assert.deepEqual(await open('r5'), [[], [], 0, 0]); // hidden
 });
 
-test('the site keeps working on a database loaded before genres existed', async () => {
-  await db.query('alter table releases rename column genres to genres_old');
-  try { assert.deepEqual((await get('/graph')).body.albums[0].genres, []); } finally { await db.query('alter table releases rename column genres_old to genres'); }
+test('groups count each album once, with the genres, styles and labels of all its versions', async () => {
+  const group = async (q: string) => { const { body } = await get(`/group?${q}`); return [body.name, body.records, names(body.acts), names(body.listed)]; };
+  assert.deepEqual(await group('kind=genre&name=Pop'), ['Pop', 1, ['Ana'], []]);
+  assert.deepEqual((await get('/group?kind=genre&name=Rock')).body.styles, ['Punk']);
+  assert.deepEqual(await group('kind=style&name=Punk'), ['Punk', 1, ['Ana'], []]);
+  assert.deepEqual(await group('kind=label&id=3'), ['Rekaman', 1, ['Ana'], ['Satu']]);
+  assert.deepEqual(await group('kind=era'), ['Year unknown', 4, ['Ana', 'Dewi'], ['Dua', 'Empat']]); // the last two have no main artist
+  assert.deepEqual((await get('/group?kind=label&id=1')).body.map.artists.map((a: any) => a.id), [1, 4]);
+  for (const q of ['kind=label&id=4', 'kind=label&id=99', 'kind=genre&name=Dangdut', 'kind=era&id=1970']) assert.equal((await get(`/group?${q}`)).status, 404, q);
+});
+
+test('the opening page: decades by earliest version, and acts with three dated records, in the decade of their first', async () => {
+  await db.query("update releases set year = 1990 where id = 1; update releases set year = 1989 where id = 6; update releases set year = 1995 where id in (2, 3); insert into credits (release_id, artist_id, credited_as, kind) values (2, 1, 'Ana', 'main'), (3, 1, 'Ana', 'main')");
+  try {
+    const { body } = await get('/start');
+    assert.deepEqual([body.month, body.decades, body.genres], ['2026-12', [{ decade: 1980, records: 1 }, { decade: 1990, records: 2 }, { decade: null, records: 1 }], ['Pop', 'Rock']]);
+    assert.deepEqual(body.starts, [{ id: 1, name: 'Ana', decade: 1980 }]);
+    assert.deepEqual(names(body.map.artists), ['Ana']);
+    assert.equal((await get('/group?kind=era&id=1980')).body.name, '1980s');
+  } finally { await db.query("update releases set year = null; delete from credits where artist_id = 1 and release_id in (2, 3)"); }
+});
+
+test('search says what each result is, and can leave out everything but artists', async () => {
+  const kinds = async (q: string) => (await get(`/search?${q}`)).body.results.map((r: any) => `${r.kind} ${r.name}`);
+  assert.deepEqual(await kinds('q=rekaman'), ['label Rekaman']);
+  assert.deepEqual(await kinds('q=punk'), ['style Punk']);
+  assert.deepEqual([await kinds('q=self-released'), await kinds('q=punk&artistsOnly=true')], [[], []]);
+  assert.deepEqual([(await kinds('q=ana'))[0], (await kinds('q=citra'))[0], (await kinds('q=dewi'))[0]], ['band Ana', 'person Citra', 'act Dewi']);
+});
+
+test('a release has the tags of all its versions, and only real labels can be opened', async () => {
+  const { body } = await get('/releases/1');
+  assert.deepEqual([body.genres, body.styles, body.labels.map((l: any) => [l.id, l.name])], [['Pop', 'Rock'], ['Punk'], [[1, 'Label'], [3, 'Rekaman'], [null, 'Not On Label (Ana Self-released)']]]);
 });
 
 test('bad input is 400 and hidden or unknown IDs are 404', async () => {
-  for (const u of ['/search', '/search?q=%20', '/artists/abc', '/artists/99999999999', '/route?from=1']) assert.equal((await get(u)).status, 400, u);
+  for (const u of ['/search', '/search?q=%20', '/artists/abc', '/artists/99999999999', '/route?from=1', '/map?open=x1', '/map?open=a1,a2,a3,a4,a5,a6', '/group?kind=mood']) assert.equal((await get(u)).status, 400, u);
   for (const u of ['/artists/999', '/artists/7', '/artists/8', '/artists/9', '/releases/5', '/route?from=1&to=7']) assert.equal((await get(u)).status, 404, u);
 });
 
