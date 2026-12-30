@@ -9,7 +9,7 @@ A map of how Indonesian bands, records and people connect: who played on whose r
 It holds 13,167 acts and 30,052 records, from the 1920s to today (December 2026), built from the data [Discogs](https://www.discogs.com/) publishes every month.
 
 - **[Stories](https://indonesian-music-atlas.vercel.app/#/stories):** short tales of who worked with whom, drawn on the map
-- **[Connect](https://indonesian-music-atlas.vercel.app/#/route/1457124/3609750):** pick two names and see the records and people between them, such as Koes Plus to Sore in 4 steps
+- **[Connect](https://indonesian-music-atlas.vercel.app/#/route/2305947/1175876):** pick two names and see the records and people between them, such as God Bless to White Shoes And The Couples Company in 5 steps
 - **[Explore](https://indonesian-music-atlas.vercel.app/#/explore):** start from an act, decade, genre or label, and grow the map by clicking
 - **[Whole map](https://indonesian-music-atlas.vercel.app/#/map):** every act at once
 
@@ -35,7 +35,7 @@ TypeScript throughout, run directly by Node without a build step. Only the site 
 
 **Who counts as Indonesian?** Discogs has no field for it, and the country of a release isn't enough: foreign records are pressed in Indonesia, and Indonesian ones abroad. So [a rule](src/who.ts) reads the act's profile, and falls back to where most of its records came out. There is no list to keep up to date.
 
-**The same person, twice.** Discogs has duplicate profiles, but also aliases that are separate on purpose, and different people who share a name. The atlas flags likely duplicates only when something besides the name supports it, such as a shared record, and [shows them](https://indonesian-music-atlas.vercel.app/#/duplicates) instead of merging them.
+**The same person, twice.** Discogs has duplicate profiles, but also aliases that are separate on purpose, and different people who share a name. The atlas flags likely duplicates only when something besides the name supports it, such as a shared record, and [shows them](https://indonesian-music-atlas.vercel.app/#/duplicates) instead of merging them automatically. The only merges are 37 profiles I checked by hand, [listed in one file](db/manual.sql).
 
 **Shortest routes without a graph database.** Connect searches from both ends at once, always growing the smaller side, until the two meet. In plain PostgreSQL that takes about half a second.
 
@@ -47,6 +47,7 @@ TypeScript throughout, run directly by Node without a build step. Only the site 
 - Whether an act is Indonesian is read from the start of its Discogs profile, so an unusual sentence can be misread. An act without a profile that mostly released abroad is missed.
 - Discogs lists band members without dates, so current and past members look the same.
 - A credit that only a reissue lists may still be original. The atlas can't tell, so it shows the edition's year.
+- A reissue that Discogs files on its own, instead of under the original album, still looks like a new record. About 320 albums in the atlas exist only as reissues.
 
 ## Run it yourself
 
