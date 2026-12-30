@@ -89,6 +89,12 @@ create table release_companies (
   primary key (release_id, label_id, role)
 );
 
+-- The whole map, worked out by src/load-map.ts after each load. Kept until then, so the site always has one.
+create table if not exists whole_map (
+  one boolean primary key default true check (one),
+  doc json not null
+);
+
 create table source (month text not null);  -- the dump in use, such as 2026-12
 
 create table credits (

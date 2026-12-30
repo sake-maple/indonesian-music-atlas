@@ -16,7 +16,8 @@ h1{font-size:clamp(28px,4.4vw,46px);line-height:1;font-weight:800;margin:0;lette
 header p{margin:5px 0 0;font-size:15px;max-width:62ch}
 
 .map{position:relative;overflow:hidden}
-.map svg{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+.map canvas{background:var(--red)}
+.map svg,.map canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
 .edge{stroke:#fff;stroke-opacity:.26;stroke-width:1.2}
 .edge.unsure{stroke-dasharray:5 5}
 .edge.member{stroke-opacity:.8;stroke-width:3;stroke-dasharray:0 7;stroke-linecap:round}

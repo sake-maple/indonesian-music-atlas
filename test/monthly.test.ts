@@ -2,7 +2,7 @@
 // The report test needs PostgreSQL's psql, and uses an altered copy of the real data in its own database.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync, symlinkSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -65,11 +65,14 @@ test('the report lists what changed, and manual fixes survive new data', () => {
   const admin = (sql: string) => run('psql', '-X', '-q', '-d', 'postgres', '-c', sql);
   const load = () => { run('npm', 'run', '--silent', 'db:load'); return run('npm', 'run', '--silent', 'db:report'); };
   try {
-    for (const path of ['data', 'db', 'package.json']) cpSync(join(root, path), join(dir, path), { recursive: true });
+    for (const path of ['data', 'db', 'src', 'package.json']) cpSync(join(root, path), join(dir, path), { recursive: true });
+    symlinkSync(join(root, 'node_modules'), join(dir, 'node_modules'));
     run('git', 'init', '-q'); run('git', 'add', 'data');
     run('git', '-c', 'user.name=Test', '-c', 'user.email=test@example.com', '-c', 'commit.gpgsign=false', 'commit', '-qm', 'before');
     admin(`drop database if exists ${name}`); admin(`create database ${name}`);
     assert.match(load(), /Nothing notable changed/);
+    const onMap = () => run('psql', '-X', '-At', '-c', "select doc->>'connected', doc->>'acts' like '%Unknown Visitors%' from whole_map").trim();
+    assert.match(onMap(), /^[1-9]\d+\|f$/);
 
     const file = join(dir, 'data/releases.jsonl');
     let rows = readFileSync(file, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
@@ -85,6 +88,7 @@ test('the report lists what changed, and manual fixes survive new data', () => {
     writeFileSync(file, rows.map((r) => `${JSON.stringify(r)}\n`).join(''));
 
     const review = load();
+    assert.match(onMap(), /\|t$/); // each load works the whole map out again
     assert.match(review, /New act: Unknown Visitors, on Brand New \(ID 999999903\)/);
     assert.ok(review.includes(`Release no longer in the data: ${gone.title}`));
     assert.ok(review.includes('is no longer credited on Kamar Gelap'));

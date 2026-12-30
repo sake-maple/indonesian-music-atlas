@@ -77,7 +77,8 @@ Then open http://localhost:5173. `npm run web:build` makes the production files 
 | `/duplicates` | Every pair of profiles that may be one person |
 | `/start` | The opening page: decades, genres and acts to start from |
 | `/group?kind=era&id=2000` | The records and acts of a decade. Also `kind=genre&name=Jazz`, `kind=style&name=Punk` and `kind=label&id=482669`. Lists stop at 100 |
-| `/map?open=a3675544,r5224981` | Up to five opened artists (`a`) and releases (`r`), and everything next to them. Without `open`, the whole map |
+| `/map?open=a3675544,r5224981` | Up to five opened artists (`a`) and releases (`r`), and everything next to them |
+| `/whole` | The whole map: every act with its place, and the lines between them. `npm run db:load` works it out |
 
 IDs are Discogs IDs. Hidden releases return 404. In a route, `nextVerified` is false when the link to the next step is an unverified credit.
 
