@@ -1,17 +1,10 @@
 -- Every load rebuilds these tables from data/ and db/manual.sql.
 -- Edits made directly in the database are lost: put them in db/manual.sql.
-create extension if not exists pg_trgm;
-create extension if not exists fuzzystrmatch;  -- levenshtein, for possible duplicates
+-- npm run db:load builds them in a schema of their own, next, while the site reads the old ones. db/swap.sql trades places.
+create extension if not exists pg_trgm schema public;
+create extension if not exists fuzzystrmatch schema public;  -- levenshtein, for possible duplicates
 
 -- links and albums are views here, and tables after db/prepare.sql.
-do $$ declare old record; begin
-  for old in select relname, relkind from pg_class where relnamespace = 'public'::regnamespace and relname in ('albums', 'links') loop
-    execute format('drop %s %I', case old.relkind when 'v' then 'view' else 'table' end, old.relname);
-  end loop;
-end $$;
-drop view if exists visible_releases;
-drop table if exists names, source, possible_duplicates, name_variations, discogs_aliases, members, release_companies, credits, artist_aliases, release_labels, releases, labels, artists;
-
 create table artists (
   id   integer primary key check (id > 0),  -- Discogs ID
   name text not null,                       -- Discogs profile name, including any "(8)"
@@ -88,7 +81,7 @@ create table release_labels (
 );
 
 -- The whole map, worked out by src/load-map.ts after each load. Kept until then, so the site always has one.
-create table if not exists whole_map (
+create table if not exists public.whole_map (
   one boolean primary key default true check (one),
   doc json not null
 );
