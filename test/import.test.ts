@@ -8,7 +8,7 @@ import { gzipSync } from 'node:zlib';
 import { compare } from '../src/compare.ts';
 import { extract, save } from '../src/extract.ts';
 import { parseRelease, splitRoles } from '../src/parse.ts';
-import { ReleaseSplitter } from '../src/split.ts';
+import { RecordSplitter } from '../src/split.ts';
 import { artist, dump, release } from './fixture.ts';
 
 const run = (xml: string, checksum?: string, bytes = gzipSync(xml)) =>
@@ -18,7 +18,7 @@ test('splits records at every possible chunk size', () => {
   const data = Buffer.from(dump(release(1, 5, { notes: 'café 音楽' }), release(2, 5)));
   for (let size = 1; size <= data.length; size += size < 40 ? 1 : 97) {
     const ids: number[] = [], notes: string[] = [];
-    const s = new ReleaseSplitter();
+    const s = new RecordSplitter('release');
     for (let i = 0; i < data.length; i += size) s.push(data.subarray(i, i + size), (x) => { ids.push(parseRelease(x).id); notes.push(x.toString()); });
     s.finish();
     assert.deepEqual(ids, [1, 2]);

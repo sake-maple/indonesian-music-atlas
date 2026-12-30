@@ -10,7 +10,7 @@ A clickable prototype exists as a claude.ai artifact, with hand-collected credit
 ## Commands
 
 - `npm test`, `npm run typecheck`, `npm run bench`
-- `npm run extract -- --input dumps/releases.xml.gz`
+- `npm run import -- 2027-01` updates `data/` from that month's dumps, `npm run db:report` shows what changed since the last commit
 - `npm run compare`
 - `npm run web` runs the site on port 5173. It needs the API running too
 - `npm start` runs the API on port 3100, `npm run dev` restarts it on changes
@@ -23,7 +23,7 @@ Node 22.18+ runs the TypeScript directly, so there is no build step. Use only er
 - [x] Step 1: importer written and tested on made-up releases.
 - [x] Run on the December 2026 dump: 65 releases kept, 61 of 69 prototype credits confirmed
 - [x] Step 2: PostgreSQL tables, keyed on Discogs IDs. See `db/`
-- [ ] Step 3: repeatable monthly import. Same result when run twice, and manual fixes survive updates
+- [x] Step 3: monthly import, run by GitHub in `.github/workflows/import.yml`. **Not yet run on GitHub.** Deploying after an import waits for step 5b
 - [x] Step 4: Fastify API: search, artist and release details, route between two artists. See `src/api.ts`
 - [x] Step 5a: Vue site in `web/`: map, Connect and Explore. The prototype's Stories tab is left out until there are real stories
 - [ ] Step 5b: put it online
@@ -42,6 +42,10 @@ Node 22.18+ runs the TypeScript directly, so there is no build step. Use only er
 - Reissues on other labels wait for step 6. rumahsakit's 1997 debut is out of this version.
 - Prototype credits that Discogs lacks are kept with `source = 'manual'` and `verified = false`.
 - Each load rebuilds every table, so manual fixes belong in `db/manual.sql`, never in the database itself.
+
+- The data comes from the monthly dumps, not the Discogs API: the API terms forbid showing data more than six hours old.
+- Releases where Aksara only had another role, such as distributor, are included and labelled with it.
+- Band members come from the artists dump. They are shown on artist pages but are not links for the route finder.
 
 ## Open questions
 

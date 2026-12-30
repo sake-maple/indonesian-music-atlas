@@ -1,16 +1,18 @@
--- Every load rebuilds these tables from out/releases.jsonl and db/manual.sql.
+-- Every load rebuilds these tables from data/ and db/manual.sql.
 -- Edits made directly in the database are lost: put them in db/manual.sql.
 create extension if not exists pg_trgm;
 
 drop view if exists albums, links, visible_releases;
-drop table if exists credits, artist_aliases, release_labels, releases, labels, artists;
+drop table if exists source, members, release_companies, credits, artist_aliases, release_labels, releases, labels, artists;
 
 create table artists (
   id   integer primary key check (id > 0),  -- Discogs ID
   name text not null,                       -- Discogs profile name, including any "(8)"
   display_name text not null generated always as (regexp_replace(name, '\s\(\d+\)$', '')) stored,
   -- foreign: releases by only these artists are hidden. placeholder: not a real artist, such as "Various".
-  flag text check (flag in ('foreign', 'placeholder'))
+  flag text check (flag in ('foreign', 'placeholder')),
+  is_band boolean not null default false,   -- Discogs lists members
+  in_band boolean not null default false    -- Discogs lists this artist as a member somewhere
 );
 create index on artists using gin (display_name gin_trgm_ops);
 
@@ -19,6 +21,14 @@ create table artist_aliases (
   alias_id  integer primary key references artists,
   artist_id integer not null references artists,
   check (alias_id <> artist_id)
+);
+
+-- Current and past members. A member without a credit in the atlas is not in artists.
+create table members (
+  band_id   integer not null references artists,
+  member_id integer not null,
+  name      text not null,
+  primary key (band_id, member_id)
 );
 
 create table labels (
@@ -43,6 +53,16 @@ create table release_labels (
   catalog_number text not null,
   primary key (release_id, label_id, catalog_number)
 );
+
+-- Aksara's other roles, such as "Distributed By" on another label's release.
+create table release_companies (
+  release_id integer not null references releases,
+  label_id   integer not null references labels,
+  role       text not null,
+  primary key (release_id, label_id, role)
+);
+
+create table source (month text not null);  -- the dump in use, such as 2026-12
 
 create table credits (
   id          integer generated always as identity primary key,

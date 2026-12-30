@@ -2,44 +2,28 @@
 
 Maps how Indonesian bands, records and people connect, built on Discogs data. The first version covers Aksara Records only. The goal is the whole Indonesian music scene.
 
-## The importer
+## Monthly import
 
-Streams the monthly [Discogs data dump](https://data.discogs.com/) and keeps only the releases on one label. By default that is [Aksara Records](https://www.discogs.com/label/180441-Aksara-Records), Discogs label 180441.
+GitHub runs [`import.yml`](.github/workflows/import.yml) on the 3rd of each month, and again on the 6th, 9th and 12th in case the dump is late or a run fails. It reads the [Discogs data dumps](https://data.discogs.com/) while they download, keeps the releases on [Aksara Records](https://www.discogs.com/label/180441-Aksara-Records) or where Aksara had another role such as distributor, and compares them with last month.
 
-This is step 1 of the atlas. It answers one question: is the real data good enough to replace the prototype's hand-collected credits?
+- **Nothing unusual:** it commits the new data to `main`.
+- **Something to check:** it opens a pull request with a report. This covers new acts, possible duplicate people, credits or releases that disappeared, and manual credits that Discogs now has. Merge it to accept the data.
+- **A failed run** changes nothing, and GitHub emails you.
 
-## Run it
+One setting is needed: in the GitHub repo, **Settings > Actions > General > Allow GitHub Actions to create and approve pull requests**. To run it by hand, use **Actions > Monthly import > Run workflow**.
 
-You need Node.js 22.18 or newer. There is no build step.
+On your own computer:
 
 ```sh
 npm install
-npm test
+npm run import -- 2027-01
+npm run db:load
+npm run db:report
 ```
 
-**Option A: keep the dump.** Best if you will run this more than once. The December 2026 file is 11.4 GB. If the download breaks, run the same `curl` command again and `-C -` resumes it.
+The import reads about 12 GB but stores almost nothing. If you already have the files, add `--releases <file> --artists <file>`. The report compares the loaded data with the last commit.
 
-```sh
-mkdir -p dumps
-curl -fL -C - -o dumps/releases.xml.gz 'https://data.discogs.com/?download=data%2F2026%2Fdiscogs_20261201_releases.xml.gz'
-npm run extract -- --input dumps/releases.xml.gz
-```
-
-**Option B: read it while it downloads.** Uses almost no disk space, but every run downloads everything again.
-
-```sh
-curl -fL 'https://data.discogs.com/?download=data%2F2026%2Fdiscogs_20261201_releases.xml.gz' | npm run extract -- --input -
-```
-
-For a later month, change both dates in the address. With option A, also move or delete the old file first, or `curl` will try to resume from it.
-
-Then compare the result with the prototype:
-
-```sh
-npm run compare
-```
-
-For each record it lists the credits Discogs confirms, the ones Discogs doesn't have, and people the prototype missed.
+The results are in Git: `data/releases.jsonl`, `data/artists.jsonl` (band members) and `data/source.json` (the month).
 
 ## Load it into PostgreSQL
 
@@ -49,13 +33,13 @@ You need PostgreSQL 18 running locally, with `psql` on your `PATH`. Create the d
 createdb indonesian_music_atlas
 ```
 
-Then, after each extract:
+Then, after each import or `git pull`:
 
 ```sh
 npm run db:load
 ```
 
-This rebuilds every table from `out/releases.jsonl`, then applies the hand-made fixes in `db/manual.sql`. It is one transaction, so a failed load changes nothing. **Edits made directly in the database are lost on the next load.** Put them in `db/manual.sql`.
+This rebuilds every table from `data/`, then applies the hand-made fixes in `db/manual.sql`. It is one transaction, so a failed load changes nothing. **Edits made directly in the database are lost on the next load.** Put them in `db/manual.sql`.
 
 ## Run the site
 
@@ -82,21 +66,13 @@ Then open http://localhost:5173. `npm run web:build` makes the production files 
 
 IDs are Discogs IDs. Hidden releases return 404. In a route, `nextVerified` is false when the link to the next step is an unverified credit.
 
-`npm test` also needs PostgreSQL running. It creates and removes its own `indonesian_music_atlas_test` database.
+`npm test` also needs PostgreSQL running and `psql` on your `PATH`. It creates and removes its own test databases.
 
-## Options
+## Other labels
 
-| Option | Default | Meaning |
-| --- | --- | --- |
-| `--input` | required | A `.xml.gz` or `.xml` file, or `-` for standard input (gzip) |
-| `--label-id` | `180441` | Discogs label ID. Repeat it for several labels |
-| `--out` | `out` | Folder for the results |
-| `--checksum` | none | SHA-256 from that month's `CHECKSUM.txt`. A mismatch writes nothing |
+`npm run extract -- --input releases.xml.gz --label-id 180441` reads a downloaded dump for any label and writes `releases.jsonl` and `summary.json` to `out/`. Repeat `--label-id` for several labels. `--out` changes the folder, and `--checksum` checks the file's SHA-256.
 
-## Output
-
-- `out/releases.jsonl`: one release per line, sorted by ID
-- `out/summary.json`: counts, time, peak memory, the dump's SHA-256 and any records that could not be read
+`npm run compare` checks the prototype's credits against `data/`.
 
 ## How it works
 
@@ -104,7 +80,7 @@ IDs are Discogs IDs. Hidden releases return 404. In a route, `nextVerified` is f
 .xml.gz -> SHA-256 -> gunzip -> split on </release> -> byte search for the label ID -> parse XML -> check label -> JSONL
 ```
 
-**Search before parsing.** Nearly all of the dump is irrelevant, so the importer cuts it into records as raw bytes and only parses the ones containing `id="180441"`. That search can hit an unrelated ID, so the parsed label is checked again.
+**Search before parsing.** Nearly all of the dump is irrelevant, so the importer cuts it into records as raw bytes and only parses the ones containing the label's ID. That search can hit an unrelated ID, so the parsed label is checked again.
 
 **Memory doesn't grow with the file.** Only the current chunk and the matching releases are held.
 
@@ -121,12 +97,12 @@ IDs are Discogs IDs. Hidden releases return 404. In a route, `nextVerified` is f
 | 200,000 | 0.6 GB | 1.5 s | 146 MB |
 | 1,000,000 | 3.1 GB | 7.5 s | 146 MB |
 
-Real dumps add decompression and disk time. Replace this table with your own numbers from `out/summary.json`.
+The real December 2026 dump has 19.7 million releases (63 GB of XML, 11.4 GB zipped). Reading it from disk took 80 seconds and 183 MB of memory on an Apple M2.
 
 ## Known limits
 
-- The label filter also keeps foreign albums that Aksara released locally, such as The Whitest Boy Alive's *Dreams*. The atlas has to decide whether to show them.
+- Foreign albums that Aksara released locally, such as The Whitest Boy Alive's *Dreams*, are imported but hidden. The list of foreign acts in `db/manual.sql` is kept by hand.
 - Reissues on other labels, such as the Demajors LPs, are not included.
-- Band membership is not in the releases dump. It is in the artists dump, which a later step will read.
+- Band members come from the artists dump. They are listed on artist pages, but the route finder does not use them.
 
 Uses Discogs data but is not affiliated with, sponsored or endorsed by Discogs.

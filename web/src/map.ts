@@ -6,8 +6,8 @@ import type { Edge, Graph, Node } from './graph.ts';
 
 interface Dot extends SimulationNodeDatum { n: Node; r: number; x: number; y: number; sx: number; sy: number; label: string }
 type Box = [number, number, number, number, string];
-const RADIUS = { record: 24, act: 13, person: 7 };
-const RANK = { record: 1, act: 2, person: 3 };
+const RADIUS = { record: 24, band: 13, act: 13, person: 7 };
+const RANK = { record: 1, band: 2, act: 2, person: 3 };
 
 export function createMap(el: SVGSVGElement, graph: Graph, onOpen: (n: Node) => void) {
   let hot = new Set<string>(), hotEdges = new Set<string>(), showAll = false, first = true, queued = 0;
@@ -38,7 +38,7 @@ export function createMap(el: SVGSVGElement, graph: Graph, onOpen: (n: Node) => 
       for (const r of [20, 17, 14]) circle(r, 'none').attr('stroke', '#4a3a37').attr('stroke-width', 0.8);
       circle(11, '#fff');
       sym.append('text').attr('class', 'yr').attr('dy', 3).text(d.n.year ?? '');
-    } else circle(d.r, d.n.type === 'act' ? '#fff' : '#ffb7a8');
+    } else circle(d.r, d.n.type === 'person' ? '#ffb7a8' : '#fff');
     circle(d.r + 4, 'none').attr('class', 'ring');
     g.append('text').attr('class', 'lab').text(d.label);
   });

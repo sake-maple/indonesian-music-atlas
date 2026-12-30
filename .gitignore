@@ -4,3 +4,4 @@ dumps/
 *.xml.gz
 .claude/
 dist/
+.env

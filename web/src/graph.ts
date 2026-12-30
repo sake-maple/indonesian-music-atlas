@@ -1,12 +1,15 @@
 export interface Album { id: number; title: string; year: number | null; compilation: boolean; versions: number[] }
 export interface Link { artistId: number; name: string; albumId: number; main: boolean; track: boolean; roles: string[]; verified: boolean }
+/** band: Discogs lists members. inBand: Discogs lists this artist as a member of a band. */
+export interface Band { id: number; band: boolean; inBand: boolean }
+export interface GraphData { month: string | null; albums: Album[]; links: Link[]; bands: Band[] }
 export interface Step { type: 'artist' | 'release'; id: number; name: string; year: number | null }
 export interface Credit { artistId?: number | null; name?: string; creditedAs: string; kind: 'main' | 'track' | 'credit'; role: string | null; roleDetail: string | null; tracks: string | null; verified: boolean }
-export interface ArtistDetail { id: number; name: string; otherProfiles: string[]; releases: { id: number; title: string; year: number | null; credits: Credit[] }[] }
-export interface ReleaseDetail { id: number; title: string; year: number | null; formats: string[]; labels: { name: string; catalogNumber: string }[]; credits: Credit[]; versions: { id: number; year: number | null; formats: string[] }[] }
+export interface ArtistDetail { id: number; name: string; otherProfiles: string[]; members: { id: number | null; name: string }[]; memberOf: { id: number; name: string }[]; releases: { id: number; title: string; year: number | null; credits: Credit[] }[] }
+export interface ReleaseDetail { id: number; title: string; year: number | null; formats: string[]; labels: { name: string; catalogNumber: string }[]; companies: { name: string; role: string }[]; credits: Credit[]; versions: { id: number; year: number | null; formats: string[] }[] }
 
 /** Artists and albums have separate Discogs IDs that can clash, so map keys carry the type. */
-export interface Node { key: string; type: 'record' | 'act' | 'person'; id: number; name: string; year: number | null; links: Edge[]; minor: boolean }
+export interface Node { key: string; type: 'record' | 'band' | 'act' | 'person'; id: number; name: string; year: number | null; links: Edge[]; minor: boolean }
 export interface Edge { key: string; artist: Node; album: Node; link: Link }
 export interface Graph { nodes: Node[]; edges: Edge[]; byKey: Map<string, Node>; edgeByKey: Map<string, Edge>; albumOf: Map<number, number> }
 
@@ -16,7 +19,8 @@ export async function get<T>(path: string): Promise<T> {
   return res.json() as Promise<T>;
 }
 
-export function buildGraph(data: { albums: Album[]; links: Link[] }): Graph {
+export function buildGraph(data: GraphData): Graph {
+  const bands = new Map(data.bands.map((b) => [b.id, b]));
   const byKey = new Map<string, Node>();
   const albumOf = new Map<number, number>();
   for (const a of data.albums) {
@@ -27,7 +31,10 @@ export function buildGraph(data: { albums: Album[]; links: Link[] }): Graph {
     const key = `a${link.artistId}`;
     const artist = byKey.get(key) ?? { key, type: 'person', id: link.artistId, name: link.name, year: null, links: [], minor: false };
     byKey.set(key, artist);
-    if (link.main || link.track) artist.type = 'act';
+    // A band member who performs one track is still a person. A solo artist with a record is an act.
+    const known = bands.get(link.artistId);
+    if (known?.band) artist.type = 'band';
+    else if (link.main || (link.track && !known?.inBand)) artist.type = 'act';
     const edge = { key: `${key}-r${link.albumId}`, artist, album: byKey.get(`r${link.albumId}`)!, link };
     edge.artist.links.push(edge);
     edge.album.links.push(edge);

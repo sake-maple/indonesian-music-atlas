@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
-import { buildGraph, get, phrase, roles, type Album, type ArtistDetail, type Credit, type Graph, type Link, type Node, type ReleaseDetail, type Step } from './graph.ts';
+import { buildGraph, get, phrase, roles, type ArtistDetail, type Credit, type Graph, type GraphData, type Node, type ReleaseDetail, type Step } from './graph.ts';
 import { createMap } from './map.ts';
 
 // The address holds the page's state, so links can be shared and the back button works.
@@ -76,8 +76,8 @@ const sentences = computed(() => {
 });
 
 const byName = (a: Node, b: Node) => a.name.localeCompare(b.name);
-const choices = computed(() => (['act', 'person'] as const).map((type) => ({
-  label: type === 'act' ? 'Bands and acts' : 'People', nodes: (graph.value?.nodes ?? []).filter((n) => n.type === type).sort(byName),
+const choices = computed(() => [{ label: 'Bands', type: 'band' }, { label: 'Other acts', type: 'act' }, { label: 'People', type: 'person' }].map(({ label, type }) => ({
+  label, nodes: (graph.value?.nodes ?? []).filter((n) => n.type === type).sort(byName),
 })));
 
 const people = computed(() => {
@@ -114,7 +114,7 @@ watch(q, (text) => {
     } catch { if (q.value === text) found.value = []; }
   }, 150);
 });
-const KIND = { record: 'Record', act: 'Act', person: 'Person' };
+const KIND = { record: 'Record', band: 'Band', act: 'Act', person: 'Person' };
 const hits = computed(() => {
   const g = graph.value;
   if (!g) return [];
@@ -122,12 +122,15 @@ const hits = computed(() => {
   return g.nodes.filter((n) => n.type !== 'record').sort((a, b) => b.links.length - a.links.length).slice(0, 8);
 });
 
+const month = ref('');
 const showAll = ref(false);
 watch(showAll, (all) => map?.setShowAll(all));
 
 onMounted(async () => {
   try {
-    graph.value = buildGraph(await get<{ albums: Album[]; links: Link[] }>('/graph'));
+    const data = await get<GraphData>('/graph');
+    if (data.month) month.value = new Date(`${data.month}-01T00:00:00Z`).toLocaleDateString('en', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+    graph.value = buildGraph(data);
   } catch (e) { failed.value = e instanceof Error ? e.message : String(e); return; }
   await nextTick();
   if (!svg.value) return; // the page was closed while loading
@@ -203,6 +206,12 @@ onMounted(async () => {
           <template v-if="artist.otherProfiles.length">Also credited as {{ artist.otherProfiles.join(', ') }} · </template>
           <a :href="`https://www.discogs.com/artist/${artist.id}`" target="_blank" rel="noopener">Open on Discogs</a>
         </p>
+        <p v-if="artist.members.length">Members, current and past:
+          <template v-for="(m, i) in artist.members" :key="m.name">{{ i ? ', ' : '' }}<a v-if="m.id" class="name" :href="`#/artist/${m.id}`">{{ m.name }}</a><template v-else>{{ m.name }}</template></template>
+        </p>
+        <p v-if="artist.memberOf.length">Current or past member of
+          <template v-for="(b, i) in artist.memberOf" :key="b.id">{{ i ? ', ' : '' }}<a class="name" :href="`#/artist/${b.id}`">{{ b.name }}</a></template>
+        </p>
         <div class="row">
           <a class="go" :href="routeLink(artist.id, to === artist.id ? from : to)">Start route here</a>
           <a class="go alt" :href="routeLink(from === artist.id ? to : from, artist.id)">End route here</a>
@@ -218,7 +227,7 @@ onMounted(async () => {
       <section v-if="release">
         <h2>{{ release.title }}</h2>
         <p class="small">
-          {{ [release.year, release.labels.map((l) => `${l.name} ${l.catalogNumber}`).join(', '), release.formats.join(' + ')].filter(Boolean).join(' · ') }} ·
+          {{ [release.year, release.labels.map((l) => l.catalogNumber === 'none' ? l.name : `${l.name} ${l.catalogNumber}`).join(', '), release.formats.join(' + '), release.companies.map((c) => `${c.role} ${c.name}`).join(', ')].filter(Boolean).join(' · ') }} ·
           <a :href="`https://www.discogs.com/release/${release.id}`" target="_blank" rel="noopener">Open on Discogs</a>
         </p>
         <p v-if="release.versions.length" class="small">Other versions:
@@ -241,7 +250,7 @@ onMounted(async () => {
     </template>
 
     <p class="small">
-      Credits come from <a href="https://www.discogs.com/" target="_blank" rel="noopener">Discogs</a>, December 2026, plus a few unverified ones added by hand. Not complete.
+      Credits come from <a href="https://www.discogs.com/" target="_blank" rel="noopener">Discogs</a><template v-if="month">, {{ month }}</template>, plus a few unverified ones added by hand. Not complete.
       Not affiliated with, sponsored or endorsed by Discogs or Aksara Records.
     </p>
   </main>

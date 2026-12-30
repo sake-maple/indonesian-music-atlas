@@ -22,6 +22,8 @@ export interface Release {
   released: string | null;
   country: string | null;
   labels: { labelId: number; name: string; catalogNumber: string }[];
+  /** Other roles, such as "Distributed By". */
+  companies: { labelId: number; name: string; role: string }[];
   formats: string[];
   genres: string[];
   styles: string[];
@@ -29,6 +31,14 @@ export interface Release {
   credits: Credit[];
   tracks: Track[];
   dataQuality: string | null;
+}
+
+export interface Artist {
+  id: number;
+  name: string;
+  /** Current and past. Empty for people, and for bands without a member list. */
+  members: { id: number; name: string }[];
+  groups: { id: number; name: string }[];
 }
 
 interface El { name: string; attrs: Record<string, string>; kids: El[]; text: string }
@@ -80,10 +90,17 @@ const credits = (owner: El, position: string | null): Credit[] =>
   kids(owner, 'extraartists', 'artist').flatMap((a) =>
     splitRoles(text(a, 'role') ?? '').map((r) => ({ ...artistRef(a), ...r, tracks: position ?? text(a, 'tracks') })));
 
+// XML forbids these control characters, but user-entered notes can contain them.
+const clean = (raw: Buffer, from: string) => raw.toString('utf8', raw.indexOf(from)).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, '');
+
+export function parseArtist(raw: Buffer): Artist {
+  const a = toTree(clean(raw, '<artist>'));
+  const list = (name: string) => kids(a, name, 'name').map((n) => ({ id: Number(n.attrs.id), name: n.text.trim() }));
+  return { id: Number(text(a, 'id')), name: text(a, 'name') ?? '', members: list('members'), groups: list('groups') };
+}
+
 export function parseRelease(raw: Buffer): Release {
-  // XML forbids these control characters, but user-entered notes can contain them.
-  const xml = raw.toString('utf8', raw.indexOf('<release ')).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, '');
-  const r = toTree(xml);
+  const r = toTree(clean(raw, '<release '));
   const tracks: Track[] = [];
   const trackCredits: Credit[] = [];
   const walk = (t: El) => {
@@ -104,6 +121,7 @@ export function parseRelease(raw: Buffer): Release {
     released,
     country: text(r, 'country'),
     labels: kids(r, 'labels', 'label').map((l) => ({ labelId: Number(l.attrs.id), name: l.attrs.name ?? '', catalogNumber: l.attrs.catno ?? '' })),
+    companies: kids(r, 'companies', 'company').map((c) => ({ labelId: Number(text(c, 'id') ?? 0), name: text(c, 'name') ?? '', role: text(c, 'entity_type_name') ?? '' })),
     formats: kids(r, 'formats', 'format').map((f) => [f.attrs.name, ...kids(f, 'descriptions', 'description').map((d) => d.text.trim())].filter(Boolean).join(', ')),
     genres: kids(r, 'genres', 'genre').map((g) => g.text.trim()),
     styles: kids(r, 'styles', 'style').map((s) => s.text.trim()),

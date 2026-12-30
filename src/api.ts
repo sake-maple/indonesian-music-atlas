@@ -36,13 +36,21 @@ select a.id, a.display_name as name,
   (select json_agg(x order by x.year, x.title, x.id) from (
     select r.id, r.master_id as "masterId", r.title, r.year, json_agg(json_build_object(${CREDIT}) order by c.id) as credits
     from credits c join profiles p on p.id = c.artist_id join visible_releases r on r.id = c.release_id
-    group by r.id, r.master_id, r.title, r.year) x) as releases
+    group by r.id, r.master_id, r.title, r.year) x) as releases,
+  (select coalesce(json_agg(json_build_object('id', case when m.id in (select artist_id from links) then m.id end, 'name', m.name) order by m.name), '[]') from (
+    select distinct on (coalesce(al.artist_id, b.member_id)) coalesce(al.artist_id, b.member_id) as id, coalesce(x.display_name, regexp_replace(b.name, '\\s\\(\\d+\\)$', '')) as name
+    from members b join profiles p on p.id = b.band_id
+    left join artist_aliases al on al.alias_id = b.member_id left join artists x on x.id = coalesce(al.artist_id, b.member_id)) m) as members,
+  (select coalesce(json_agg(json_build_object('id', b.id, 'name', b.display_name) order by b.display_name), '[]') from artists b
+   where b.id in (select band_id from members where member_id in (select id from profiles)) and b.id in (select artist_id from links)) as "memberOf"
 from artists a join me using (id) where a.id in (select artist_id from links)`;
 
 const RELEASE = `
 select r.id, r.master_id as "masterId", r.title, r.year, r.released, r.country, r.formats,
   (select json_agg(json_build_object('id', l.id, 'name', l.name, 'catalogNumber', rl.catalog_number) order by l.id, rl.catalog_number)
    from release_labels rl join labels l on l.id = rl.label_id where rl.release_id = r.id) as labels,
+  (select coalesce(json_agg(json_build_object('name', l.name, 'role', rc.role) order by rc.role), '[]')
+   from release_companies rc join labels l on l.id = rc.label_id where rc.release_id = r.id) as companies,
   (select coalesce(json_agg(json_build_object('artistId', a.id, 'name', coalesce(a.display_name, c.credited_as), ${CREDIT}) order by c.id), '[]')
    from credits c left join artist_aliases al on al.alias_id = c.artist_id
    left join artists a on a.id = coalesce(al.artist_id, c.artist_id) and a.flag is distinct from 'placeholder'
@@ -96,6 +104,12 @@ left join artist_aliases x on x.alias_id = c.artist_id
 join artists a on a.id = coalesce(x.artist_id, c.artist_id) and a.flag is distinct from 'placeholder'
 group by a.id, al.album_id order by a.id, al.album_id`;
 
+// What Discogs says about each artist on the map, with duplicate profiles merged.
+const GRAPH_BANDS = `
+select coalesce(al.artist_id, a.id) as id, bool_or(a.is_band) as band, bool_or(a.in_band) as "inBand"
+from artists a left join artist_aliases al on al.alias_id = a.id
+where (a.is_band or a.in_band) and coalesce(al.artist_id, a.id) in (select artist_id from links) group by 1 order by 1`;
+
 export function buildApi(db: Pool, opts: FastifyServerOptions = {}) {
   const app = Fastify(opts);
 
@@ -111,8 +125,8 @@ export function buildApi(db: Pool, opts: FastifyServerOptions = {}) {
   }
 
   app.get('/graph', async () => {
-    const [albums, links] = await Promise.all([db.query(GRAPH_ALBUMS), db.query(GRAPH_LINKS)]);
-    return { albums: albums.rows, links: links.rows };
+    const [albums, links, bands, source] = await Promise.all([GRAPH_ALBUMS, GRAPH_LINKS, GRAPH_BANDS, 'select month from source'].map((sql) => db.query(sql)));
+    return { month: source!.rows[0]?.month ?? null, albums: albums!.rows, links: links!.rows, bands: bands!.rows };
   });
 
   // An empty list means the two are not connected.

@@ -20,9 +20,14 @@ before(async () => {
     insert into artists (id, name, flag) values (1,'Ana (8)',null),(2,'Budi Narottama',null),(3,'Citra',null),(4,'Dewi',null),(5,'Eko',null),
       (6,'Citra Lama',null),(7,'Foreign Act','foreign'),(8,'Various','placeholder'),(9,'Hidden Guest',null);
     insert into artist_aliases values (6,3);
-    insert into labels values (1,'Label');
+    insert into labels values (1,'Label'),(2,'Aksara');
+    insert into source values ('2026-12');
+    update artists set is_band = true where id = 1;
+    update artists set in_band = true where id = 3;
+    insert into members values (1,6,'Citra Lama'),(1,3,'Citra'),(1,77,'Not Credited (2)');
     insert into releases (id, master_id, title, formats) values (1,10,'Satu','{CD}'),(2,null,'Dua','{CD}'),(3,null,'Tiga','{CD}'),(4,null,'Empat','{CD}'),(5,null,'Lima','{CD}'),(6,10,'Satu','{Cassette}');
     insert into release_labels select id, 1, 'AK' from releases;
+    insert into release_companies values (3,2,'Distributed By');
     insert into credits (release_id, artist_id, credited_as, kind, role, verified) values
       (1,1,'Ana','main',null,true),(1,2,'Budi N.','credit','Drums',true),
       (2,8,'Various','main',null,true),(2,2,'Budi','track',null,true),(2,3,'Citra','credit',null,false),
@@ -54,6 +59,13 @@ test('artist details merge duplicate profiles', async () => {
   assert.deepEqual([body.id, body.name, body.otherProfiles, body.releases.map((r: any) => r.id)], [3, 'Citra', ['Citra Lama'], [2, 3]]);
   assert.equal(body.releases[0].credits[0].verified, false);
   assert.deepEqual((await get('/artists/1')).body.releases.map((r: any) => r.id), [1]);
+});
+
+test('band members link both ways, once per person', async () => {
+  assert.deepEqual((await get('/artists/1')).body.members, [{ id: 3, name: 'Citra' }, { id: null, name: 'Not Credited' }]);
+  assert.deepEqual((await get('/artists/3')).body.memberOf, [{ id: 1, name: 'Ana' }]);
+  assert.deepEqual((await get('/graph')).body.bands, [{ id: 1, band: true, inBand: false }, { id: 3, band: false, inBand: true }]);
+  assert.deepEqual((await get('/releases/3')).body.companies, [{ name: 'Aksara', role: 'Distributed By' }]);
 });
 
 test('release details list credits and other versions', async () => {
