@@ -72,7 +72,7 @@ h2{font-size:22px;line-height:1.15;margin:8px 0 10px;font-weight:800;overflow-wr
 .eras [aria-current]{color:var(--ink)}
 .small{font-size:14px;color:var(--soft)}
 .small a{color:inherit;font-weight:600}
-.about h2:not(:first-child){margin-top:24px}
+.about h2:not(:first-child),.story h2:not(:first-child){margin-top:24px}
 .unsure-tag{font-size:13px;font-weight:600;color:var(--accent);white-space:nowrap}
 .versions ul{margin:6px 0 12px;padding-left:18px}
 .versions summary{cursor:pointer;min-height:32px}

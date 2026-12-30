@@ -2,12 +2,13 @@
 import { computed, onMounted, reactive, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { buildGraph, get, listen, phrase, roles, type ArtistDetail, type Credit, type Graph, type Group, type Hit, type MapData, type Pair, type ReleaseDetail, type Route, type Start, type Step } from './graph.ts';
 import { createMap } from './map.ts';
+import { keys, parts, stories } from './stories.ts';
 import { createWhole } from './whole.ts';
 import type { Whole } from '../../src/whole.ts';
 
 // The address holds the page's state, so links can be shared and the back button works.
 //   #/explore (the opening page)   #/route/<from>/<to>[/all]   #/artist/<id>   #/release/<id>   #/map
-//   #/era/<decade or unknown>   #/genre/<name>   #/style/<name>   #/label/<id>   #/duplicates   #/about
+//   #/era/<decade or unknown>   #/genre/<name>   #/style/<name>   #/label/<id>   #/duplicates   #/about   #/stories   #/story/<slug>
 const START = '#/route/3675544/2544090'; // Fariz RM to Senyawa
 const parse = () => {
   const [, page = '', a, b, all] = (location.hash || '#/explore').split('/');
@@ -43,6 +44,9 @@ const pairs = shallowRef<Pair[]>();
 const chosenGroup = shallowRef<Group>(); // the decade, genre, style or label being looked at
 const opened = shallowRef<string[]>([]); // the last few clicked, oldest first. The map shows these and everything next to them
 const problem = ref('');
+const story = computed(() => (at.value.page === 'story' ? stories.find((s) => s.slug === at.value.name) : undefined));
+const telling = computed(() => ['stories', 'story'].includes(at.value.page));
+const onStoryMap = (p: { type: string; id: number }) => !!graph.value && (p.type === 'release' ? graph.value.albumOf.has(p.id) : graph.value.byKey.has(`a${p.id}`));
 
 let latest = 0;
 async function load() {
@@ -64,6 +68,7 @@ async function load() {
     if (page === 'artist') { const [artist, map] = await Promise.all([get<ArtistDetail>(`/artists/${id}`), near()]); next = { artist, map }; names.set(artist.id, artist.name); }
     if (page === 'release') { const [release, map] = await Promise.all([get<ReleaseDetail>(`/releases/${id}`), near()]); next = { release, map }; }
     if (page === 'duplicates') next = await get<{ pairs: Pair[] }>('/duplicates');
+    if (page === 'story') { if (!story.value) throw new Error('That is not in the atlas.'); next = { map: await get<MapData>(`/map?only=${keys(story.value)}`) }; }
     if (page === 'map') whole.value ??= await get<Whole>('/whole');
     if (['era', 'genre', 'style', 'label'].includes(page)) { const group = await get<Group>(`/group?kind=${page}&name=${encodeURIComponent(name)}&id=${id || 0}`); next = { group, map: group.map }; }
   } catch (e) { error = e instanceof Error ? e.message : String(e); }
@@ -184,7 +189,8 @@ onMounted(() => {
   <main ref="panel" class="panel">
     <nav class="tabs">
       <a :href="from ? routeLink(from, to) : START" :aria-current="connecting ? 'page' : undefined">Connect</a>
-      <a href="#/explore" :aria-current="connecting || at.page === 'about' ? undefined : 'page'">Explore</a>
+      <a href="#/explore" :aria-current="connecting || telling || at.page === 'about' ? undefined : 'page'">Explore</a>
+      <a href="#/stories" :aria-current="telling ? 'page' : undefined">Stories</a>
     </nav>
 
     <p v-if="failed" role="alert">{{ failed }}</p>
@@ -228,6 +234,18 @@ onMounted(() => {
       </div>
     </template>
 
+    <article v-else-if="telling" class="story">
+      <p v-if="problem" role="alert">{{ problem }}</p>
+      <template v-if="story">
+        <h2>{{ story.title }}</h2>
+        <p v-for="(text, i) in story.text" :key="i"><template v-for="(p, j) in parts(text)" :key="j"><a v-if="p.id && onStoryMap(p)" class="name" :href="link(p)">{{ p.text }}</a><template v-else>{{ p.text }}</template></template></p>
+        <h2>More stories</h2>
+      </template>
+      <ul class="rows">
+        <li v-for="s in stories.filter((s) => s !== story)" :key="s.slug"><a :href="`#/story/${s.slug}`">{{ s.title }}</a><span class="small">{{ s.summary }}</span></li>
+      </ul>
+    </article>
+
     <section v-else-if="at.page === 'about'" class="about">
       <h2>About the atlas</h2>
       <p>Bands share members, singers guest on each other's records, and the same producers and players turn up everywhere. This atlas draws those links for Indonesian music, from 1920s recordings to today: over 13,000 acts on one map.</p>
@@ -236,6 +254,7 @@ onMounted(() => {
       <ul class="rows">
         <li><a href="#/explore">Explore</a><span class="small">Start from an act, decade or genre, and grow the map by clicking.</span></li>
         <li><a :href="from ? routeLink(from, to) : START">Connect</a><span class="small">Pick two names and see the records and people between them.</span></li>
+        <li><a href="#/stories">Stories</a><span class="small">Short tales of who worked with whom, drawn on the map.</span></li>
         <li><a href="#/map">Whole map</a><span class="small">Every act at once.</span></li>
       </ul>
       <h2>How it's made</h2>
