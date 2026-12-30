@@ -43,6 +43,7 @@ before(async () => {
       (2,8,'Various','main',null,true),(2,2,'Budi','track',null,true),(2,3,'Citra','credit',null,false),
       (3,6,'Citra Lama','credit','Vocals',true),(3,4,'Dewi','main',null,true),(3,null,'No Profile','credit','Photography',true),
       (4,8,'Various','main',null,true),(4,5,'Eko','credit','Bass',true)`);
+  await db.query(await readFile(new URL('../db/prepare.sql', import.meta.url), 'utf8'));
 });
 after(async () => {
   await app.close();
@@ -132,8 +133,6 @@ test('the site gets the whole map that the last load saved', async () => {
   await db.query('insert into whole_map (doc) values ($1)', [JSON.stringify(whole(await readMap(db)))]);
   const { acts, connected } = (await get('/whole')).body;
   assert.deepEqual([acts.map((a: any) => a[1]), connected], [['Ana', 'Dewi'], 2]); // main artists only, joined by Citra
-  await db.query('alter table whole_map rename to whole_map_old'); // a database loaded before this existed
-  try { assert.equal((await get('/whole')).status, 503); } finally { await db.query('alter table whole_map_old rename to whole_map'); }
 });
 
 test('opened dots bring their neighbours, with the links between them', async () => {
@@ -157,12 +156,12 @@ test('groups count each album once, with the genres, styles and labels of all it
   for (const q of ['kind=label&id=4', 'kind=label&id=99', 'kind=genre&name=Dangdut', 'kind=era&id=1970']) assert.equal((await get(`/group?${q}`)).status, 404, q);
 });
 
-test('the opening page: decades by earliest version, and acts with three dated records, in the decade of their first', async () => {
+test('the opening page: decades by earliest version, and acts with three dated records, in the decade most are from', async () => {
   await db.query("update releases set year = 1990 where id = 1; update releases set year = 1989 where id = 6; update releases set year = 1995 where id in (2, 3); insert into credits (release_id, artist_id, credited_as, kind) values (2, 1, 'Ana', 'main'), (3, 1, 'Ana', 'main')");
   try {
     const { body } = await get('/start');
     assert.deepEqual([body.month, body.decades, body.genres], ['2026-12', [{ decade: 1980, records: 1 }, { decade: 1990, records: 2 }, { decade: null, records: 1 }], ['Pop', 'Rock']]);
-    assert.deepEqual(body.starts, [{ id: 1, name: 'Ana', decade: 1980 }]);
+    assert.deepEqual(body.starts, [{ id: 1, name: 'Ana', decade: 1990 }]);
     assert.deepEqual(names(body.map.artists), ['Ana']);
     assert.equal((await get('/group?kind=era&id=1980')).body.name, '1980s');
   } finally { await db.query("update releases set year = null; delete from credits where artist_id = 1 and release_id in (2, 3)"); }
@@ -200,21 +199,26 @@ test('the Vercel entry point answers under /api and only lets good answers be ca
 });
 
 // Last, because it changes the data.
-test('a possible duplicate needs more than a shared name, and routes and search stay the same on prepared tables', async () => {
-  const sql = (file: string) => readFile(new URL(`../db/${file}.sql`, import.meta.url), 'utf8');
-  const before = (await get('/route?from=1&to=4')).body.steps;
-  const queries = ['bud', 'Budi Narotama', 'Citra Lama', 'Boedi', 'C. Lama', 'a', '%', '_', '\\'];
-  const results = async () => { const all = []; for (const q of queries) all.push((await get(`/search?q=${encodeURIComponent(q)}`)).body.results); return all; };
+test('a possible duplicate needs more than a shared name', async () => {
   await db.query(`
     insert into artists (id, name) values (20,'Rudi Hartono (2)'),(21,'Rudi Hartono (3)'),(22,'Rudi Hartono (4)');
     insert into releases (id, title, formats) values (20,'Bersama','{CD}'),(22,'Sendiri','{CD}');
-    insert into credits (release_id, artist_id, credited_as, kind, verified) values (20,20,'Rudi','main',true),(20,21,'Rudi','credit',true),(22,22,'Rudi','main',true)`);
-  const found = await results();
-  await db.query(`begin; create temp table not_duplicates (a int, b int) on commit drop; delete from possible_duplicates; ${await sql('prepare')}; ${await sql('duplicates')}; commit`);
+    insert into links values (20,20,true),(21,20,true),(22,22,true);
+    insert into albums values (20,20,false),(22,22,false)`);
+  await db.query(`begin; create temp table not_duplicates (a int, b int) on commit drop; delete from possible_duplicates; ${await readFile(new URL('../db/duplicates.sql', import.meta.url), 'utf8')}; commit`);
   assert.deepEqual((await get('/duplicates')).body.pairs.map((p: any) => [p.a.id, p.b.id, p.reason]), [[20, 21, 'same name, on the same record']]);
-  assert.ok(before.length > 1);
-  assert.deepEqual((await get('/route?from=1&to=4')).body.steps, before);
-  assert.deepEqual(await results(), found);
+});
+
+test('the opening page prefers acts on compilations over acts with more records', async () => {
+  // Three acts with 3, 4 and 5 records from the 1970s. The first two sing on a compilation, the first on two.
+  await db.query(`
+    insert into artists (id, name) values (41,'Dua Kompilasi'),(42,'Satu Kompilasi'),(43,'Tanpa Kompilasi');
+    insert into releases (id, title, year, formats) select 2000 + n, 'Album ' || n, 1975, '{LP}' from generate_series(1, 14) n;
+    insert into albums select id, id, id > 2012 from releases where id > 2000;
+    insert into credits (release_id, artist_id, credited_as, kind) select 2000 + n, case when n <= 3 then 41 when n <= 7 then 42 else 43 end, '', 'main' from generate_series(1, 12) n;
+    insert into credits (release_id, artist_id, credited_as, kind) values (2013, 41, '', 'track'), (2014, 41, '', 'track'), (2013, 42, '', 'track');
+    insert into links select distinct artist_id, release_id, true from credits where release_id > 2000`);
+  assert.deepEqual((await get('/start')).body.starts.map((a: any) => a.name), ['Dua Kompilasi', 'Satu Kompilasi']);
 });
 
 test('the map of an act with many records shows 40 of them, and the panel all', async () => {
@@ -222,7 +226,7 @@ test('the map of an act with many records shows 40 of them, and the panel all', 
     insert into releases (id, title, formats) select 1000 + n, 'Volume ' || n, '{LP}' from generate_series(1, 60) n;
     insert into credits (release_id, artist_id, credited_as, kind, verified) select 1000 + n, 30, 'Koes Plus', 'main', true from generate_series(1, 60) n;
     insert into credits (release_id, artist_id, credited_as, kind, verified) values (1060, 1, 'Ana', 'credit', true);
-    insert into links select artist_id, release_id, true from credits where release_id > 1000; insert into albums select id, id, false from releases where id > 1000`);
+    insert into links select artist_id, release_id, true from credits where release_id between 1001 and 1060; insert into albums select id, id, false from releases where id between 1001 and 1060`);
   const { albums, artists } = (await get('/map?open=a30')).body;
   assert.equal(albums.length, 40);
   assert.ok(albums.some((a: any) => a.id === 1060)); // leads to somebody else, so it comes first

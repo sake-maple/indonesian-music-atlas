@@ -17,6 +17,10 @@ export function createMap(el: SVGSVGElement, onOpen: (n: Node) => void) {
   let dots: Dot[] = [], edges: Edge[] = [], dotOf = new Map<string, Dot>();
   let lines = svg.append('g').selectAll<SVGLineElement, Edge>('line'), groups = svg.append('g').selectAll<SVGGElement, Dot>('g'), labels: SVGTextElement[] = [];
 
+  const span = (v: number[]) => Math.max(...v) - Math.min(...v) || 1;
+  /** Leaves space for names and the buttons, less of it when the map is short. */
+  const room = () => { const W = el.clientWidth || 1, H = el.clientHeight || 1; return [W - 2 * Math.min(70, W * 0.17), H - Math.min(160, H * 0.4)] as const; };
+
   /** Lays out this part of the atlas. When growing, dots already on the map stay put and new ones appear around the focus. */
   function place(graph: Graph, grow: boolean) {
     if (graph.nodes.length === dotOf.size && graph.nodes.every((n) => dotOf.has(n.key))) return;
@@ -36,6 +40,11 @@ export function createMap(el: SVGSVGElement, onOpen: (n: Node) => void) {
       .force('x', forceX(start?.x ?? 0).strength(wide ? 0.05 : 0.1)).force('y', forceY(start?.y ?? 0).strength(wide ? 0.14 : 0.06))
       .force('collide', forceCollide<Dot>((d) => (d.n.minor ? d.r + 3 : d.r * 1.4 + 14)))
       .stop().tick(300);
+    // Without links, only the names need room, so fill the shape of the map.
+    if (!edges.length && dots.length > 2) {
+      const wide = span(dots.map((d) => d.x)), high = span(dots.map((d) => d.y)), [W, H] = room(), by = W / H / (wide / high);
+      for (const d of dots) if (by > 1) d.x *= by; else d.y /= by;
+    }
     // New dots slide out from the one that was clicked.
     const source = dotOf.get(focus);
     if (source) for (const d of dots) if (!old.has(d.n.key)) d.from = { x: source.x, y: source.y };
@@ -67,7 +76,7 @@ export function createMap(el: SVGSVGElement, onOpen: (n: Node) => void) {
 
   function draw() {
     queued = 0;
-    const k = Math.max(0.16, Math.min(1.35, view.k)), W = el.clientWidth, boxes: Box[] = [];
+    const k = Math.max(0.16, Math.min(1.35, view.k)), W = el.clientWidth, H = el.clientHeight, boxes: Box[] = [];
     const time = still.matches ? 1 : Math.min(1, (performance.now() - placed) / 600), left = (1 - time) ** 3; // share of the slide still to go
     for (const d of dots) {
       d.sx = view.applyX(d.x + ((d.from?.x ?? d.x) - d.x) * left); d.sy = view.applyY(d.y + ((d.from?.y ?? d.y) - d.y) * left);
@@ -86,7 +95,7 @@ export function createMap(el: SVGSVGElement, onOpen: (n: Node) => void) {
     groups.select('.sym').attr('transform', `scale(${k})`);
 
     // Place the most important labels first, and only where they cover nothing. On the whole map, band names may cover dots.
-    const free = (b: Box, key: string, overDots: boolean) => b[0] > 2 && b[2] < W - 2 && !boxes.some((o) => o[4] !== key && !(overDots && !o[4].endsWith('_')) && b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1]);
+    const free = (b: Box, key: string, overDots: boolean) => b[0] > 2 && b[2] < W - 2 && b[1] > 2 && b[3] < H - 2 && !boxes.some((o) => o[4] !== key && !(overDots && !o[4].endsWith('_')) && b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1]);
     const rank = (d: Dot) => (d.n.key === focus ? -10 : 0) + (hot.has(d.n.key) ? 0 : 10) + RANK[d.n.type] - Math.min(d.n.degree, 50) / 100;
     dots.map((d, i) => [d, labels[i]!] as const).sort((a, b) => rank(a[0]) - rank(b[0])).forEach(([d, text]) => {
       const w = d.label.length * 6.9, r = d.r * k + (hot.has(d.n.key) ? 5 : 0);
@@ -111,10 +120,9 @@ export function createMap(el: SVGSVGElement, onOpen: (n: Node) => void) {
     const inView = dots.filter((d) => (hot.size ? hot.has(d.n.key) : shown(d.n)));
     const W = el.clientWidth, H = el.clientHeight;
     if (!inView.length || !W || !H) return;
-    // Room for names and the buttons, less of it when the map is short.
     const xs = inView.map((d) => d.x), ys = inView.map((d) => d.y);
     const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
-    const k = Math.min(1.5, (W - 2 * Math.min(70, W * 0.17)) / (x1 - x0 || 1), (H - Math.min(160, H * 0.4)) / (y1 - y0 || 1));
+    const k = Math.min(1.5, room()[0] / (x1 - x0 || 1), room()[1] / (y1 - y0 || 1));
     const to = zoomIdentity.translate(W / 2 - (k * (x0 + x1)) / 2, (H - Math.min(60, H * 0.2)) / 2 - (k * (y0 + y1)) / 2).scale(k);
     if (first || still.matches) svg.call(zoomer.transform, to);
     else svg.transition().duration(600).call(zoomer.transform, to);

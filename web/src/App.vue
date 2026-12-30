@@ -317,6 +317,7 @@ onMounted(() => {
       </div>
       <div v-else-if="!found && !artist && !release && !pairs" class="list">
         <h2>Or start with one of these</h2>
+        <p class="small">For each decade, the acts on the most compilations.</p>
         <a v-for="s in start.starts" :key="s.id" :href="`#/artist/${s.id}`"><div>{{ s.name }}</div><span>{{ s.decade }}s</span></a>
       </div>
       <div v-if="found" class="list">

@@ -109,14 +109,10 @@ create table credits (
 create index on credits (release_id);
 create index on credits (artist_id);
 
--- Everything. The site reads this name because it used to leave out foreign releases.
-create view visible_releases as select * from releases;
-
 -- Who is on what, for the route finder: aliases merged, placeholders left out.
 create view links as
 select coalesce(al.artist_id, c.artist_id) as artist_id, c.release_id, bool_or(c.verified) as verified
 from credits c
-join visible_releases r on r.id = c.release_id
 join artists a on a.id = c.artist_id and a.flag is distinct from 'placeholder'
 left join artist_aliases al on al.alias_id = c.artist_id
 group by 1, 2;
@@ -128,4 +124,4 @@ select r.id as release_id,
          order by (select count(*) from credits c where c.release_id = r.id) desc, r.id) as album_id,
        exists (select from credits c join artists a on a.id = c.artist_id
                where c.release_id = r.id and c.kind = 'main' and a.flag = 'placeholder') as compilation
-from visible_releases r;
+from releases r;

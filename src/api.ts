@@ -4,7 +4,7 @@ import type { Pool } from 'pg';
 const id = { type: 'integer', minimum: 1, maximum: 2147483647 } as const;
 const idParams = { type: 'object', required: ['id'], properties: { id } } as const;
 
-// Every query reads visible releases only, and shows duplicate profiles as one person.
+// Every query shows duplicate profiles as one person.
 
 // Discogs files self-released records under "Not On Label", which is not a label to browse.
 const REAL_LABEL = `l.name not like 'Not On Label%'`;
@@ -17,17 +17,8 @@ const KIND = (isBand: string, inBand: string, main: string, track: string) =>
 // Every spelling of everyone, from db/prepare.sql. $1 is the text. Finds what score() below gives 0.4 or more, through the index.
 const NAMES = `select id, name from names
   where name % $1 or $1 <% name or name ilike '%' || replace(replace(replace($1, '\\', '\\\\'), '%', '\\%'), '_', '\\_') || '%'`;
-// ponytail: only for the minutes between a new site and new data. Remove once the whole scene is live.
-const NAMES_BEFORE = `
-  select coalesce(al.artist_id, c.artist_id) as id, n.name
-  from credits c join artists a on a.id = c.artist_id
-  left join artist_aliases al on al.alias_id = c.artist_id,
-  lateral (values (a.display_name), (c.credited_as)) n(name) where a.id in (select artist_id from links) or al.artist_id is not null
-  union
-  select coalesce(al.artist_id, v.artist_id), v.name from name_variations v left join artist_aliases al on al.alias_id = v.artist_id`;
-
-const search = (names: string) => `
-with found as (${names}
+const SEARCH = `
+with found as (${NAMES}
 ), scored as (
   select 'artist' as type, a.id, a.display_name as name, null::smallint as year, max(s.score) as score
   from found n join artists a on a.id = n.id, lateral (select ${score('n.name')}) s(score)
@@ -36,16 +27,14 @@ with found as (${names}
   select 'release', r.id, r.title, r.year, s.score from releases r join albums al on al.album_id = r.id and al.release_id = r.id, lateral (select ${score('r.title')}) s(score)
   union all
   select 'label', l.id, n.name, null, s.score from labels l, lateral (select ${LABEL_NAME}) n(name), lateral (select ${score('n.name')}) s(score)
-  where ${REAL_LABEL} and l.id in (select label_id from release_labels join visible_releases v on v.id = release_id)
+  where ${REAL_LABEL} and l.id in (select label_id from release_labels)
 )
 select s.type, s.id, s.name, s.year, case s.type when 'release' then 'record' when 'label' then 'label' else k.kind end as kind
 from (select * from scored where score >= 0.4 and (type = 'artist' or not $2::boolean) order by score desc, name, id limit 20) s
 left join lateral (
   select ${KIND('bool_or(p.is_band)', 'bool_or(p.in_band)', "bool_or(c.kind = 'main')", "bool_or(c.kind = 'track')")} as kind
   from (select s.id union all select alias_id from artist_aliases where artist_id = s.id) o join artists p on p.id = o.id
-  left join lateral (
-    select c.kind from credits c, lateral (select from visible_releases v where v.id = c.release_id offset 0) -- offset 0: look up each release by its ID
-    where c.artist_id = p.id and c.kind <> 'credit') c on true
+  left join credits c on c.artist_id = p.id and c.kind <> 'credit'
   where s.type = 'artist') k on true
 order by s.score desc, s.name, s.id`;
 
@@ -53,7 +42,7 @@ order by s.score desc, s.name, s.id`;
 const TAGS = `
 select type, null as id, name, null as year, type as kind from (
   select t.type, t.name, count(*) as n, row_number() over (partition by t.type order by count(*) desc, t.name) as place
-  from visible_releases r, lateral (select 'genre' as type, unnest(r.genres) as name union all select 'style', unnest(r.styles)) t
+  from releases r, lateral (select 'genre' as type, unnest(r.genres) as name union all select 'style', unnest(r.styles)) t
   where position(lower($1) in lower(t.name)) > 0 group by 1, 2) x
 where place <= 3 order by type, place`;
 
@@ -78,7 +67,7 @@ select a.id, a.display_name as name,
    from possible_duplicates d join artists o on o.id in (d.a_id, d.b_id) and o.id <> a.id where a.id in (d.a_id, d.b_id)) as "possibleDuplicates",
   (select json_agg(x order by x.year, x.title, x.id) from (
     select r.id, r.master_id as "masterId", (select album_id from albums where release_id = r.id) as "albumId", r.title, r.year, json_agg(json_build_object(${CREDIT}) order by c.id) as credits
-    from credits c join profiles p on p.id = c.artist_id join visible_releases r on r.id = c.release_id
+    from credits c join profiles p on p.id = c.artist_id join releases r on r.id = c.release_id
     group by r.id, r.master_id, r.title, r.year) x) as releases,
   (select coalesce(json_agg(json_build_object('id', case when m.id in (select artist_id from links) then m.id end, 'name', m.name) order by m.name), '[]') from (
     select distinct on (coalesce(al.artist_id, b.member_id)) coalesce(al.artist_id, b.member_id) as id, coalesce(x.display_name, regexp_replace(b.name, '\\s\\(\\d+\\)$', '')) as name
@@ -90,8 +79,8 @@ from artists a join me using (id) where a.id in (select artist_id from links)`;
 
 const RELEASE = `
 select r.id, r.master_id as "masterId", r.title, r.year, r.released, r.country, r.formats,
-  (select coalesce(json_agg(distinct g), '[]') from visible_releases v, unnest(v.genres) g where v.id = r.id or v.master_id = r.master_id) as genres,
-  (select coalesce(json_agg(distinct s), '[]') from visible_releases v, unnest(v.styles) s where v.id = r.id or v.master_id = r.master_id) as styles,
+  (select coalesce(json_agg(distinct g), '[]') from releases v, unnest(v.genres) g where v.id = r.id or v.master_id = r.master_id) as genres,
+  (select coalesce(json_agg(distinct s), '[]') from releases v, unnest(v.styles) s where v.id = r.id or v.master_id = r.master_id) as styles,
   (select json_agg(json_build_object('id', case when ${REAL_LABEL} then l.id end, 'name', case when ${REAL_LABEL} then ${LABEL_NAME} else l.name end, 'catalogNumber', rl.catalog_number) order by l.id, rl.catalog_number)
    from release_labels rl join labels l on l.id = rl.label_id where rl.release_id = r.id) as labels,
   (select coalesce(json_agg(json_build_object('artistId', a.id, 'name', coalesce(a.display_name, c.credited_as), ${CREDIT}) order by c.id), '[]')
@@ -99,8 +88,8 @@ select r.id, r.master_id as "masterId", r.title, r.year, r.released, r.country, 
    left join artists a on a.id = coalesce(al.artist_id, c.artist_id) and a.flag is distinct from 'placeholder'
    where c.release_id = r.id) as credits,
   (select coalesce(json_agg(json_build_object('id', v.id, 'title', v.title, 'year', v.year, 'country', v.country, 'formats', v.formats) order by v.year, v.id), '[]')
-   from visible_releases v where v.master_id = r.master_id and v.id <> r.id) as versions
-from visible_releases r where r.id = $1`;
+   from releases v where v.master_id = r.master_id and v.id <> r.id) as versions
+from releases r where r.id = $1`;
 
 const CANONICAL = `
 select a.id, a.display_name as name from unnest($1::int[]) with ordinality x(id, n)
@@ -227,21 +216,26 @@ al as materialized (
   left join artist_aliases x on x.alias_id = c.artist_id where c.kind = 'main'
 )`;
 
-// The opening page. Acts to start from: the three with the most records among those that began in the same decade,
-// so no list has to be kept by hand.
+// The opening page. Acts to start from: for each decade the two on the most compilations, which are the names people
+// know, so no list has to be kept by hand. An act belongs to the decade most of its records are from.
 const START = `
 with ${ALBUM_YEARS}, act as (
-  select r.artist_id as id, min(album.year) / 10 * 10 as decade, count(*) as records
+  select r.artist_id as id, mode() within group (order by album.year / 10 * 10) as decade, count(*) as records
   from released r join album on album.id = r.album_id where album.year is not null group by 1 having count(*) >= 3
+), heard as (
+  select coalesce(x.artist_id, c.artist_id) as id, count(distinct al.album_id) as compilations
+  from credits c join al on al.release_id = c.release_id left join artist_aliases x on x.alias_id = c.artist_id
+  where c.kind = 'track' and al.compilation group by 1
 ), ranked as (
-  select *, row_number() over (partition by decade order by records desc, id) as place from act
+  select act.*, compilations, row_number() over (partition by decade order by coalesce(compilations, 0) desc, records desc, id) as place
+  from act left join heard using (id)
 )
 select (select month from source) as month,
   (select json_agg(d order by d.decade nulls last) from (select year / 10 * 10 as decade, count(*) as records from album group by 1) d) as decades,
   (select coalesce(json_agg(name order by n desc, name), '[]') from (
     select g as name, count(distinct al.album_id) as n from al join releases r on r.id = al.release_id, unnest(r.genres) g group by 1 order by 2 desc, 1 limit 8) t) as genres,
   (select coalesce(json_agg(json_build_object('id', a.id, 'name', a.display_name, 'decade', k.decade) order by k.decade, k.place), '[]')
-   from ranked k join artists a using (id) where k.place <= 3) as starts`;
+   from ranked k join artists a using (id) where k.place = 1 or (k.place = 2 and k.compilations > 0)) as starts`;
 
 // Albums with something in common, and the acts that released them. $1: kind, $2: genre or style, $3: decade or label.
 // The totals count everything. The lists stop at 100, because a genre can hold thousands.
@@ -276,8 +270,7 @@ async function findNames(db: Pool, values: [string, boolean]) {
   const client = await db.connect();
   try {
     await client.query('begin; set local pg_trgm.similarity_threshold = 0.4; set local pg_trgm.word_similarity_threshold = 0.4');
-    const ready = (await client.query("select to_regclass('names') is not null as ready")).rows[0].ready;
-    return await client.query(search(ready ? NAMES : NAMES_BEFORE), values);
+    return await client.query(SEARCH, values);
   } finally { await client.query('rollback').finally(() => client.release()); }
 }
 
@@ -313,7 +306,7 @@ export function buildApi(db: Pool, opts: FastifyServerOptions = {}) {
   });
 
   app.get('/whole', async (_req, reply) => {
-    const doc = (await db.query("select to_regclass('whole_map') is not null as ready")).rows[0].ready && (await db.query('select doc::text from whole_map')).rows[0]?.doc;
+    const doc = (await db.query('select doc::text from whole_map')).rows[0]?.doc;
     if (!doc) return reply.code(503).send({ statusCode: 503, error: 'Service Unavailable', message: 'The whole map is still being worked out' });
     return reply.type('application/json').send(doc);
   });
