@@ -19,10 +19,10 @@ before(async () => {
   await admin.query(`drop database if exists ${NAME}`);
   await admin.query(`create database ${NAME}`);
   await db.query(await readFile(new URL('../db/schema.sql', import.meta.url), 'utf8'));
-  // Ana -1- Budi -2- Citra(+alias) -3- Dewi. Eko is alone on 4. 5 is foreign. 6 is another version of 1.
+  // Ana -1- Budi -2- Citra(+alias) -3- Dewi. Eko is alone on 4. 5 is not used. 6 is another version of 1.
   await db.query(`
     insert into artists (id, name, flag) values (1,'Ana (8)',null),(2,'Budi Narottama',null),(3,'Citra',null),(4,'Dewi',null),(5,'Eko',null),
-      (6,'Citra Lama',null),(7,'Foreign Act','foreign'),(8,'Various','placeholder'),(9,'Hidden Guest',null);
+      (6,'Citra Lama',null),(8,'Various','placeholder');
     insert into artist_aliases values (6,3);
     insert into labels values (1,'Label'),(2,'Aksara');
     insert into name_variations values (2,'Boedi N'),(6,'C. Lama');
@@ -32,19 +32,17 @@ before(async () => {
     update artists set is_band = true where id = 1;
     update artists set in_band = true where id = 3;
     insert into members values (1,6,'Citra Lama'),(1,3,'Citra'),(1,77,'Not Credited (2)');
-    insert into releases (id, master_id, title, formats) values (1,10,'Satu','{CD}'),(2,null,'Dua','{CD}'),(3,null,'Tiga','{CD}'),(4,null,'Empat','{CD}'),(5,null,'Lima','{CD}'),(6,10,'Satu','{Cassette}');
+    insert into releases (id, master_id, title, formats) values (1,10,'Satu','{CD}'),(2,null,'Dua','{CD}'),(3,null,'Tiga','{CD}'),(4,null,'Empat','{CD}'),(6,10,'Satu','{Cassette}');
     update releases set genres = '{Rock}', styles = '{Punk}' where id = 1;
     update releases set genres = '{Pop,Rock}' where id = 6;
     insert into labels values (3,'Rekaman (2)'),(4,'Not On Label (Ana Self-released)');
     insert into release_labels select id, 1, 'AK' from releases;
     insert into release_labels values (1,3,'R'),(1,4,'none');
-    insert into release_companies values (3,2,'Distributed By');
     insert into credits (release_id, artist_id, credited_as, kind, role, verified) values
       (1,1,'Ana','main',null,true),(1,2,'Budi N.','credit','Drums',true),
       (2,8,'Various','main',null,true),(2,2,'Budi','track',null,true),(2,3,'Citra','credit',null,false),
       (3,6,'Citra Lama','credit','Vocals',true),(3,4,'Dewi','main',null,true),(3,null,'No Profile','credit','Photography',true),
-      (4,8,'Various','main',null,true),(4,5,'Eko','credit','Bass',true),
-      (5,7,'Foreign Act','main',null,true),(5,9,'Hidden Guest','credit','Bass',true),(5,1,'Ana','credit','Vocals',true)`);
+      (4,8,'Various','main',null,true),(4,5,'Eko','credit','Bass',true)`);
 });
 after(async () => {
   await app.close();
@@ -56,7 +54,7 @@ after(async () => {
 
 const get = async (url: string) => { const r = await app.inject(url); return { status: r.statusCode, body: r.json() }; };
 
-test('search finds partial, misspelled and alias names, and hides foreign releases', async () => {
+test('search finds partial, misspelled and alias names', async () => {
   const names = async (q: string) => (await get(`/search?q=${encodeURIComponent(q)}`)).body.results.map((r: any) => `${r.type} ${r.id} ${r.name}`);
   assert.deepEqual(await names('bud'), ['artist 2 Budi Narottama']);
   assert.deepEqual(await names('Budi Narotama'), ['artist 2 Budi Narottama']);
@@ -64,7 +62,7 @@ test('search finds partial, misspelled and alias names, and hides foreign releas
   assert.deepEqual(await names('Boedi'), ['artist 2 Budi Narottama']);
   assert.deepEqual(await names('Satu'), ['release 1 Satu']);
   assert.equal((await names('a'))[0], 'artist 1 Ana');
-  for (const q of ['Foreign Act', 'Hidden Guest', 'Lima', 'Various', '%', "'"]) assert.deepEqual(await names(q), [], q);
+  for (const q of ['Lima', 'Various', '%', "'"]) assert.deepEqual(await names(q), [], q);
 });
 
 test('artist details merge duplicate profiles', async () => {
@@ -86,7 +84,6 @@ test('Discogs aliases and possible duplicates are shown, not merged', async () =
 test('band members link both ways, once per person', async () => {
   assert.deepEqual((await get('/artists/1')).body.members, [{ id: 3, name: 'Citra' }, { id: null, name: 'Not Credited' }]);
   assert.deepEqual((await get('/artists/3')).body.memberOf, [{ id: 1, name: 'Ana' }]);
-  assert.deepEqual((await get('/releases/3')).body.companies, [{ name: 'Aksara', role: 'Distributed By' }]);
 });
 
 test('release details list credits and other versions', async () => {
@@ -203,15 +200,33 @@ test('the Vercel entry point answers under /api and only lets good answers be ca
 });
 
 // Last, because it changes the data.
-test('a possible duplicate needs more than a shared name, and routes stay the same on prepared tables', async () => {
+test('a possible duplicate needs more than a shared name, and routes and search stay the same on prepared tables', async () => {
   const sql = (file: string) => readFile(new URL(`../db/${file}.sql`, import.meta.url), 'utf8');
   const before = (await get('/route?from=1&to=4')).body.steps;
+  const queries = ['bud', 'Budi Narotama', 'Citra Lama', 'Boedi', 'C. Lama', 'a', '%', '_', '\\'];
+  const results = async () => { const all = []; for (const q of queries) all.push((await get(`/search?q=${encodeURIComponent(q)}`)).body.results); return all; };
   await db.query(`
     insert into artists (id, name) values (20,'Rudi Hartono (2)'),(21,'Rudi Hartono (3)'),(22,'Rudi Hartono (4)');
     insert into releases (id, title, formats) values (20,'Bersama','{CD}'),(22,'Sendiri','{CD}');
     insert into credits (release_id, artist_id, credited_as, kind, verified) values (20,20,'Rudi','main',true),(20,21,'Rudi','credit',true),(22,22,'Rudi','main',true)`);
+  const found = await results();
   await db.query(`begin; create temp table not_duplicates (a int, b int) on commit drop; delete from possible_duplicates; ${await sql('prepare')}; ${await sql('duplicates')}; commit`);
   assert.deepEqual((await get('/duplicates')).body.pairs.map((p: any) => [p.a.id, p.b.id, p.reason]), [[20, 21, 'same name, on the same record']]);
   assert.ok(before.length > 1);
   assert.deepEqual((await get('/route?from=1&to=4')).body.steps, before);
+  assert.deepEqual(await results(), found);
+});
+
+test('the map of an act with many records shows 40 of them, and the panel all', async () => {
+  await db.query(`insert into artists (id, name) values (30,'Koes Plus');
+    insert into releases (id, title, formats) select 1000 + n, 'Volume ' || n, '{LP}' from generate_series(1, 60) n;
+    insert into credits (release_id, artist_id, credited_as, kind, verified) select 1000 + n, 30, 'Koes Plus', 'main', true from generate_series(1, 60) n;
+    insert into credits (release_id, artist_id, credited_as, kind, verified) values (1060, 1, 'Ana', 'credit', true);
+    insert into links select artist_id, release_id, true from credits where release_id > 1000; insert into albums select id, id, false from releases where id > 1000`);
+  const { albums, artists } = (await get('/map?open=a30')).body;
+  assert.equal(albums.length, 40);
+  assert.ok(albums.some((a: any) => a.id === 1060)); // leads to somebody else, so it comes first
+  assert.equal(artists[0].links, 60);
+  const { releases } = (await get('/artists/30')).body;
+  assert.deepEqual([releases.length, releases[0].albumId], [60, releases[0].id]);
 });

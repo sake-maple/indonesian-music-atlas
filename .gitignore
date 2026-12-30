@@ -6,3 +6,5 @@ dumps/
 dist/
 .vercel/
 .env
+data/*.jsonl
+data/source.json

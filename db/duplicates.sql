@@ -4,7 +4,7 @@
 create temp table shown on commit drop as select distinct artist_id as id from links;
 
 -- full: two words of two letters or more. "David" or "A. Lesmana" is too common to prove anything.
-create temp table names on commit drop as
+create temp table spellings on commit drop as
 select distinct id, variation, regexp_replace(lower(normalize(name, NFKD)), '[^a-z0-9]', '', 'g') as name,
        (select count(*) from regexp_matches(name, '\w{2,}', 'g')) >= 2 as is_full
 from (
@@ -12,11 +12,11 @@ from (
   union all
   select coalesce(al.artist_id, v.artist_id), true, v.name from name_variations v left join artist_aliases al on al.alias_id = v.artist_id
 ) x where id in (select id from shown);
-delete from names where name = '';
-create index on names (name);
-analyze names;
+delete from spellings where name = '';
+create index on spellings (name);
+analyze spellings;
 -- On its own, so the database uses its index: otherwise this takes minutes with the whole scene.
-create temp table full_names on commit drop as select id, name from names where is_full and not variation;
+create temp table full_names on commit drop as select id, name from spellings where is_full and not variation;
 create index on full_names using gin (name gin_trgm_ops);
 analyze full_names;
 
@@ -27,14 +27,14 @@ from (select artist_id as a, alias_id as b from discogs_aliases union all select
 left join artist_aliases x on x.alias_id = r.a left join artist_aliases y on y.alias_id = r.b
 union all select a, b from not_duplicates;
 
--- The trigram index finds names that look alike, then levenshtein counts the letters that differ.
+-- The trigram index finds spellings that look alike, then levenshtein counts the letters that differ.
 set local pg_trgm.similarity_threshold = 0.3;
 create temp table pairs on commit drop as
 select distinct on (1, 2) least(p.a, p.b) as a, greatest(p.a, p.b) as b, reason
 from (
-  select x.id as a, y.id as b, 1 as rank, 'same name' as reason from names x join names y on x.name = y.name and x.id < y.id where not x.variation and not y.variation
+  select x.id as a, y.id as b, 1 as rank, 'same name' as reason from spellings x join spellings y on x.name = y.name and x.id < y.id where not x.variation and not y.variation
   union all
-  select x.id, y.id, 2, 'one is a listed spelling of the other' from names x join names y on x.name = y.name and x.id <> y.id where x.is_full and not x.variation and y.variation
+  select x.id, y.id, 2, 'one is a listed spelling of the other' from spellings x join spellings y on x.name = y.name and x.id <> y.id where x.is_full and not x.variation and y.variation
   union all
   select x.id, y.id, 3, 'similar spelling' from full_names x join full_names y on x.name % y.name and x.id < y.id and abs(length(x.name) - length(y.name)) <= 4
   where greatest(length(x.name), length(y.name)) <= 255

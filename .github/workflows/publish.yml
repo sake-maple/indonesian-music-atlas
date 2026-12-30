@@ -1,10 +1,10 @@
-# Loads data/ into the live database on Neon. One transaction: if a check fails, the old data stays.
+# Loads the newest data release into the live database on Neon. One transaction: if a check fails, the old data stays.
 # Then works out the whole map. If that fails, the site keeps the previous one.
 name: Publish data
 on:
   push:
     branches: [main]
-    paths: ['data/**', 'db/**', 'src/whole.ts', 'src/load-map.ts']
+    paths: ['db/**', 'src/whole.ts', 'src/load-map.ts']
   workflow_dispatch: # the monthly import starts it this way
 permissions:
   contents: read
@@ -12,7 +12,7 @@ concurrency: publish-data
 jobs:
   publish:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -21,6 +21,10 @@ jobs:
       - name: Load into Neon
         env:
           NEON_ADMIN_URL: ${{ secrets.NEON_ADMIN_URL }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           if [ -z "$NEON_ADMIN_URL" ]; then echo "::warning::Nothing loaded. The NEON_ADMIN_URL secret is not set."; exit 0; fi
+          if [ -z "$(gh release list --limit 1)" ]; then echo "::warning::Nothing loaded. Run Monthly import first."; exit 0; fi
+          gh release download --pattern atlas-data.tar.gz --dir out
+          tar -xzf out/atlas-data.tar.gz
           PGDATABASE="$NEON_ADMIN_URL" npm run --silent db:load

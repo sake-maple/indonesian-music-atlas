@@ -14,17 +14,23 @@ const LABEL_NAME = `regexp_replace(l.name, '\\s\\(\\d+\\)$', '')`;
 const KIND = (isBand: string, inBand: string, main: string, track: string) =>
   `case when ${isBand} then 'band' when ${main} or (${track} and not ${inBand}) then 'act' else 'person' end`;
 
-const SEARCH = `
-with names as (
+// Every spelling of everyone, from db/prepare.sql. $1 is the text. Finds what score() below gives 0.4 or more, through the index.
+const NAMES = `select id, name from names
+  where name % $1 or $1 <% name or name ilike '%' || replace(replace(replace($1, '\\', '\\\\'), '%', '\\%'), '_', '\\_') || '%'`;
+// ponytail: only for the minutes between a new site and new data. Remove once the whole scene is live.
+const NAMES_BEFORE = `
   select coalesce(al.artist_id, c.artist_id) as id, n.name
   from credits c join artists a on a.id = c.artist_id
   left join artist_aliases al on al.alias_id = c.artist_id,
-  lateral (values (a.display_name), (c.credited_as)) n(name)
+  lateral (values (a.display_name), (c.credited_as)) n(name) where a.id in (select artist_id from links) or al.artist_id is not null
   union
-  select coalesce(al.artist_id, v.artist_id), v.name from name_variations v left join artist_aliases al on al.alias_id = v.artist_id
+  select coalesce(al.artist_id, v.artist_id), v.name from name_variations v left join artist_aliases al on al.alias_id = v.artist_id`;
+
+const search = (names: string) => `
+with found as (${names}
 ), scored as (
   select 'artist' as type, a.id, a.display_name as name, null::smallint as year, max(s.score) as score
-  from names n join artists a on a.id = n.id, lateral (select ${score('n.name')}) s(score)
+  from found n join artists a on a.id = n.id, lateral (select ${score('n.name')}) s(score)
   where n.id in (select artist_id from links) group by a.id
   union all
   select 'release', r.id, r.title, r.year, s.score from releases r join albums al on al.album_id = r.id and al.release_id = r.id, lateral (select ${score('r.title')}) s(score)
@@ -71,7 +77,7 @@ select a.id, a.display_name as name,
   (select coalesce(json_agg(json_build_object('id', o.id, 'name', o.display_name, 'reason', d.reason) order by o.display_name, o.id), '[]')
    from possible_duplicates d join artists o on o.id in (d.a_id, d.b_id) and o.id <> a.id where a.id in (d.a_id, d.b_id)) as "possibleDuplicates",
   (select json_agg(x order by x.year, x.title, x.id) from (
-    select r.id, r.master_id as "masterId", r.title, r.year, json_agg(json_build_object(${CREDIT}) order by c.id) as credits
+    select r.id, r.master_id as "masterId", (select album_id from albums where release_id = r.id) as "albumId", r.title, r.year, json_agg(json_build_object(${CREDIT}) order by c.id) as credits
     from credits c join profiles p on p.id = c.artist_id join visible_releases r on r.id = c.release_id
     group by r.id, r.master_id, r.title, r.year) x) as releases,
   (select coalesce(json_agg(json_build_object('id', case when m.id in (select artist_id from links) then m.id end, 'name', m.name) order by m.name), '[]') from (
@@ -88,8 +94,6 @@ select r.id, r.master_id as "masterId", r.title, r.year, r.released, r.country, 
   (select coalesce(json_agg(distinct s), '[]') from visible_releases v, unnest(v.styles) s where v.id = r.id or v.master_id = r.master_id) as styles,
   (select json_agg(json_build_object('id', case when ${REAL_LABEL} then l.id end, 'name', case when ${REAL_LABEL} then ${LABEL_NAME} else l.name end, 'catalogNumber', rl.catalog_number) order by l.id, rl.catalog_number)
    from release_labels rl join labels l on l.id = rl.label_id where rl.release_id = r.id) as labels,
-  (select coalesce(json_agg(json_build_object('name', l.name, 'role', rc.role) order by rc.role), '[]')
-   from release_companies rc join labels l on l.id = rc.label_id where rc.release_id = r.id) as companies,
   (select coalesce(json_agg(json_build_object('artistId', a.id, 'name', coalesce(a.display_name, c.credited_as), ${CREDIT}) order by c.id), '[]')
    from credits c left join artist_aliases al on al.alias_id = c.artist_id
    left join artists a on a.id = coalesce(al.artist_id, c.artist_id) and a.flag is distinct from 'placeholder'
@@ -160,32 +164,39 @@ select json_build_object('id', a.id, 'name', a.display_name) as a, json_build_ob
 from possible_duplicates d join artists a on a.id = d.a_id join artists b on b.id = d.b_id order by a.display_name, b.display_name, a.id, b.id`;
 
 // What the map draws, one entry per album. $1: artists and $2: releases to show, or null for the whole map.
-// $3: also show everything linked to them. The kind and number of links of an artist count the whole atlas, not just this part.
-// ponytail: works out every link first, then picks. Read them from a prepared table once the whole scene is in.
+// $3: also show everything linked to them, but at most 40 records of one artist, those that lead furthest first.
+// The kind and number of links of an artist count the whole atlas, not just this part.
 const MAP = `
-with al as materialized (
-  select * from albums
-), credited as materialized (
-  select coalesce(x.artist_id, c.artist_id) as artist_id, al.album_id, bool_or(c.kind = 'main') as main, bool_or(c.kind = 'track') as track,
-         coalesce(array_agg(distinct c.role) filter (where c.role is not null), '{}') as roles, bool_or(c.verified) as verified
-  from credits c join al on al.release_id = c.release_id
-  join artists a on a.id = c.artist_id and a.flag is distinct from 'placeholder'
-  left join artist_aliases x on x.alias_id = c.artist_id group by 1, 2
-), member as materialized (${memberships('credited')}
-), open_artists as (
-  select coalesce(x.artist_id, o.id) as id from unnest($1::int[]) o(id) left join artist_aliases x on x.alias_id = o.id
-), open_albums as (
-  select album_id as id from al where release_id = any($2::int[])
+with member as materialized (${memberships('links')}
+), open_artists as materialized (
+  select distinct coalesce(x.artist_id, o.id) as id from unnest($1::int[]) o(id) left join artist_aliases x on x.alias_id = o.id
+), open_albums as materialized (
+  select distinct album_id as id from albums where release_id = any($2::int[])
+), reach as materialized (
+  select own.artist_id, own.album_id, own.compilation, count(distinct l.artist_id) as people
+  from (select l.artist_id, al.album_id, bool_or(al.compilation) as compilation from links l join albums al using (release_id)
+        where $3::boolean and l.artist_id in (select id from open_artists) group by 1, 2) own
+  join albums v on v.album_id = own.album_id join links l on l.release_id = v.release_id group by 1, 2, 3
+), nearby as (
+  select album_id as id, row_number() over (partition by artist_id order by compilation, people desc, album_id) as place from reach
 ), shown_artists as materialized (
-  select artist_id as id from credited where $1::int[] is null or artist_id in (select id from open_artists) or ($3::boolean and album_id in (select id from open_albums))
+  select artist_id as id from links where $1::int[] is null
+  union select id from open_artists
+  union select l.artist_id from links l join albums al using (release_id) where $3 and al.album_id in (select id from open_albums)
   union select "bandId" from member where $3 and "memberId" in (select id from open_artists)
   union select "memberId" from member where $3 and "bandId" in (select id from open_artists)
 ), shown_albums as materialized (
-  select album_id as id from al where $1::int[] is null
+  select album_id as id from albums where $1::int[] is null
   union select id from open_albums
-  union select album_id from credited where $3 and artist_id in (select id from open_artists)
+  union select id from nearby where place <= 40
+), profiles as (
+  select id as profile, id from shown_artists union all select alias_id, artist_id from artist_aliases where artist_id in (select id from shown_artists)
+), credited as materialized (
+  select p.id as artist_id, al.album_id, bool_or(c.kind = 'main') as main, bool_or(c.kind = 'track') as track,
+         coalesce(array_agg(distinct c.role) filter (where c.role is not null), '{}') as roles, bool_or(c.verified) as verified
+  from profiles p join credits c on c.artist_id = p.profile join albums al on al.release_id = c.release_id group by 1, 2
 ), links_of as (
-  select artist_id as id, count(*) as links, bool_or(main) as main, bool_or(track) as track from credited where artist_id in (select id from shown_artists) group by 1
+  select artist_id as id, count(*) as links, bool_or(main) as main, bool_or(track) as track from credited group by 1
 ), bands_of as (
   select e.id, count(*) as links from member m, lateral (values (m."bandId"), (m."memberId")) e(id) group by 1
 ), profile as (
@@ -194,13 +205,13 @@ with al as materialized (
 )
 select
   (select coalesce(json_agg(json_build_object('id', r.id, 'title', r.title, 'year', v.year, 'versions', v.versions) order by r.id), '[]')
-   from (select al.album_id, min(x.year) as year, json_agg(x.id order by x.id) as versions from al join releases x on x.id = al.release_id
+   from (select al.album_id, min(x.year) as year, json_agg(x.id order by x.id) as versions from albums al join releases x on x.id = al.release_id
          where al.album_id in (select id from shown_albums) group by 1) v join releases r on r.id = v.album_id) as albums,
   (select coalesce(json_agg(json_build_object('id', a.id, 'name', a.display_name, 'links', l.links + coalesce(b.links, 0),
      'type', ${KIND('p.is_band', 'p.in_band', 'l.main', 'l.track')}) order by a.id), '[]')
    from links_of l join artists a using (id) join profile p using (id) left join bands_of b using (id)) as artists,
   (select coalesce(json_agg(json_build_object('artistId', artist_id, 'albumId', album_id, 'main', main, 'track', track, 'roles', roles, 'verified', verified) order by artist_id, album_id), '[]')
-   from credited where artist_id in (select id from shown_artists) and album_id in (select id from shown_albums)) as links,
+   from credited where album_id in (select id from shown_albums)) as links,
   (select coalesce(json_agg(m order by m."bandId", m."memberId"), '[]') from member m
    where m."bandId" in (select id from shown_artists) and m."memberId" in (select id from shown_artists)) as members`;
 
@@ -261,6 +272,15 @@ interface MapRow { albums: { id: number; title: string; year: number | null; ver
 /** These artists and releases, or everything. */
 export const readMap = async (db: Pool, artists: Ids = null, releases: Ids = null, neighbours = false): Promise<MapRow> => (await db.query(MAP, [artists, releases, neighbours])).rows[0];
 
+async function findNames(db: Pool, values: [string, boolean]) {
+  const client = await db.connect();
+  try {
+    await client.query('begin; set local pg_trgm.similarity_threshold = 0.4; set local pg_trgm.word_similarity_threshold = 0.4');
+    const ready = (await client.query("select to_regclass('names') is not null as ready")).rows[0].ready;
+    return await client.query(search(ready ? NAMES : NAMES_BEFORE), values);
+  } finally { await client.query('rollback').finally(() => client.release()); }
+}
+
 export function buildApi(db: Pool, opts: FastifyServerOptions = {}) {
   const app = Fastify(opts);
 
@@ -270,7 +290,7 @@ export function buildApi(db: Pool, opts: FastifyServerOptions = {}) {
     schema: { querystring: { type: 'object', required: ['q'], properties: { q: { type: 'string', maxLength: 100, pattern: '\\S' }, artistsOnly: { type: 'boolean', default: false } } } },
   }, async (req) => {
     const q = req.query.q.trim();
-    const [tags, found] = await Promise.all([req.query.artistsOnly ? { rows: [] } : db.query(TAGS, [q]), db.query(SEARCH, [q, req.query.artistsOnly])]);
+    const [tags, found] = await Promise.all([req.query.artistsOnly ? { rows: [] } : db.query(TAGS, [q]), findNames(db, [q, req.query.artistsOnly])]);
     return { results: [...tags.rows, ...found.rows] };
   });
 

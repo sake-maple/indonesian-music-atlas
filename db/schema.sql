@@ -10,14 +10,13 @@ do $$ declare old record; begin
   end loop;
 end $$;
 drop view if exists visible_releases;
-drop table if exists source, possible_duplicates, name_variations, discogs_aliases, members, release_companies, credits, artist_aliases, release_labels, releases, labels, artists;
+drop table if exists names, source, possible_duplicates, name_variations, discogs_aliases, members, release_companies, credits, artist_aliases, release_labels, releases, labels, artists;
 
 create table artists (
   id   integer primary key check (id > 0),  -- Discogs ID
   name text not null,                       -- Discogs profile name, including any "(8)"
   display_name text not null generated always as (regexp_replace(name, '\s\(\d+\)$', '')) stored,
-  -- foreign: releases by only these artists are hidden. placeholder: not a real artist, such as "Various".
-  flag text check (flag in ('foreign', 'placeholder')),
+  flag text check (flag = 'placeholder'),   -- not a real artist, such as "Various"
   is_band boolean not null default false,   -- Discogs lists members
   in_band boolean not null default false    -- Discogs lists this artist as a member somewhere
 );
@@ -87,14 +86,6 @@ create table release_labels (
   primary key (release_id, label_id, catalog_number)
 );
 
--- Aksara's other roles, such as "Distributed By" on another label's release.
-create table release_companies (
-  release_id integer not null references releases,
-  label_id   integer not null references labels,
-  role       text not null,
-  primary key (release_id, label_id, role)
-);
-
 -- The whole map, worked out by src/load-map.ts after each load. Kept until then, so the site always has one.
 create table if not exists whole_map (
   one boolean primary key default true check (one),
@@ -118,15 +109,10 @@ create table credits (
 create index on credits (release_id);
 create index on credits (artist_id);
 
--- Hides releases whose main artists are all foreign.
-create view visible_releases as
-select r.* from releases r
-where not exists (select from credits c join artists a on a.id = c.artist_id
-                  where c.release_id = r.id and c.kind = 'main' and a.flag = 'foreign')
-   or exists (select from credits c join artists a on a.id = c.artist_id
-              where c.release_id = r.id and c.kind = 'main' and a.flag is distinct from 'foreign');
+-- Everything. The site reads this name because it used to leave out foreign releases.
+create view visible_releases as select * from releases;
 
--- Who is on what, for the route finder: aliases merged, placeholders and hidden releases left out.
+-- Who is on what, for the route finder: aliases merged, placeholders left out.
 create view links as
 select coalesce(al.artist_id, c.artist_id) as artist_id, c.release_id, bool_or(c.verified) as verified
 from credits c
