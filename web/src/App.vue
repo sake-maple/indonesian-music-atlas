@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref, shallowRef, useTemplateRef, watch } from 'vue';
+import { computed, nextTick, onMounted, reactive, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { buildGraph, get, listen, phrase, roles, type ArtistDetail, type Credit, type Graph, type Group, type Hit, type MapData, type Pairs, type ReleaseDetail, type Route, type Start, type Step } from './graph.ts';
 import { createMap } from './map.ts';
 import { keys, parts, stories } from './stories.ts';
@@ -17,6 +17,7 @@ const parse = () => {
   try { name = decodeURIComponent(name); } catch { /* a broken link: no group has this name */ }
   return { page, name, id: Number(a), to: Number(b), all: all === 'all' };
 };
+const PAGES = ['', 'explore', 'route', 'artist', 'release', 'map', 'era', 'genre', 'style', 'label', 'duplicates', 'about', 'stories', 'story'];
 const at = ref(parse());
 addEventListener('hashchange', () => { at.value = parse(); });
 
@@ -71,7 +72,13 @@ async function readPairs(before?: Pairs) {
 let pairTimer = 0;
 watch(pairName, () => { clearTimeout(pairTimer); pairTimer = window.setTimeout(readPairs, 150); });
 
-let latest = 0;
+const title = () => {
+  const { page } = at.value, ends = steps.value?.length ? `${steps.value[0]!.name} to ${steps.value.at(-1)!.name}` : 'Connect';
+  const fixed: Record<string, string> = { route: ends, map: 'Whole map', duplicates: 'Possible duplicates', about: 'About', stories: 'Stories' };
+  return artist.value?.name ?? release.value?.title ?? chosenGroup.value?.name ?? story.value?.title ?? fixed[page];
+};
+
+let latest = 0, before = ''; // the page that was open
 async function load() {
   const mine = ++latest, { page, name, id, to: end, all } = at.value;
   if (page === 'route') { from.value = id || 0; to.value = end || 0; skip.value = !all; }
@@ -85,6 +92,7 @@ async function load() {
   const first = Promise.all([start.value ?? get<Start>('/start'), openingMap()]);
   first.catch(() => {}); // handled below, after the page's own data
   try {
+    if (!PAGES.includes(page)) throw new Error('That is not in the atlas.');
     if (page === 'route' && id && end) {
       const route = await get<Route>(`/route?from=${id}&to=${end}&skipCompilations=${!all}`);
       next = route;
@@ -106,7 +114,17 @@ async function load() {
   const chosen = next.artist ? `a${next.artist.id}` : next.release ? key({ type: 'release', id: next.release.id }) : '';
   opened.value = chosen ? [...open.slice(0, -1).filter((k) => k !== chosen), chosen] : [];
   highlight(chosen);
-  if (panel.value) panel.value.scrollTop = 0;
+  document.title = [title(), 'Indonesian Music Atlas'].filter(Boolean).join(' · ');
+  // Changing a route keeps your place, because the boxes are still there. A new page starts at the top.
+  if (page !== 'route' || before !== page) { panel.value?.scrollTo(0, 0); scrollTo(0, 0); }
+  // The link that was clicked is often gone now. Go on from the new heading, not from the start of the document.
+  const arriving = !before;
+  before = page || 'explore';
+  await nextTick();
+  if (arriving || document.activeElement !== document.body) return;
+  const heading = ['', 'explore', 'map', 'stories'].includes(page) ? null : panel.value?.querySelector('h2');
+  if (heading) heading.tabIndex = -1;
+  (heading ?? panel.value)?.focus({ preventScroll: true });
 }
 watch(at, load);
 watch(canvas, (el) => {
@@ -172,16 +190,18 @@ const unsure = (credits: Credit[]) => credits.every((c) => !c.verified);
 const q = ref('');
 const found = shallowRef<Hit[]>();
 const picking = ref<'from' | 'to' | ''>(''); // the end of the route being typed
+const searchFailed = ref(false);
 let timer = 0;
+async function search(text = q.value) {
+  try {
+    const { results } = await get<{ results: Hit[] }>(`/search?q=${encodeURIComponent(text)}&artistsOnly=${connecting.value}`);
+    if (q.value === text) { found.value = results; searchFailed.value = false; }
+  } catch { if (q.value === text) { found.value = []; searchFailed.value = true; } }
+}
 watch(q, (text) => {
   clearTimeout(timer);
   if (!text.trim()) { found.value = undefined; return; }
-  timer = window.setTimeout(async () => {
-    try {
-      const { results } = await get<{ results: Hit[] }>(`/search?q=${encodeURIComponent(text)}&artistsOnly=${connecting.value}`);
-      if (q.value === text) found.value = results;
-    } catch { if (q.value === text) found.value = []; }
-  }, 150);
+  timer = window.setTimeout(search, 150);
 });
 const clear = () => { q.value = ''; picking.value = ''; };
 watch(at, clear); // a result was opened
@@ -205,7 +225,7 @@ onMounted(() => {
     <h1>Indonesian Music Atlas</h1>
     <a class="by" href="#/about">Made by 「ＲＩＣＫ」</a>
     <p v-if="at.page === 'map'">Each dot is an act. Lines join acts that share a record or a person. Click one to see its records.</p>
-    <p v-else>See who played on whose record, who was in which band, and how one act leads to another. Discs are records, big dots acts, small dots people. Dotted lines join bands and members.</p>
+    <p v-else-if="['', 'explore'].includes(at.page)">See who played on whose record, who was in which band, and how one act leads to another. Discs are records, big dots acts, small dots people. Dotted lines join bands and members.</p>
   </header>
 
   <div class="map">
@@ -222,7 +242,7 @@ onMounted(() => {
     </div>
   </div>
 
-  <main ref="panel" class="panel">
+  <main ref="panel" class="panel" tabindex="-1">
     <nav class="tabs">
       <a :href="from ? routeLink(from, to) : START" :aria-current="connecting ? 'page' : undefined">Connect</a>
       <a href="#/explore" :aria-current="connecting || telling || at.page === 'about' ? undefined : 'page'">Explore</a>
@@ -248,7 +268,8 @@ onMounted(() => {
       </div>
       <div v-if="found && picking" class="list">
         <a v-for="h in found" :key="h.id" :href="pickLink(h.id)" @click="names.set(h.id, h.name); clear()"><div>{{ h.name }}</div><span class="kind">{{ h.kind }}</span></a>
-        <p v-if="!found.length">Nobody by that name in the atlas.</p>
+        <div v-if="searchFailed" class="row" role="alert">Search isn't answering. <button class="go alt" @mousedown.prevent @click="search()">Try again</button></div>
+        <p v-else-if="!found.length">Nobody by that name in the atlas.</p>
       </div>
       <label class="check"><input type="checkbox" :checked="skip" @change="setRoute(from, to, !skip)">Skip compilations, so routes run through people</label>
       <div aria-live="polite">
@@ -368,10 +389,6 @@ onMounted(() => {
           <a v-for="t in release.genres" :key="`g${t}`" :href="tagLink('genre', t)">{{ t }}</a>
           <a v-for="t in release.styles" :key="`s${t}`" :href="tagLink('style', t)">{{ t }}</a>
         </nav>
-        <details v-if="release.versions.length" class="small versions" :open="release.versions.length < 8">
-          <summary>{{ release.versions.length }} other {{ release.versions.length === 1 ? 'version' : 'versions' }}</summary>
-          <ul><li v-for="v in release.versions" :key="v.id"><a :href="`#/release/${v.id}`">{{ [v.country, v.year].filter(Boolean).join(', ') || 'Unknown country' }}</a> {{ v.formats.join(' + ') }}</li></ul>
-        </details>
         <p v-if="lateCredits" class="small">A year on a line means the person is only credited from that edition on.</p>
         <ul class="rows">
           <li v-for="c in people" :key="c[0]!.artistId ?? c[0]!.name">
@@ -392,6 +409,10 @@ onMounted(() => {
             </li>
           </ul>
         </template>
+        <details v-if="release.versions.length" class="small versions" :open="release.versions.length < 8">
+          <summary>{{ release.versions.length }} other {{ release.versions.length === 1 ? 'version' : 'versions' }}</summary>
+          <ul><li v-for="v in release.versions" :key="v.id"><a :href="`#/release/${v.id}`">{{ [v.country, v.year].filter(Boolean).join(', ') || 'Unknown country' }}</a> {{ v.formats.join(' + ') }}</li></ul>
+        </details>
       </section>
       <a v-if="at.page === 'explore' && !found" class="opener" :href="`#/story/${opener.slug}`"><span class="small">On the map now</span><b>{{ opener.title }}</b>{{ opener.summary }} <u>Read the story</u></a>
       <label>Find a band, record, person, label or style<input v-model="q" type="search" autocomplete="off" maxlength="100"></label>
@@ -424,7 +445,8 @@ onMounted(() => {
       </div>
       <div v-if="found" class="list">
         <a v-for="h in found" :key="`${h.type}-${h.id ?? h.name}`" :href="hitLink(h)"><div>{{ h.name }}</div><span class="kind">{{ h.kind }}</span></a>
-        <p v-if="!found.length">Nothing by that name in the atlas.</p>
+        <div v-if="searchFailed" class="row" role="alert">Search isn't answering. <button class="go alt" @click="search()">Try again</button></div>
+        <p v-else-if="!found.length">Nothing by that name in the atlas.</p>
       </div>
     </template>
 
