@@ -1,8 +1,12 @@
-# aksara-import
+# Indonesian Music Atlas
+
+Maps how Indonesian bands, records and people connect, built on Discogs data. The first version covers Aksara Records only. The goal is the whole Indonesian music scene.
+
+## The importer
 
 Streams the monthly [Discogs data dump](https://data.discogs.com/) and keeps only the releases on one label. By default that is [Aksara Records](https://www.discogs.com/label/180441-Aksara-Records), Discogs label 180441.
 
-This is step 1 of the Aksara atlas. It answers one question: is the real data good enough to replace the prototype's hand-collected credits?
+This is step 1 of the atlas. It answers one question: is the real data good enough to replace the prototype's hand-collected credits?
 
 ## Run it
 

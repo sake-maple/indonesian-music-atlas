@@ -1,6 +1,8 @@
-# Aksara atlas
+# Indonesian Music Atlas
 
-A website that maps how Indonesian bands, records and people connect, built on Discogs data. It is a fun project and a portfolio piece. The first version covers Aksara Records only.
+A website that maps how Indonesian bands, records and people connect, built on Discogs data. It is a fun project and a portfolio piece. The goal is the whole Indonesian music scene. The first version covers Aksara Records only.
+
+The GitHub repo is `sake-maple/indonesian-music-atlas`. The local folder is still named `aksara-import`.
 
 A clickable prototype exists as a claude.ai artifact, with hand-collected credits: https://claude.ai/artifact/PbnAhWgXUTGu1RY7t6x4RA
 `data/prototype.json` holds those credits. Some are unverified, so treat the Discogs dump as the source of truth.
