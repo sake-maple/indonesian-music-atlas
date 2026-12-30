@@ -92,7 +92,7 @@ Then open http://localhost:5173. `npm run web:build` makes the production files 
 | `/artists/3867211` | An artist, with every release and role |
 | `/releases/5224981` | A release, with its credits and other versions |
 | `/route?from=6867973&to=7240217` | The shortest route between two artists, through records and band members. `steps` is empty if there is none, and `map` holds its part of the map. Add `&skipCompilations=true` to avoid compilations |
-| `/duplicates` | Every pair of profiles that may be one person |
+| `/duplicates?q=eko&skip=100` | Pairs of profiles that may be one person, 100 at a time, and how many there are. Both parts are optional |
 | `/start` | The opening page: decades, genres and acts to start from |
 | `/group?kind=era&id=2000` | The records and acts of a decade. Also `kind=genre&name=Jazz`, `kind=style&name=Punk` and `kind=label&id=482669`. Lists stop at 100 |
 | `/map?open=a3675544,r5224981` | Up to five opened artists (`a`) and releases (`r`), and what is next to them. At most 40 records of one artist |

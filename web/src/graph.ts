@@ -13,6 +13,7 @@ export interface Route { from: Named; to: Named; steps: Step[]; map: MapData }
 export interface Hit { type: 'artist' | 'release' | 'label' | 'genre' | 'style'; id: number; name: string; kind: string }
 export interface Credit { artistId?: number | null; name?: string; creditedAs: string; kind: 'main' | 'track' | 'credit'; role: string | null; roleDetail: string | null; tracks: string | null; verified: boolean }
 export interface Pair { a: { id: number; name: string }; b: { id: number; name: string }; reason: string }
+export interface Pairs { total: number; pairs: Pair[] }
 export interface ArtistDetail { id: number; name: string; otherProfiles: string[]; alsoKnownAs: { id: number | null; name: string }[]; possibleDuplicates: { id: number; name: string; reason: string }[]; members: { id: number | null; name: string }[]; memberOf: { id: number; name: string }[]; releases: { id: number; albumId: number; title: string; year: number | null; credits: Credit[] }[] }
 export interface ReleaseDetail { id: number; title: string; year: number | null; country: string | null; formats: string[]; genres: string[]; styles: string[]; labels: { id: number | null; name: string; catalogNumber: string }[]; credits: Credit[]; versions: { id: number; year: number | null; country: string | null; formats: string[] }[] }
 

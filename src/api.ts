@@ -150,9 +150,18 @@ async function findRoute(db: Pool, from: number, to: number, skipCompilations: b
   return (await db.query(STEPS, [ids])).rows.map((s, i) => ({ ...s, nextVerified: verified[i] ?? null }));
 }
 
+// $1: part of either name, or nothing for all. $2: pairs to skip. Two profiles on one record are the likeliest to be one person, so they come first.
 const DUPLICATES = `
-select json_build_object('id', a.id, 'name', a.display_name) as a, json_build_object('id', b.id, 'name', b.display_name) as b, d.reason
-from possible_duplicates d join artists a on a.id = d.a_id join artists b on b.id = d.b_id order by a.display_name, b.display_name, a.id, b.id`;
+with found as materialized (
+  select a.id as a_id, a.display_name as a_name, b.id as b_id, b.display_name as b_name, d.reason
+  from possible_duplicates d join artists a on a.id = d.a_id join artists b on b.id = d.b_id
+  where strpos(lower(a.display_name), lower($1)) > 0 or strpos(lower(b.display_name), lower($1)) > 0
+), part as (
+  select * from found order by reason not like '%on the same record', a_name, b_name, a_id, b_id limit 100 offset $2
+)
+select (select count(*)::int from found) as total, coalesce(json_agg(json_build_object(
+  'a', json_build_object('id', a_id, 'name', a_name), 'b', json_build_object('id', b_id, 'name', b_name), 'reason', reason)
+  order by reason not like '%on the same record', a_name, b_name, a_id, b_id), '[]') as pairs from part`;
 
 // What the map draws, one entry per album. $1: artists and $2: releases to show, or null for the whole map.
 // $3: also show everything linked to them, but at most 40 records of one artist, those that lead furthest first.
@@ -301,7 +310,9 @@ export function buildApi(db: Pool, opts: FastifyServerOptions = {}) {
     });
   }
 
-  app.get('/duplicates', async () => ({ pairs: (await db.query(DUPLICATES)).rows }));
+  app.get<{ Querystring: { q: string; skip: number } }>('/duplicates', {
+    schema: { querystring: { type: 'object', properties: { q: { type: 'string', maxLength: 100, default: '' }, skip: { type: 'integer', minimum: 0, maximum: 1000000, default: 0 } } } },
+  }, async (req) => (await db.query(DUPLICATES, [req.query.q.trim(), req.query.skip])).rows[0]);
 
   // What the opened dots link to, such as ?open=a3675544,r5224981.
   // open: up to 5 dots with everything next to them. only: up to 30 dots and the links between them.
