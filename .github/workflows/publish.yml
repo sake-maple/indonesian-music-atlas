@@ -1,9 +1,10 @@
 # Loads data/ into the live database on Neon. One transaction: if a check fails, the old data stays.
+# Then works out the whole map. If that fails, the site keeps the previous one.
 name: Publish data
 on:
   push:
     branches: [main]
-    paths: ['data/**', 'db/**']
+    paths: ['data/**', 'db/**', 'src/whole.ts', 'src/load-map.ts']
   workflow_dispatch: # the monthly import starts it this way
 permissions:
   contents: read
@@ -14,6 +15,9 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
       - name: Load into Neon
         env:
           NEON_ADMIN_URL: ${{ secrets.NEON_ADMIN_URL }}

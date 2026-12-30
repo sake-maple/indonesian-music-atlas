@@ -2,6 +2,8 @@
 import { computed, onMounted, reactive, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { buildGraph, get, phrase, roles, type ArtistDetail, type Credit, type Graph, type Group, type Hit, type MapData, type Pair, type ReleaseDetail, type Route, type Start, type Step } from './graph.ts';
 import { createMap } from './map.ts';
+import { createWhole } from './whole.ts';
+import type { Whole } from '../../src/whole.ts';
 
 // The address holds the page's state, so links can be shared and the back button works.
 //   #/explore (the opening page)   #/route/<from>/<to>[/all]   #/artist/<id>   #/release/<id>   #/map
@@ -20,7 +22,10 @@ const start = shallowRef<Start>(); // the opening page, with the decades and gen
 const graph = shallowRef<Graph>(); // only the part of the atlas on the map now
 const failed = ref('');
 const svg = useTemplateRef('svg');
+const canvas = useTemplateRef('canvas');
 const panel = useTemplateRef('panel');
+const whole = shallowRef<Whole>();
+let wholeMap: ReturnType<typeof createWhole> | undefined;
 let map: ReturnType<typeof createMap> | undefined;
 
 const connecting = computed(() => at.value.page === 'route');
@@ -59,7 +64,7 @@ async function load() {
     if (page === 'artist') { const [artist, map] = await Promise.all([get<ArtistDetail>(`/artists/${id}`), near()]); next = { artist, map }; names.set(artist.id, artist.name); }
     if (page === 'release') { const [release, map] = await Promise.all([get<ReleaseDetail>(`/releases/${id}`), near()]); next = { release, map }; }
     if (page === 'duplicates') next = await get<{ pairs: Pair[] }>('/duplicates');
-    if (page === 'map') next = { map: await get<MapData>('/map') };
+    if (page === 'map') whole.value ??= await get<Whole>('/whole');
     if (['era', 'genre', 'style', 'label'].includes(page)) { const group = await get<Group>(`/group?kind=${page}&name=${encodeURIComponent(name)}&id=${id || 0}`); next = { group, map: group.map }; }
   } catch (e) { error = e instanceof Error ? e.message : String(e); }
   try { start.value = await first; failed.value = ''; } catch (e) { failed.value = e instanceof Error ? e.message : String(e); return; }
@@ -73,6 +78,10 @@ async function load() {
   if (panel.value) panel.value.scrollTop = 0;
 }
 watch(at, load);
+watch(canvas, (el) => {
+  wholeMap?.stop();
+  wholeMap = el && whole.value ? createWhole(el, whole.value, (id) => { location.hash = `#/artist/${id}`; }) : undefined;
+});
 
 const key = (s: { type: string; id: number }) => (s.type === 'release' ? `r${graph.value!.albumOf.get(s.id)}` : `a${s.id}`);
 const between = (a: string, b: string) => graph.value!.edgeByKey.get(`${a}-${b}`) ?? graph.value!.edgeByKey.get(`${b}-${a}`);
@@ -147,13 +156,19 @@ onMounted(() => {
 <template>
   <header>
     <h1>Indonesian Music Atlas</h1>
-    <p>Discs are records, big dots bands and acts, small dots people. Dotted lines join bands and members. Click anything to see more.</p>
+    <p v-if="at.page === 'map'">Each dot is an act. Lines join acts that share a record or a person. Click one to see its records.</p>
+    <p v-else>Discs are records, big dots bands and acts, small dots people. Dotted lines join bands and members. Click anything to see more.</p>
   </header>
 
   <div class="map">
-    <svg ref="svg" role="img" aria-label="Map of records, bands and people. The panel holds the same information as text."></svg>
+    <canvas v-if="at.page === 'map' && whole" ref="canvas" role="img" aria-label="Map of every act. Search below for the same acts as text."></canvas>
+    <svg v-show="at.page !== 'map'" ref="svg" role="img" aria-label="Map of records, bands and people. The panel holds the same information as text."></svg>
     <div class="tools">
-      <button v-if="opened.length || at.page === 'map'" :aria-pressed="showAll" @click="showAll = !showAll">{{ showAll ? 'Key people only' : 'Show everyone' }}</button>
+      <template v-if="at.page === 'map' && whole">
+        <button aria-label="Zoom out" @click="wholeMap?.zoom(1 / 1.8)">−</button>
+        <button aria-label="Zoom in" @click="wholeMap?.zoom(1.8)">+</button>
+      </template>
+      <button v-if="opened.length" :aria-pressed="showAll" @click="showAll = !showAll">{{ showAll ? 'Key people only' : 'Show everyone' }}</button>
       <a v-if="opened.length || at.page === 'map'" href="#/explore">Start again</a>
       <a v-else-if="!connecting" href="#/map">Whole map</a>
     </div>
@@ -276,6 +291,7 @@ onMounted(() => {
         </ul>
       </section>
       <label>Find a band, record, person, label or style<input v-model="q" type="search" autocomplete="off" maxlength="100"></label>
+      <p v-if="at.page === 'map' && whole && !found"><b>{{ whole.acts.length.toLocaleString('en') }} acts</b>, and {{ whole.connected.toLocaleString('en') }} of them connect through the records and people they share. Bigger dots have more records. Zoom in for more names.</p>
       <nav v-if="!found && !artist && !release && !pairs" class="eras" aria-label="Records by decade">
         <a v-for="d in start.decades" :key="d.decade ?? 0" :href="`#/era/${d.decade ?? 'unknown'}`" :aria-current="at.page === 'era' && (at.id || null) === d.decade ? 'page' : undefined" :aria-label="`${d.decade ? `${d.decade}s` : 'Year unknown'}, ${count(d.records, 'record')}`" :title="d.decade ? `${d.decade}s` : 'Year unknown'">
           <span>{{ d.records }}</span><i :style="{ height: `${Math.max(3, (d.records / most) * 72)}px` }"></i>{{ d.decade ? `${d.decade}s` : '?' }}

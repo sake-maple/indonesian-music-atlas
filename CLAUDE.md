@@ -36,9 +36,9 @@ Node 22.18+ runs the TypeScript directly, so there is no build step. Use only er
   - [x] 5. Genres, styles and labels as more ways in. Discogs' "Not On Label" entries are left out, because they mean self-released
   - [ ] 6. The whole scene: about 10,650 acts and 23,300 albums, measured on the December 2026 dump. One branch each:
     - [x] 6.1 The site loads only the part it shows. Connect's dropdowns became search boxes
-    - [ ] 6.2 New whole map: one dot per act, lines for shared records and people, positions worked out in advance. Replaces the full `/map`, which would be 16 MB, over Vercel's 4.5 MB limit
+    - [x] 6.2 New whole map: one dot per act, lines for shared records and people. `src/load-map.ts` works out the positions after each load, in about 20 seconds at full size. Dots stay white: colours by decade would be confetti, and yellow means what you point at
     - [ ] 6.3 Faster Connect, from a prepared table of links instead of the views, and duplicate flags that need more than a shared name, such as a shared record or label. Otherwise about 4,650 pairs are flagged, often profiles Discogs already numbers as different people
-    - [ ] 6.4 The rule below, all the data, and storage: a compressed file on a monthly GitHub release instead of `data/*.jsonl` in Git. Ends the special import of Aksara's label
+    - [ ] 6.4 The rule below, all the data, and storage: a compressed file on a monthly GitHub release instead of `data/*.jsonl` in Git. Ends the special import of Aksara's label. Also flag names such as "Unknown Artist", "Traditional" and "No Artist" as placeholders by rule, and thin out the page of an act with many records: Koes Plus shows 190 dots
     - [ ] 6.5 Review the opening page with all the data in
   - Later: cities, stories, listening links. Discogs lacks them, so they need work by hand
 

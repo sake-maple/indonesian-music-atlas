@@ -242,10 +242,15 @@ select case $1 when 'era' then case $3 when 0 then 'Year unknown' else $3 || 's'
     select s as name, count(distinct al.album_id) as n from al join releases r on r.id = al.release_id, unnest(r.styles) s
     where $1 = 'genre' and al.album_id in (select id from picked) group by 1 order by 2 desc, 1 limit 10) t) as styles`;
 
+type Ids = number[] | null;
+interface MapRow { albums: { id: number; title: string; year: number | null; versions: number[] }[]; artists: { id: number; name: string; type: string; links: number }[]; links: { artistId: number; albumId: number; main: boolean; track: boolean; roles: string[]; verified: boolean }[]; members: { bandId: number; memberId: number }[] }
+/** These artists and releases, or everything. */
+export const readMap = async (db: Pool, artists: Ids = null, releases: Ids = null, neighbours = false): Promise<MapRow> => (await db.query(MAP, [artists, releases, neighbours])).rows[0];
+
 export function buildApi(db: Pool, opts: FastifyServerOptions = {}) {
   const app = Fastify(opts);
 
-  const map = async (artists: number[] | null, releases: number[] | null, neighbours = false) => (await db.query(MAP, [artists, releases, neighbours])).rows[0];
+  const map = (artists: Ids, releases: Ids, neighbours = false) => readMap(db, artists, releases, neighbours);
 
   app.get<{ Querystring: { q: string; artistsOnly: boolean } }>('/search', {
     schema: { querystring: { type: 'object', required: ['q'], properties: { q: { type: 'string', maxLength: 100, pattern: '\\S' }, artistsOnly: { type: 'boolean', default: false } } } },
@@ -264,13 +269,19 @@ export function buildApi(db: Pool, opts: FastifyServerOptions = {}) {
 
   app.get('/duplicates', async () => ({ pairs: (await db.query(DUPLICATES)).rows }));
 
-  // What the opened dots link to, such as ?open=a3675544,r5224981. Without it, the whole map.
-  app.get<{ Querystring: { open?: string } }>('/map', {
-    schema: { querystring: { type: 'object', properties: { open: { type: 'string', pattern: '^[ar][1-9]\\d{0,8}(,[ar][1-9]\\d{0,8}){0,4}$' } } } },
+  // What the opened dots link to, such as ?open=a3675544,r5224981.
+  app.get<{ Querystring: { open: string } }>('/map', {
+    schema: { querystring: { type: 'object', required: ['open'], properties: { open: { type: 'string', pattern: '^[ar][1-9]\\d{0,8}(,[ar][1-9]\\d{0,8}){0,4}$' } } } },
   }, async (req) => {
-    const keys = req.query.open?.split(',');
-    const ids = (type: string) => keys?.filter((k) => k[0] === type).map((k) => Number(k.slice(1))) ?? null;
-    return map(ids('a'), ids('r'), !!keys);
+    const keys = req.query.open.split(',');
+    const ids = (type: string) => keys.filter((k) => k[0] === type).map((k) => Number(k.slice(1)));
+    return map(ids('a'), ids('r'), true);
+  });
+
+  app.get('/whole', async (_req, reply) => {
+    const doc = (await db.query("select to_regclass('whole_map') is not null as ready")).rows[0].ready && (await db.query('select doc::text from whole_map')).rows[0]?.doc;
+    if (!doc) return reply.code(503).send({ statusCode: 503, error: 'Service Unavailable', message: 'The whole map is still being worked out' });
+    return reply.type('application/json').send(doc);
   });
 
   app.get('/start', async () => {

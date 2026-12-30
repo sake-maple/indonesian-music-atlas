@@ -5,7 +5,8 @@ import { readFile } from 'node:fs/promises';
 import type { AddressInfo } from 'node:net';
 import { after, before, test } from 'node:test';
 import pg from 'pg';
-import { buildApi } from '../src/api.ts';
+import { buildApi, readMap } from '../src/api.ts';
+import { whole } from '../src/whole.ts';
 
 const NAME = 'indonesian_music_atlas_test';
 const admin = new pg.Client('postgres://localhost/postgres');
@@ -121,12 +122,21 @@ test('route goes through band members, also when compilations are skipped', asyn
 const names = (list: any[]) => list.map((x) => x.name ?? x.title);
 
 test('the whole map has one entry per album, merges aliases and leaves out hidden releases', async () => {
-  const { albums, artists, links, members } = (await get('/map')).body;
+  const { albums, artists, links, members } = await readMap(db);
   assert.deepEqual(members, [{ bandId: 1, memberId: 3 }]); // once, though Citra has two profiles there
   assert.deepEqual(albums.map((a: any) => [a.id, a.versions]), [[1, [1, 6]], [2, [2]], [3, [3]], [4, [4]]]);
   assert.deepEqual(artists.map((a: any) => [a.id, a.type, a.links]), [[1, 'band', 2], [2, 'act', 2], [3, 'person', 3], [4, 'act', 1], [5, 'person', 1]]);
   assert.deepEqual(links.map((l: any) => `${l.artistId}-${l.albumId}`), ['1-1', '2-1', '2-2', '3-2', '3-3', '4-3', '5-4']);
   assert.deepEqual(links[1], { artistId: 2, albumId: 1, main: false, track: false, roles: ['Drums'], verified: true });
+});
+
+test('the site gets the whole map that the last load saved', async () => {
+  assert.equal((await get('/whole')).status, 503); // nothing worked out yet
+  await db.query('insert into whole_map (doc) values ($1)', [JSON.stringify(whole(await readMap(db)))]);
+  const { acts, connected } = (await get('/whole')).body;
+  assert.deepEqual([acts.map((a: any) => a[1]), connected], [['Ana', 'Dewi'], 2]); // main artists only, joined by Citra
+  await db.query('alter table whole_map rename to whole_map_old'); // a database loaded before this existed
+  try { assert.equal((await get('/whole')).status, 503); } finally { await db.query('alter table whole_map_old rename to whole_map'); }
 });
 
 test('opened dots bring their neighbours, with the links between them', async () => {
@@ -175,7 +185,7 @@ test('a release has the tags of all its versions, and only real labels can be op
 });
 
 test('bad input is 400 and hidden or unknown IDs are 404', async () => {
-  for (const u of ['/search', '/search?q=%20', '/artists/abc', '/artists/99999999999', '/route?from=1', '/map?open=x1', '/map?open=a1,a2,a3,a4,a5,a6', '/group?kind=mood']) assert.equal((await get(u)).status, 400, u);
+  for (const u of ['/search', '/search?q=%20', '/artists/abc', '/artists/99999999999', '/route?from=1', '/map', '/map?open=x1', '/map?open=a1,a2,a3,a4,a5,a6', '/group?kind=mood']) assert.equal((await get(u)).status, 400, u);
   for (const u of ['/artists/999', '/artists/7', '/artists/8', '/artists/9', '/releases/5', '/route?from=1&to=7']) assert.equal((await get(u)).status, 404, u);
 });
 
