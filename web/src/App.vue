@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
-import { buildGraph, get, phrase, roles, type ArtistDetail, type Credit, type Graph, type GraphData, type Node, type Pair, type ReleaseDetail, type Step } from './graph.ts';
+import { buildGraph, get, phrase, roles, starters, type ArtistDetail, type Credit, type Graph, type GraphData, type Node, type Pair, type ReleaseDetail, type Step } from './graph.ts';
 import { createMap } from './map.ts';
 
 // The address holds the page's state, so links can be shared and the back button works.
-//   #/route/<from>/<to>[/all]   #/artist/<id>   #/release/<id>   #/explore   #/duplicates
-const START = '#/route/3611092/7240217'; // The Adams to Bilal Indrajaya
+//   #/explore (the opening page)   #/route/<from>/<to>[/all]   #/artist/<id>   #/release/<id>   #/map   #/duplicates
+const START = '#/route/3675544/2544090'; // Fariz RM to Senyawa
 const parse = () => {
-  const [, page = '', a, b, all] = (location.hash || START).split('/');
+  const [, page = '', a, b, all] = (location.hash || '#/explore').split('/');
   return { page, id: Number(a), to: Number(b), all: all === 'all' };
 };
 const at = ref(parse());
@@ -52,6 +52,10 @@ watch([at, graph], async () => {
 const key = (s: { type: string; id: number }) => (s.type === 'release' ? `r${graph.value!.albumOf.get(s.id)}` : `a${s.id}`);
 const between = (a: string, b: string) => graph.value!.edgeByKey.get(`${a}-${b}`) ?? graph.value!.edgeByKey.get(`${b}-${a}`);
 
+const starts = computed(() => (graph.value ? starters(graph.value) : []));
+const opened = shallowRef<Node[]>([]); // the last few clicked, oldest first. The map shows these and everything next to them
+let onMap = new Set<string>();
+
 function highlight() {
   const g = graph.value!, nodes = new Set<string>(), edges = new Set<string>();
   const list = steps.value ?? [];
@@ -66,7 +70,15 @@ function highlight() {
     nodes.add(chosen.key);
     for (const e of chosen.links) { nodes.add(e.artist.key); nodes.add(e.to.key); edges.add(e.key); }
   }
-  map?.highlight(nodes, edges);
+  const page = at.value.page;
+  if (chosen) opened.value = onMap.has(chosen.key) ? [...opened.value.filter((n) => n !== chosen), chosen].slice(-5) : [chosen]; // more than five gets crowded
+  else opened.value = [];
+  let keys = new Set(starts.value.map((s) => s.node.key));
+  if (page === 'route') keys = nodes.size ? nodes : new Set([`a${from.value}`, `a${to.value}`].filter((k) => g.byKey.has(k)));
+  else if (page === 'map') keys = new Set(g.byKey.keys());
+  else if (chosen) keys = new Set(opened.value.flatMap((n) => [n.key, ...n.links.flatMap((e) => [e.artist.key, e.to.key])]));
+  onMap = chosen ? keys : new Set();
+  map?.show(keys, nodes, edges, chosen?.key, opened.value.length > 1);
 }
 
 /** One sentence per link: an artist on a record, or a member of a band. */
@@ -117,9 +129,8 @@ watch(q, (text) => {
 const KIND = { record: 'Record', band: 'Band', act: 'Act', person: 'Person' };
 const hits = computed(() => {
   const g = graph.value;
-  if (!g) return [];
-  if (found.value) return found.value.flatMap((s) => g.byKey.get(s.type === 'release' ? `r${g.albumOf.get(s.id)}` : `a${s.id}`) ?? []);
-  return g.nodes.filter((n) => n.type !== 'record').sort((a, b) => b.links.length - a.links.length).slice(0, 8);
+  if (!g || !found.value) return [];
+  return found.value.flatMap((s) => g.byKey.get(s.type === 'release' ? `r${g.albumOf.get(s.id)}` : `a${s.id}`) ?? []);
 });
 
 const month = ref('');
@@ -142,14 +153,15 @@ onMounted(async () => {
 <template>
   <header>
     <h1>Indonesian Music Atlas</h1>
-    <p>Discs are records, big dots are bands and acts, small dots are credited people. Dotted lines join bands and their members.</p>
+    <p>Discs are records, big dots bands and acts, small dots people. Dotted lines join bands and members. Click anything to see more.</p>
   </header>
 
   <div class="map">
     <svg ref="svg" role="img" aria-label="Map of records, bands and people. The panel holds the same information as text."></svg>
     <div class="tools">
-      <button :aria-pressed="showAll" @click="showAll = !showAll">{{ showAll ? 'Key people only' : 'Show everyone' }}</button>
-      <a href="#/explore">Whole map</a>
+      <button v-if="opened.length || at.page === 'map'" :aria-pressed="showAll" @click="showAll = !showAll">{{ showAll ? 'Key people only' : 'Show everyone' }}</button>
+      <a v-if="opened.length || at.page === 'map'" href="#/explore">Start again</a>
+      <a v-else-if="!connecting" href="#/map">Whole map</a>
     </div>
   </div>
 
@@ -261,7 +273,11 @@ onMounted(async () => {
         </ul>
       </section>
       <label>Find a band, record or person<input v-model="q" type="search" autocomplete="off" maxlength="100"></label>
-      <div class="list">
+      <div v-if="!found && !artist && !release && !pairs" class="list">
+        <h2>Or start with one of these</h2>
+        <a v-for="s in starts" :key="s.node.key" :href="link(s.node)"><div>{{ s.node.name }}</div><span>{{ s.decade }}s</span></a>
+      </div>
+      <div v-if="found" class="list">
         <a v-for="n in hits" :key="n.key" :href="link(n)"><div>{{ n.name }}</div><span>{{ KIND[n.type] }}</span></a>
         <p v-if="!hits.length">Nothing by that name in the atlas.</p>
       </div>
