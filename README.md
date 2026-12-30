@@ -13,11 +13,11 @@ npm install
 npm test
 ```
 
-**Option A: keep the dump.** Best if you will run this more than once. The file is about 10.5 GB, and the server can't resume a broken download.
+**Option A: keep the dump.** Best if you will run this more than once. The December 2026 file is 11.4 GB. If the download breaks, run the same `curl` command again and `-C -` resumes it.
 
 ```sh
 mkdir -p dumps
-curl -fL -o dumps/releases.xml.gz 'https://data.discogs.com/?download=data%2F2026%2Fdiscogs_20261201_releases.xml.gz'
+curl -fL -C - -o dumps/releases.xml.gz 'https://data.discogs.com/?download=data%2F2026%2Fdiscogs_20261201_releases.xml.gz'
 npm run extract -- --input dumps/releases.xml.gz
 ```
 
@@ -27,7 +27,7 @@ npm run extract -- --input dumps/releases.xml.gz
 curl -fL 'https://data.discogs.com/?download=data%2F2026%2Fdiscogs_20261201_releases.xml.gz' | npm run extract -- --input -
 ```
 
-For a later month, change both dates in the address.
+For a later month, change both dates in the address. With option A, also move or delete the old file first, or `curl` will try to resume from it.
 
 Then compare the result with the prototype:
 
