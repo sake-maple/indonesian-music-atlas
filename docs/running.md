@@ -37,7 +37,7 @@ It writes `data/releases.jsonl`, `data/artists.jsonl` (band members, aliases and
 | --- | --- |
 | The act's Discogs profile says it is Indonesian | Yes, with its records from every country |
 | The profile says it is foreign | No, unless it shares a record with an act that is in |
-| The profile doesn't say | Yes, if at least half its releases came out in Indonesia |
+| The profile doesn't say, or only gives a birthplace in Indonesia and also mentions another country | Yes, if at least half its releases came out in Indonesia |
 | A compilation by various artists | Yes, if at least half its known acts are in |
 
 The rule is in `src/who.ts`. There is no list to maintain: fix a mistake on Discogs, and it arrives with a later import.

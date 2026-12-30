@@ -9,10 +9,21 @@ const PLACE = 'USA|U\\.S\\.A|United States|UK|England|Germany|Netherlands|Hollan
 const PLAIN = /\bis (an? )?Indonesian\b|(based in|from)\b[^.]{0,30}\bIndonesia\b/;
 const YES = [/\bIndonesian\b(?!\s+(descent|origin|roots|parents|born))(?!-)/, new RegExp(`\\b(from|based in|out of|formed in|band in|in)\\b[^.]{0,40}\\b(Indonesia|${CITY})\\b`), new RegExp(`^[^.]{0,60}\\b(${CITY})\\b[^.]{0,20}Indonesia`)];
 const NO = [new RegExp(`\\b(${OTHER})\\b`), new RegExp(`\\b(from|based in|formed in)\\b[^.]{0,40}\\b(${PLACE})\\b`)];
+// A birthplace in Indonesia, but not "born and raised in Jakarta" or "born as Sri, a singer from Aceh".
+const BORN = new RegExp(`\\bborn\\b(?! as\\b| and raised)[^.;)]{0,80}?\\b(Indonesia|${CITY})\\b(,? (Java|Indonesia|Dutch East Indies))*`, 'gi');
+const ABROAD = new RegExp(`\\b(${OTHER}|${PLACE})\\b`);
 
-/** What a profile's first sentence or so says: 1 is Indonesian, -1 is foreign, 0 is neither. */
+/** What a profile says: 1 is Indonesian, -1 is foreign, 0 is neither. A birthplace proves nothing when the profile also mentions another country, because many Dutch musicians were born in Bandung. */
 export function says(profile: string): 1 | 0 | -1 {
-  const p = profile.replace(/\s+/g, ' ').trim().slice(0, 400).replace(/\[\/?\w[^\]]*\]/g, '').slice(0, 160);
+  const text = profile.replace(/\s+/g, ' ').trim(), verdict = start(text);
+  if (verdict < 1) return verdict;
+  const rest = text.replace(BORN, 'born').replace(/\[\/?\w[^\]]*\]/g, '').replaceAll('Dutch East Indies', '');
+  return !ABROAD.test(rest) || start(rest) === 1 ? 1 : 0;
+}
+
+/** What the first sentence or so says. */
+function start(profile: string): 1 | 0 | -1 {
+  const p = profile.slice(0, 400).replace(/\[\/?\w[^\]]*\]/g, '').slice(0, 160);
   const first = (list: RegExp[]) => list.map((r) => r.exec(p)).find(Boolean)?.index ?? -1;
   const yes = first(YES), no = first(NO);
   if (PLAIN.test(p) && !/\bborn\b/.test(p)) return 1;
