@@ -9,6 +9,7 @@ A clickable prototype exists as a claude.ai artifact, with hand-collected credit
 
 ## Commands
 
+- `npm run update` is the monthly update: import, check, and put online. Only the owner runs it
 - `npm test`, `npm run typecheck`, `npm run bench`
 - `npm run import -- 2027-01` updates `data/` from that month's dumps, `npm run db:report` shows what changed since last month's data
 - `npm run compare`
@@ -23,7 +24,7 @@ Node 22.18+ runs the TypeScript directly, so there is no build step. Use only er
 - [x] Step 1: importer written and tested on made-up releases.
 - [x] Run on the December 2026 dump: 65 releases kept, 61 of 69 prototype credits confirmed
 - [x] Step 2: PostgreSQL tables, keyed on Discogs IDs. See `db/`
-- [x] Step 3: monthly import, run by GitHub in `.github/workflows/import.yml`. **Not yet run on GitHub.** After an import it starts `publish.yml`, which loads the data into Neon
+- [x] Step 3: monthly import. The owner runs `npm run update` (`update.sh`) once a month, because Discogs refuses downloads from GitHub's servers (HTTP 403). Don't disguise the import to get around that. The script saves the data as a GitHub release and starts `publish.yml`, which loads it into Neon
 - [x] Step 4: Fastify API: search, artist and release details, route between two artists. See `src/api.ts`
 - [x] Step 5a: Vue site in `web/`: map, Connect and Explore. The prototype's Stories tab is left out until there are real stories
 - [x] Step 5b: online at https://indonesian-music-atlas.vercel.app since 30 December 2026. Vercel runs the site and API, Neon the database. See "Put it online" in the README

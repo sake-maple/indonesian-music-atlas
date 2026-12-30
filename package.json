@@ -8,6 +8,7 @@
     "node": ">=22.18"
   },
   "scripts": {
+    "update": "bash update.sh",
     "import": "node src/import.ts",
     "extract": "node src/cli.ts",
     "compare": "node src/compare-cli.ts",

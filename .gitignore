@@ -4,6 +4,7 @@ dumps/
 *.xml.gz
 .claude/
 dist/
+.DS_Store
 .vercel/
 .env
 data/*.jsonl
