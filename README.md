@@ -41,6 +41,22 @@ npm run compare
 
 For each record it lists the credits Discogs confirms, the ones Discogs doesn't have, and people the prototype missed.
 
+## Load it into PostgreSQL
+
+You need PostgreSQL 18 running locally, with `psql` on your `PATH`. Create the database once:
+
+```sh
+createdb indonesian_music_atlas
+```
+
+Then, after each extract:
+
+```sh
+npm run db:load
+```
+
+This rebuilds every table from `out/releases.jsonl`, then applies the hand-made fixes in `db/manual.sql`. It is one transaction, so a failed load changes nothing. **Edits made directly in the database are lost on the next load.** Put them in `db/manual.sql`.
+
 ## Options
 
 | Option | Default | Meaning |

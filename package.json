@@ -8,6 +8,7 @@
   "scripts": {
     "extract": "node src/cli.ts",
     "compare": "node src/compare-cli.ts",
+    "db:load": "psql -X -q -1 -v ON_ERROR_STOP=1 -d indonesian_music_atlas -f db/schema.sql -f db/load.sql -f db/manual.sql -f db/check.sql",
     "test": "node --test 'test/*.test.ts'",
     "typecheck": "tsc",
     "bench": "node test/bench.ts"
