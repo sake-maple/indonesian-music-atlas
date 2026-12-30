@@ -49,7 +49,9 @@ Node 22.18+ runs the TypeScript directly, so there is no build step. Use only er
     - [x] 2. Later editions: the map always shows the year, at the free spot nearest the middle of the line
     - [x] 3. New header and opening page: search at the top of every page, one menu (at the bottom on phones), the story first, a key instead of an introduction
     - [x] 4. Decades, genres, styles and labels: lines between acts, read from the whole map (`NEAR` in `src/api.ts`). They can come from any year, and the key says so. A phone gets the 30 biggest acts
-    - [ ] 5. Record fan for up to about 20 people, left-to-right routes, track table
+    - [x] 5a. Maps in reading order: a fan for records with up to about 28 people (`fan` in `web/src/map.ts`), routes from left to right (`inSteps`), stories from old to new. On small screens the list replaces the map of a record or route
+    - [ ] 5b. An act's map: the act in the middle, its records in two rings around it, clockwise from old to new. Opening an act starts a clean map instead of growing the old one
+    - [ ] 5c. Track table on record pages: who sings and who writes each song
   - Later: cities. Discogs lacks them, so they need work by hand
 
 ## Proposed approach

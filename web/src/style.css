@@ -15,7 +15,7 @@ button{cursor:pointer}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
 header{color:#fff;padding:12px 16px 14px;display:grid;gap:10px}
-.name{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:0 14px}
+.brand{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:0 14px}
 h1{font-size:21px;line-height:1;font-weight:800;margin:0;letter-spacing:-.015em;white-space:nowrap}
 .by{color:inherit;font-size:13px;font-weight:600;text-underline-offset:3px;padding:5px 0;white-space:nowrap}
 .nav{display:flex}
@@ -49,6 +49,13 @@ h1{font-size:21px;line-height:1;font-weight:800;margin:0;letter-spacing:-.015em;
 @media(max-width:859.9px){
 #lead .opener{color:#fff;padding:2px 16px 18px}
 #lead .small{display:none}
+.map.listed{display:none} /* the list below is the map */
+.sleeve{float:left;width:84px;height:84px;margin:2px 14px 10px 0;border:4px solid var(--sun);border-radius:50%;display:grid;place-items:center;font:800 14px/1 Gabarito,sans-serif;color:#1a0f0d;background:radial-gradient(#fff 34%,#120a09 37% 52%,#4a3a37 53%,#120a09 55% 66%,#4a3a37 67%,#120a09 69%)}
+.sleeve~.tags{clear:left}
+.rail.rows li{position:relative;border:0;padding:0 0 16px 28px}
+.rail.rows li::before{content:"";position:absolute;left:0;top:4px;width:16px;height:16px;border-radius:50%;background:var(--accent)}
+.rail.rows li::after{content:"";position:absolute;left:7px;top:20px;bottom:-4px;width:2px;background:var(--accent)}
+.rail.rows li:last-child::after{display:none}
 .map.less{height:max(180px,32svh)}
 .tools a{display:none} /* Explore, in the menu, does the same */
 .key.extra{display:none}
@@ -57,7 +64,7 @@ h1{font-size:21px;line-height:1;font-weight:800;margin:0;letter-spacing:-.015em;
 @media(min-width:860px){
 #app{height:100%;display:grid;grid-template:auto auto minmax(0,1fr)/minmax(0,1fr) 420px;overflow:hidden}
 header{grid-column:1/3;grid-template-columns:auto 1fr;align-items:center;gap:10px 24px;padding:14px 20px 14px 28px}
-.name{gap:14px}
+.brand{gap:14px}
 h1{font-size:26px}
 .by{font-size:14px}
 .nav{justify-content:flex-end;gap:4px}
@@ -66,11 +73,13 @@ h1{font-size:26px}
 .nav [aria-current]{background:#fff;color:#1a0f0d}
 .find{grid-column:1/3}
 #lead{display:none}
+.sleeve{display:none}
 .pitch{grid-area:2/1;font-size:clamp(28px,3.2vw,44px);font-weight:800;letter-spacing:-.02em;border:0;margin:0;padding:14px 28px 0}
 .map,.key{grid-area:3/1}
 .key{z-index:1;align-self:end;justify-self:start;padding:0 28px 20px;font-size:14px;gap:4px 20px;pointer-events:none}
 .key.extra{max-width:calc(100% - 330px)}
 .panel{grid-area:2/2/4/3;overflow-y:auto;overscroll-behavior:contain;scroll-padding:12px 0}}
+@media(min-width:860px) and (max-width:1239.9px){.key.extra{max-width:none;padding-bottom:68px}} /* above the buttons */
 @media(min-width:1240px){header{grid-template-columns:auto 1fr 380px}.find{grid-column:auto}}
 
 .map{position:relative;overflow:hidden;flex:none;height:max(180px,42svh)}
@@ -100,10 +109,13 @@ h1{font-size:26px}
 
 .panel{background:var(--bg);padding:18px 16px 28px}
 @media(min-width:860px){.panel{padding:22px 24px 28px}}
-.pick{display:grid;grid-template-columns:minmax(0,1fr) 48px minmax(0,1fr);gap:8px;align-items:end}
+.pick{display:grid;grid-template-columns:minmax(0,1fr) 48px;gap:8px}
+.pick label{grid-column:1}
+.pick input:not(:focus)::-webkit-search-cancel-button{display:none} /* leaves the whole box for the name */
+.swap svg{transform:rotate(90deg)}
 label{font-size:14px;color:var(--soft);display:block}
 input[type=search]{width:100%;height:46px;border:1.5px solid var(--line);border-radius:10px;background:var(--fill);padding:0 10px;font-size:16px;color:var(--ink)}
-.swap{height:46px;border:0;border-radius:10px;background:var(--fill);display:grid;place-items:center}
+.swap{grid-area:1/2/3/3;align-self:center;height:48px;border:0;border-radius:10px;background:var(--fill);display:grid;place-items:center}
 .check{display:flex;align-items:center;gap:10px;min-height:44px;font-size:15px;color:var(--ink)}
 .check input{width:20px;height:20px;accent-color:#c4271d}
 h2{font-size:22px;line-height:1.15;margin:8px 0 10px;font-weight:800;overflow-wrap:anywhere}
