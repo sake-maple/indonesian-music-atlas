@@ -53,6 +53,12 @@ export function phrase(l: Link | null): string {
   return l.track || l.roles.length ? 'performed on' : 'worked on';
 }
 
+/** Searches, not links to one album: Discogs has no listening links. A title like "Ketabo / Ampar Ampar Pisang" is two songs, and "=" starts a translation, so only the first part counts. */
+export function listen(artist: string, title = ''): { name: string; url: string }[] {
+  const words = encodeURIComponent(`${artist} ${title.split(/ [/=•] /)[0]}`.replaceAll('/', ' ').trim());
+  return [{ name: 'Spotify', url: `https://open.spotify.com/search/${words}` }, { name: 'YouTube', url: `https://www.youtube.com/results?search_query=${words}` }];
+}
+
 /** One line per person: their roles without repeats. */
 export function roles(credits: Credit[]): string {
   const text = credits.map((c) => (c.kind === 'main' ? 'Main artist' : c.kind === 'track' ? `Track ${c.tracks}` : c.role ? c.role + (c.roleDetail ? ` (${c.roleDetail})` : '') : 'Role unknown'));

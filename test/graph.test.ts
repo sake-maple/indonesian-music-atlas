@@ -1,7 +1,7 @@
 // How the site turns one part of the atlas into dots and lines.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { buildGraph } from '../web/src/graph.ts';
+import { buildGraph, listen } from '../web/src/graph.ts';
 
 test('dots and lines keep what the server knows about the whole atlas', () => {
   const g = buildGraph({
@@ -13,4 +13,13 @@ test('dots and lines keep what the server knows about the whole atlas', () => {
   assert.equal(g.albumOf.get(6), 1);
   assert.deepEqual([...g.edgeByKey.keys()], ['a1-r1', 'a3-a1']);
   assert.deepEqual(g.nodes.map((n) => [n.key, n.degree, n.minor]), [['r1', 1, false], ['a1', 2, false], ['a3', 3, false], ['a5', 1, true]]);
+});
+
+test('listening searches use the first song or language of a title', () => {
+  const words = (artist: string, title?: string) => listen(artist, title).map((s) => decodeURIComponent(s.url.split(/search\/|query=/)[1]!));
+  assert.deepEqual(words('Sore', 'Centralismo'), ['Sore Centralismo', 'Sore Centralismo']);
+  assert.equal(words('Koes Plus', 'Ketabo / Ampar Ampar Pisang')[0], 'Koes Plus Ketabo');
+  assert.equal(words('', 'Twee Kwartetten = Deux Quatuors')[0], 'Twee Kwartetten'); // a compilation has no main artist
+  assert.equal(words('Reed/Mason')[0], 'Reed Mason'); // a slash would break Spotify's address
+  assert.match(listen('R&B? #1')[1]!.url, /R%26B%3F%20%231$/);
 });
