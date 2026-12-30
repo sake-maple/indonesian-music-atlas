@@ -28,17 +28,23 @@ function offLines(dots: Dot[], lines: [Dot, Dot][]) {
   }
 }
 
-/** One record: its own credits on the left, those from later editions on the right. No line can pass behind anyone. False if it doesn't fit that shape. */
-export function fan(dots: Dot[], edges: Edge[], record: string): boolean {
-  const hub = dots.find((d) => d.n.key === record), late = new Set(edges.filter((e) => e.link?.edition).map((e) => e.artist.key));
-  if (!hub || edges.length !== dots.length - 1 || edges.some((e) => e.to !== hub.n)) return false; // a band and its member, or more than one record
-  const main = new Set(edges.filter((e) => e.link?.main).map((e) => e.artist.key));
-  const people = dots.filter((d) => d !== hub).sort((a, b) => Number(main.has(b.n.key)) - Number(main.has(a.n.key)) || b.n.degree - a.n.degree || a.n.id - b.n.id);
-  let left = people.filter((d) => !late.has(d.n.key)), right = people.filter((d) => late.has(d.n.key));
-  if (!right.length || !left.length) { left = people.slice(0, Math.ceil(people.length / 2)); right = people.slice(left.length); }
-  if (Math.max(left.length, right.length) > 14) return false;
+/**
+ * What was opened in the middle, and everything next to it in two columns, so every name fits and no line passes behind anyone.
+ * A record has its own credits on the left and those from later editions on the right. An act has its records from old to new,
+ * down the left and then the right, and its members or bands after them. False if there are too many for that.
+ */
+export function columns(dots: Dot[], edges: Edge[], opened: string, [wide, high] = [460, 660]): boolean { // the space between the names
+  const hub = dots.find((d) => d.n.key === opened), near = new Map(edges.flatMap((e) => (e.artist.key === opened ? [[e.to.key, e]] : e.to.key === opened ? [[e.artist.key, e]] : []) as [string, Edge][]));
+  if (!hub || dots.some((d) => d !== hub && !near.has(d.n.key))) return false;
+  const main = (d: Dot) => Number(!!near.get(d.n.key)!.link?.main), year = (d: Dot) => (d.n.type === 'record' ? d.n.year ?? 9998 : 9999);
+  const all = dots.filter((d) => d !== hub).sort(hub.n.type === 'record' ? (a, b) => main(b) - main(a) || b.n.degree - a.n.degree || a.n.id - b.n.id : (a, b) => year(a) - year(b) || a.n.id - b.n.id);
+  const late = (d: Dot) => hub.n.type === 'record' && !!near.get(d.n.key)!.link?.edition;
+  let left = all.filter((d) => !late(d)), right = all.filter(late);
+  if (!right.length || !left.length || Math.max(left.length, right.length) > 26) { left = all.slice(0, Math.ceil(all.length / 2)); right = all.slice(left.length); }
+  const most = Math.max(left.length, right.length), row = hub.n.type === 'record' ? 46 : 60;
+  if (most > 26) return false;
   hub.x = hub.y = 0;
-  for (const [list, side, x] of [[left, 'left', -230], [right, 'right', 230]] as const) list.forEach((d, i) => { d.x = x; d.y = (i - (list.length - 1) / 2) * 46; d.side = side; });
+  for (const [list, side, x] of [[left, 'left', -1], [right, 'right', 1]] as const) list.forEach((d, i) => { d.x = x * Math.max(110, Math.min(230, wide / 2), most * row * Math.max(0.25, Math.min(0.35, wide / high / 2))); d.y = (i - (list.length - 1) / 2) * row; d.side = side; });
   return true;
 }
 
@@ -54,19 +60,19 @@ export function inSteps(dots: Dot[], route: string[]): boolean {
   return true;
 }
 
-/** Gives every dot a place. Dots with fx and fy stay where they are, and dots with a time stand from old to new. */
-export function layOut(dots: Dot[], lines: [Dot, Dot][], wide: boolean, start?: { x: number; y: number }, tidy = true) {
+/** Gives every dot a place. Dots with a time stand from old to new. */
+export function layOut(dots: Dot[], lines: [Dot, Dot][], wide: boolean, tidy = true) {
   const simulation = forceSimulation(dots)
     .force('link', forceLink(lines.map(([source, target]) => ({ source, target }))).distance(dots.length < 300 ? 130 : 75).strength(0.35))
     .force('charge', forceManyBody<Dot>().strength((d) => (d.n.minor ? -60 : -420)))
-    .force('x', forceX<Dot>((d) => d.when ?? start?.x ?? 0).strength((d) => (d.when === undefined ? (wide ? 0.05 : 0.1) : 0.5))).force('y', forceY(start?.y ?? 0).strength(wide ? 0.14 : 0.06))
+    .force('x', forceX<Dot>((d) => d.when ?? 0).strength((d) => (d.when === undefined ? (wide ? 0.05 : 0.1) : 0.5))).force('y', forceY(0).strength(wide ? 0.14 : 0.06))
     .force('collide', forceCollide<Dot>((d) => (d.n.minor ? d.r + 3 : d.r * 1.4 + 14)))
     .stop().tick(300);
   if (tidy) simulation.force('lines', () => offLines(dots, lines)).alpha(0.3).tick(120);
 }
 
 export function createMap(el: SVGSVGElement, onOpen: (n: Node) => void) {
-  let hot = new Set<string>(), hotEdges = new Set<string>(), showAll = false, first = true, queued = 0, focus = '', placed = 0;
+  let hot = new Set<string>(), hotEdges = new Set<string>(), first = true, queued = 0, focus = '', placed = 0, placedFor = '', star = false;
   const still = matchMedia('(prefers-reduced-motion:reduce)');
   const svg = select(el);
   let dots: Dot[] = [], edges: Edge[] = [], dotOf = new Map<string, Dot>();
@@ -74,38 +80,38 @@ export function createMap(el: SVGSVGElement, onOpen: (n: Node) => void) {
   let lines = svg.append('g').selectAll<SVGLineElement, Edge>('line'), groups = svg.append('g').selectAll<SVGGElement, Dot>('g'), labels: SVGTextElement[] = [];
 
   const span = (v: number[]) => Math.max(...v) - Math.min(...v) || 1;
+  /** What the names beside a column get. */
+  const side = () => Math.min(285, el.clientWidth * 0.34);
   /** Leaves space for names and the buttons, less of it when the map is short. */
-  const room = () => { const W = el.clientWidth || 1, H = el.clientHeight || 1; return [W - 2 * (dots.some((d) => d.side === 'left') ? Math.min(210, W * 0.3) : Math.min(dots.some((d) => d.side) ? 125 : 70, W * 0.17)), H - Math.min(160, H * 0.4)] as const; };
+  const room = () => { const W = el.clientWidth || 1, H = el.clientHeight || 1; return [W - 2 * (dots.some((d) => d.side === 'left') ? side() : Math.min(dots.some((d) => d.side) ? 125 : 70, W * 0.17)), H - Math.min(160, H * 0.4)] as const; };
 
-  /** Lays out this part of the atlas. When growing, dots already on the map stay put and new ones appear around the focus. */
-  function place(graph: Graph, grow: boolean, route: string[]) {
-    if (graph.nodes.length === dotOf.size && graph.nodes.every((n) => dotOf.has(n.key))) return;
-    const old = grow ? dotOf : new Map<string, Dot>(), start = old.get(focus);
-    dots = graph.nodes.map((n, i) => {
-      const d = { n, r: RADIUS[n.type], sx: 0, sy: 0, label: n.name.length > (route.length ? 36 : 28) ? `${n.name.slice(0, route.length ? 34 : 26).trim()}…` : n.name } as Dot;
-      const was = old.get(n.key);
-      if (was?.side) { d.x = was.x; d.y = was.y; d.from = { x: was.x, y: was.y }; } // the two columns of a record make way
-      else if (was) { d.x = d.fx = was.x; d.y = d.fy = was.y; }
-      else if (start) { d.x = start.x + 60 * Math.cos(i * 2.4); d.y = start.y + 60 * Math.sin(i * 2.4); }
-      return d; // without x and y, d3 spreads the dots out itself
+  /** Lays out this part of the atlas. Dots that were already there slide to their new place, and new ones come from the one that was clicked. */
+  function place(graph: Graph, route: string[]) {
+    if (graph.nodes.length === dotOf.size && graph.nodes.every((n) => dotOf.has(n.key)) && placedFor === focus) return;
+    const old = dotOf, act = focus.startsWith('a'); // an act's records have their year before the name
+    const long = route.length ? 36 : focus ? Math.max(12, Math.min(28, Math.floor((side() - 32) / 6.9) - (act ? 7 : 0))) : 28;
+    dots = graph.nodes.map((n) => {
+      const name = n.name.length > long ? `${n.name.slice(0, long - 2).trim()}…` : n.name;
+      return { n, r: RADIUS[n.type], sx: 0, sy: 0, label: act && n.year ? `${n.year} · ${name}` : name } as Dot; // without x and y, d3 spreads the dots out itself
     });
     dotOf = new Map(dots.map((d) => [d.n.key, d]));
     edges = graph.edges;
-    if (!(route.length ? inSteps(dots, route) : !old.size && fan(dots, edges, focus))) {
+    star = !!focus && columns(dots, edges, focus, [el.clientWidth - 2 * side(), room()[1]]);
+    if (!star && !inSteps(dots, route)) {
       // With nothing opened, the records stand in order of year, and people near theirs.
       const records = focus ? [] : dots.filter((d) => d.n.type === 'record').sort((a, b) => (a.n.year ?? 9999) - (b.n.year ?? 9999) || a.n.id - b.n.id);
       records.forEach((d, i) => { d.when = (i - (records.length - 1) / 2) * 190; });
       if (records.length) for (const d of dots) if (d.n.type !== 'record') { const own = d.n.links.flatMap((e) => dotOf.get(e.to.key)?.when ?? []); if (own.length) d.when = own.reduce((a, b) => a + b, 0) / own.length; }
-      layOut(dots, edges.map((e) => [dotOf.get(e.artist.key)!, dotOf.get(e.to.key)!]), el.clientWidth > el.clientHeight, start);
+      layOut(dots, edges.map((e) => [dotOf.get(e.artist.key)!, dotOf.get(e.to.key)!]), el.clientWidth > el.clientHeight);
     }
     // With nothing opened, the map fills the space. Stretching never brings a dot closer to a line.
     if (dots.length > 2 && !focus && !route.length) {
       const wide = span(dots.map((d) => d.x)), high = span(dots.map((d) => d.y)), [W, H] = room(), by = W / H / (wide / high);
       for (const d of dots) if (by > 1) d.x *= by; else d.y /= by;
     }
-    // New dots slide out from the one that was clicked.
-    const source = dotOf.get(focus);
-    if (source) for (const d of dots) if (!old.has(d.n.key)) d.from = { x: source.x, y: source.y };
+    const source = old.get(focus);
+    if (source) for (const d of dots) { const { x, y } = old.get(d.n.key) ?? source; d.from = { x, y }; }
+    placedFor = focus;
     placed = performance.now();
 
     svg.selectAll('*').remove();
@@ -132,7 +138,6 @@ export function createMap(el: SVGSVGElement, onOpen: (n: Node) => void) {
   }
 
   let view = zoomIdentity;
-  const shown = (n: Node) => showAll || !n.minor || hot.has(n.key);
 
   function draw() {
     queued = 0;
@@ -141,17 +146,18 @@ export function createMap(el: SVGSVGElement, onOpen: (n: Node) => void) {
     for (const d of dots) {
       d.sx = view.applyX(d.x + ((d.from?.x ?? d.x) - d.x) * left); d.sy = view.applyY(d.y + ((d.from?.y ?? d.y) - d.y) * left);
       // Faded dots don't take label space away from the highlighted ones.
-      if (shown(d.n) && (!hot.size || hot.has(d.n.key))) boxes.push([d.sx - d.r * k, d.sy - d.r * k, d.sx + d.r * k, d.sy + d.r * k, d.n.key]);
+      if (!hot.size || hot.has(d.n.key)) boxes.push([d.sx - d.r * k, d.sy - d.r * k, d.sx + d.r * k, d.sy + d.r * k, d.n.key]);
     }
+    svg.classed('tiny', k < 0.8);
     const state = (on: boolean) => (on ? ' on' : hot.size ? ' dim' : '');
     lines.each(function (e) {
       const a = dotOf.get(e.artist.key)!, b = dotOf.get(e.to.key)!;
       this.setAttribute('x1', String(a.sx)); this.setAttribute('y1', String(a.sy));
       this.setAttribute('x2', String(b.sx)); this.setAttribute('y2', String(b.sy));
       this.setAttribute('class', `edge${e.near ? ' near' : !e.link ? ' member' : e.link.verified ? '' : ' unsure'}${e.link?.edition ? ' late' : ''}${state(hotEdges.has(e.key))}`);
-      this.style.display = shown(e.artist) && shown(e.to) ? '' : 'none';
+      this.style.display = star && !hotEdges.has(e.key) ? 'none' : ''; // links between the others would run through the columns
     });
-    groups.attr('transform', (d) => `translate(${d.sx},${d.sy})`).attr('class', (d) => `node${state(hot.has(d.n.key))}`).style('display', (d) => (shown(d.n) ? null : 'none'));
+    groups.attr('transform', (d) => `translate(${d.sx},${d.sy})`).attr('class', (d) => `node${state(hot.has(d.n.key))}`);
     groups.select('.sym').attr('transform', `scale(${k})`);
 
     // Place the most important labels first, and only where they cover nothing. On the whole map, band names may cover dots.
@@ -160,23 +166,23 @@ export function createMap(el: SVGSVGElement, onOpen: (n: Node) => void) {
     dots.map((d, i) => [d, labels[i]!] as const).sort((a, b) => rank(a[0]) - rank(b[0])).forEach(([d, text]) => {
       const w = d.label.length * 6.9, r = d.r * k + (hot.has(d.n.key) ? 5 : 0);
       let at: [number, number] | null = null;
-      if (shown(d.n) && (!hot.size || hot.has(d.n.key))) {
+      if (!hot.size || hot.has(d.n.key)) {
         const under = [0, r + 14], over = [0, -r - 5], right = [r + 6 + w / 2, 4], left = [-r - 6 - w / 2, 4];
-        for (const [dx, dy] of (d.side === 'left' ? [left, under, over, right] : d.side === 'right' ? [right, under, over, left] : d.side === 'up' ? [over, under, right, left] : [under, over, right, left]) as [number, number][]) {
+        for (const [dx, dy] of (d.side === 'left' ? [left] : d.side === 'right' ? [right] : d.side === 'up' ? [over, under, right, left] : [under, over, right, left]) as [number, number][]) {
           const box: Box = [d.sx + dx - w / 2, d.sy + dy - 12, d.sx + dx + w / 2, d.sy + dy + 4, `${d.n.key}_`];
           if (free(box, d.n.key, !hot.size && d.n.type === 'band')) { at = [dx, dy]; boxes.push(box); break; }
         }
       }
       if (!at && (d.n.key === focus || (hot.has(d.n.key) && hot.size < 12))) { at = [0, r + 14]; boxes.push([d.sx - w / 2, d.sy + r + 2, d.sx + w / 2, d.sy + r + 18, `${d.n.key}_`]); } // always name the focus, and every stop on a short route
       text.style.display = at ? '' : 'none';
-      if (at) { text.setAttribute('x', String(at[0])); text.setAttribute('y', String(at[1])); }
+      if (at) { text.setAttribute('x', String(at[0] && Math.sign(at[0]) * (r + 6))); text.setAttribute('y', String(at[1])); text.style.textAnchor = !at[0] ? 'middle' : at[0] > 0 ? 'start' : 'end'; }
     });
     // The year on a line: this credit is from a later edition than the record's own year. Without it the credit would look original,
     // so it is always there: at the free spot nearest the middle of the line, or else where it covers least. Dots count more, because they would hide it.
     editions.each(function (e) {
       const a = dotOf.get(e.artist.key)!, b = dotOf.get(e.to.key)!;
       let best: Box | undefined, least = Infinity;
-      if (shown(e.artist) && shown(e.to) && (!hot.size || hotEdges.has(e.key))) for (const t of SPOTS) {
+      if (!hot.size || hotEdges.has(e.key)) for (const t of SPOTS) {
         const x = a.sx + (b.sx - a.sx) * t, y = a.sy + (b.sy - a.sy) * t, box: Box = [x - 16, y - 8, x + 16, y + 8, `${e.key}_`];
         if (x < 16 || y < 8 || x > W - 16 || y > H - 8) continue;
         const covers = boxes.reduce((sum, o) => sum + (o[4].endsWith('_') ? 1 : 4) * Math.max(0, Math.min(box[2], o[2]) - Math.max(box[0], o[0])) * Math.max(0, Math.min(box[3], o[3]) - Math.max(box[1], o[1])), 0);
@@ -196,7 +202,7 @@ export function createMap(el: SVGSVGElement, onOpen: (n: Node) => void) {
   svg.call(zoomer).on('dblclick.zoom', null);
 
   function fit() {
-    const inView = dots.filter((d) => (hot.size ? hot.has(d.n.key) : shown(d.n)));
+    const inView = dots.filter((d) => (hot.size ? hot.has(d.n.key) : true));
     const W = el.clientWidth, H = el.clientHeight;
     if (!inView.length || !W || !H) return;
     const xs = inView.map((d) => d.x), ys = inView.map((d) => d.y);
@@ -211,7 +217,6 @@ export function createMap(el: SVGSVGElement, onOpen: (n: Node) => void) {
   resize.observe(el);
 
   return {
-    show(graph: Graph, nodes: Set<string>, lit: Set<string>, chosen = '', grow = false, route: string[] = []) { focus = chosen; place(graph, grow, route); hot = nodes; hotEdges = lit; paint(); fit(); },
-    setShowAll(all: boolean) { showAll = all; paint(); if (!hot.size) fit(); },
+    show(graph: Graph, nodes: Set<string>, lit: Set<string>, chosen = '', route: string[] = []) { focus = chosen; place(graph, route); hot = nodes; hotEdges = lit; paint(); fit(); },
   };
 }

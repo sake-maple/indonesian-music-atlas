@@ -79,8 +79,8 @@ h1{font-size:26px}
 .key{z-index:1;align-self:end;justify-self:start;padding:0 28px 20px;font-size:14px;gap:4px 20px;pointer-events:none}
 .key.extra{max-width:calc(100% - 330px)}
 .panel{grid-area:2/2/4/3;overflow-y:auto;overscroll-behavior:contain;scroll-padding:12px 0}}
-@media(min-width:860px) and (max-width:1239.9px){.key.extra{max-width:none;padding-bottom:68px}} /* above the buttons */
-@media(min-width:1240px){header{grid-template-columns:auto 1fr 380px}.find{grid-column:auto}}
+@media(min-width:860px) and (max-width:1319.9px){.key.extra{max-width:none;padding-bottom:68px}} /* above the buttons */
+@media(min-width:1320px){header{grid-template-columns:auto 1fr 380px}.find{grid-column:auto}}
 
 .map{position:relative;overflow:hidden;flex:none;height:max(180px,42svh)}
 @media(min-width:860px){.map{height:auto}}
@@ -102,6 +102,7 @@ h1{font-size:26px}
 .node text{fill:#fff;font-size:13px;font-weight:600;text-anchor:middle;paint-order:stroke;stroke:var(--red);stroke-width:4px;stroke-linejoin:round;pointer-events:none}
 .node .lab{pointer-events:auto}
 .node .yr{fill:#1a0f0d;stroke:none;font-size:9px;font-weight:800}
+.tiny .yr{display:none}
 .node .ring{stroke:var(--sun);stroke-width:4;display:none}
 .node.on .ring{display:block}
 .tools{position:absolute;right:12px;bottom:12px;display:flex;gap:8px}
