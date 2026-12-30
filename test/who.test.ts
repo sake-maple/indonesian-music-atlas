@@ -8,6 +8,9 @@ test('reads from a profile whether an act is Indonesian', () => {
   for (const p of ['Indonesian rock band from Bandung.', 'Singer based in Jakarta, Indonesia. Worked with Dutch musicians.', 'Rock band from [url=x]Surabaya[/url].', 'English: Indonesian pop singer.']) assert.equal(says(p), 1, p);
   for (const p of ['Dutch singer, born in Jakarta, Indonesia.', 'American jazz musician who played Indonesian gamelan.', 'Dutch-Indonesian guitarist.', 'Band from London, England.']) assert.equal(says(p), -1, p);
   for (const p of ['', 'Rock band.', 'Singer of Indonesian descent.']) assert.equal(says(p), 0, p);
+  // A birthplace is enough, unless the profile also mentions another country. Then the releases decide.
+  for (const p of ['Born in Bali, Indonesia, 25 June 2003, he has performed since 2013.', 'Trance producer born and raised in Jakarta, Indonesia.', 'Born 1931 in Bandung, Dutch East Indies.', 'Indonesian pianist, born in Jakarta. Studied in the Netherlands.']) assert.equal(says(p), 1, p);
+  for (const p of ['Born 1907 in Bandung, Indonesia, died 1987 in Maarheeze, Netherlands. A leading figure in Dutch music.', 'Born in 1956, in Denpasar, Bali. His father brought cassettes from the United States.']) assert.equal(says(p), 0, p);
 });
 
 test('chooses acts by profile, then by where their releases came out, and compilations by who is on them', async () => {
