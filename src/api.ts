@@ -297,12 +297,14 @@ export function buildApi(db: Pool, opts: FastifyServerOptions = {}) {
   app.get('/duplicates', async () => ({ pairs: (await db.query(DUPLICATES)).rows }));
 
   // What the opened dots link to, such as ?open=a3675544,r5224981.
-  app.get<{ Querystring: { open: string } }>('/map', {
-    schema: { querystring: { type: 'object', required: ['open'], properties: { open: { type: 'string', pattern: '^[ar][1-9]\\d{0,8}(,[ar][1-9]\\d{0,8}){0,4}$' } } } },
+  // open: up to 5 dots with everything next to them. only: up to 30 dots and the links between them.
+  app.get<{ Querystring: { open?: string; only?: string } }>('/map', {
+    schema: { querystring: { type: 'object', oneOf: [{ required: ['open'] }, { required: ['only'] }], properties: {
+      open: { type: 'string', pattern: '^[ar][1-9]\\d{0,8}(,[ar][1-9]\\d{0,8}){0,4}$' }, only: { type: 'string', pattern: '^[ar][1-9]\\d{0,8}(,[ar][1-9]\\d{0,8}){0,29}$' } } } },
   }, async (req) => {
-    const keys = req.query.open.split(',');
+    const keys = (req.query.open ?? req.query.only)!.split(',');
     const ids = (type: string) => keys.filter((k) => k[0] === type).map((k) => Number(k.slice(1)));
-    return map(ids('a'), ids('r'), true);
+    return map(ids('a'), ids('r'), !!req.query.open);
   });
 
   app.get('/whole', async (_req, reply) => {

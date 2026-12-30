@@ -141,6 +141,8 @@ test('opened dots bring their neighbours, with the links between them', async ()
   assert.deepEqual(await open('a6'), await open('a3')); // a merged profile
   assert.deepEqual(await open('r6'), [[1, 2], [1], 2, 0]); // another version of 1
   assert.deepEqual(await open('a1,r2'), [[1, 2, 3], [1, 2], 4, 1]);
+  const { body } = await get('/map?only=a1,r1'); // a story: only what it names
+  assert.deepEqual([body.artists.map((a: any) => a.id), body.albums.map((a: any) => a.id), body.links.length], [[1], [1], 1]);
   assert.equal((await get('/map?open=a1')).body.artists[1].links, 3); // counts links outside this part too
   assert.deepEqual(await open('r5'), [[], [], 0, 0]); // hidden
 });
@@ -181,7 +183,7 @@ test('a release has the tags of all its versions, and only real labels can be op
 });
 
 test('bad input is 400 and hidden or unknown IDs are 404', async () => {
-  for (const u of ['/search', '/search?q=%20', '/artists/abc', '/artists/99999999999', '/route?from=1', '/map', '/map?open=x1', '/map?open=a1,a2,a3,a4,a5,a6', '/group?kind=mood']) assert.equal((await get(u)).status, 400, u);
+  for (const u of ['/search', '/search?q=%20', '/artists/abc', '/artists/99999999999', '/route?from=1', '/map', '/map?open=x1', '/map?only=x1', '/map?open=a1&only=a1', '/map?open=a1,a2,a3,a4,a5,a6', '/group?kind=mood']) assert.equal((await get(u)).status, 400, u);
   for (const u of ['/artists/999', '/artists/7', '/artists/8', '/artists/9', '/releases/5', '/route?from=1&to=7']) assert.equal((await get(u)).status, 404, u);
 });
 

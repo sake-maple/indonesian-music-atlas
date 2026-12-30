@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { buildGraph, listen } from '../web/src/graph.ts';
+import { keys, parts, stories } from '../web/src/stories.ts';
 
 test('dots and lines keep what the server knows about the whole atlas', () => {
   const g = buildGraph({
@@ -22,4 +23,13 @@ test('listening searches use the first song or language of a title', () => {
   assert.equal(words('', 'Twee Kwartetten = Deux Quatuors')[0], 'Twee Kwartetten'); // a compilation has no main artist
   assert.equal(words('Reed/Mason')[0], 'Reed Mason'); // a slash would break Spotify's address
   assert.match(listen('R&B? #1')[1]!.url, /R%26B%3F%20%231$/);
+});
+
+test('every story reads as text with links, and fits on one map', () => {
+  assert.deepEqual(parts('By [Sore](a3609750) in [2005](r5224981).').map((p) => [p.text, p.type, p.id]), [['By ', 'artist', 0], ['Sore', 'artist', 3609750], [' in ', 'artist', 0], ['2005', 'release', 5224981], ['.', 'artist', 0]]);
+  assert.equal(new Set(stories.map((s) => s.slug)).size, stories.length);
+  for (const s of stories) {
+    assert.ok(keys(s).length > 1 && keys(s).length <= 30, s.slug);
+    assert.doesNotMatch(s.text.flatMap(parts).map((p) => p.text).join(''), /[[\]]|\]\(/, s.slug); // a mistyped link
+  }
 });

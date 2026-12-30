@@ -43,7 +43,8 @@ Node 22.18+ runs the TypeScript directly, so there is no build step. Use only er
     - [x] 6.5 Opening page: for each decade, the two acts on the most compilations. Counting records favoured net labels with hundreds of small releases
   - [x] Portfolio polish: an About page (`#/about`), the credit "Made by 「ＲＩＣＫ」", and a picture for shared links (`web/public/preview.jpg`, a drawing of the December 2026 map that isn't updated monthly)
   - [x] Listening links: Spotify and YouTube searches on each act and record (`listen` in `web/src/graph.ts`). Searches need no upkeep, unlike links to exact albums
-  - Later: cities and stories. Discogs lacks them, so they need work by hand
+  - [x] Stories: `web/src/stories.ts`, written by hand, checked against the credits. The map shows exactly what a story links to
+  - Later: cities. Discogs lacks them, so they need work by hand
 
 ## Proposed approach
 
