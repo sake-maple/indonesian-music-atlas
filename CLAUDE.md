@@ -27,7 +27,7 @@ Node 22.18+ runs the TypeScript directly, so there is no build step. Use only er
 - [x] Step 3: monthly import. The owner runs `npm run update` (`update.sh`) once a month, because Discogs refuses downloads from GitHub's servers (HTTP 403). Don't disguise the import to get around that. The script saves the data as a GitHub release and starts `publish.yml`, which loads it into Neon
 - [x] Step 4: Fastify API: search, artist and release details, route between two artists. See `src/api.ts`
 - [x] Step 5a: Vue site in `web/`: map, Connect and Explore. The prototype's Stories tab is left out until there are real stories
-- [x] Step 5b: online at https://indonesian-music-atlas.vercel.app since 30 December 2026. Vercel runs the site and API, Neon the database. See "Put it online" in the README
+- [x] Step 5b: online at https://indonesian-music-atlas.vercel.app since 30 December 2026. Vercel runs the site and API, Neon the database. See "Put it online" in `docs/running.md`
 - [x] Step 6: the whole Indonesian scene. Aksara was only the starting point, so don't centre new work on it. In this order, one branch each:
   - [x] 36 acts already in the atlas, now 383 visible releases
   - [x] 1. Automatic fixes: possible-duplicate flags, aliases, search by name variation, monthly import without review
@@ -56,7 +56,7 @@ Node 22.18+ runs the TypeScript directly, so there is no build step. Use only er
 
 ## Decisions
 
-- `main` is the live site. Make every change on a short-lived branch and merge it by pull request, never commit to `main` directly. There is no `develop` branch. See "Make a change" in the README.
+- `main` is the live site. Make every change on a short-lived branch and merge it by pull request, never commit to `main` directly. There is no `develop` branch. See "Make a change" in `docs/running.md`.
 - `data/` holds the imported files, which Git ignores. `test/data/` is a small part of the real data from before the whole scene, kept for the tests.
 - Read `links`, not `credits`, for who is on what: it merges duplicate profiles and leaves out placeholders.
 - Versions of an album are one disc, so a credit that only a later edition has carries that edition's year (`edition` on a map link). Connect avoids those credits unless there is no other way: a 2024 reissue's designer didn't work with the 1977 band.
