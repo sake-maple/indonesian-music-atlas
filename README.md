@@ -1,10 +1,10 @@
 # Indonesian Music Atlas
 
-Maps how Indonesian bands, records and people connect, built on Discogs data. The first version covers Aksara Records only. The goal is the whole Indonesian music scene.
+Maps how Indonesian bands, records and people connect, built on Discogs data. The first version covers Aksara Records and the full discographies of its Indonesian acts. The goal is the whole Indonesian music scene.
 
 ## Monthly import
 
-GitHub runs [`import.yml`](.github/workflows/import.yml) on the 3rd of each month, and again on the 6th, 9th and 12th in case the dump is late or a run fails. It reads the [Discogs data dumps](https://data.discogs.com/) while they download, keeps the releases on [Aksara Records](https://www.discogs.com/label/180441-Aksara-Records) or where Aksara had another role such as distributor, and compares them with last month.
+GitHub runs [`import.yml`](.github/workflows/import.yml) on the 3rd of each month, and again on the 6th, 9th and 12th in case the dump is late or a run fails. It reads the [Discogs data dumps](https://data.discogs.com/) while they download, keeps the releases on [Aksara Records](https://www.discogs.com/label/180441-Aksara-Records) or where Aksara had another role such as distributor, adds every release by the artists in `data/follow.json` from any label or country, and compares the result with last month.
 
 - **Nothing unusual:** it commits the new data to `main`.
 - **Something to check:** it opens a pull request with a report. This covers new acts, possible duplicate people, credits or releases that disappeared, and manual credits that Discogs now has. Merge it to accept the data.
@@ -102,7 +102,7 @@ The real December 2026 dump has 19.7 million releases (63 GB of XML, 11.4 GB zip
 ## Known limits
 
 - Foreign albums that Aksara released locally, such as The Whitest Boy Alive's *Dreams*, are imported but hidden. The list of foreign acts in `db/manual.sql` is kept by hand.
-- Reissues on other labels, such as the Demajors LPs, are not included.
+- Only acts in `data/follow.json` are followed to other labels. After editing that list, run `npm run import -- 2027-01 --force` with the current month.
 - Band members come from the artists dump. They are listed on artist pages, but the route finder does not use them.
 
 Uses Discogs data but is not affiliated with, sponsored or endorsed by Discogs.

@@ -6,7 +6,7 @@ export interface GraphData { month: string | null; albums: Album[]; links: Link[
 export interface Step { type: 'artist' | 'release'; id: number; name: string; year: number | null }
 export interface Credit { artistId?: number | null; name?: string; creditedAs: string; kind: 'main' | 'track' | 'credit'; role: string | null; roleDetail: string | null; tracks: string | null; verified: boolean }
 export interface ArtistDetail { id: number; name: string; otherProfiles: string[]; members: { id: number | null; name: string }[]; memberOf: { id: number; name: string }[]; releases: { id: number; title: string; year: number | null; credits: Credit[] }[] }
-export interface ReleaseDetail { id: number; title: string; year: number | null; formats: string[]; labels: { name: string; catalogNumber: string }[]; companies: { name: string; role: string }[]; credits: Credit[]; versions: { id: number; year: number | null; formats: string[] }[] }
+export interface ReleaseDetail { id: number; title: string; year: number | null; country: string | null; formats: string[]; labels: { name: string; catalogNumber: string }[]; companies: { name: string; role: string }[]; credits: Credit[]; versions: { id: number; year: number | null; country: string | null; formats: string[] }[] }
 
 /** Artists and albums have separate Discogs IDs that can clash, so map keys carry the type. */
 export interface Node { key: string; type: 'record' | 'band' | 'act' | 'person'; id: number; name: string; year: number | null; links: Edge[]; minor: boolean }

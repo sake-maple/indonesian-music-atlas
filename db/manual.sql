@@ -25,7 +25,19 @@ insert into artist_aliases (alias_id, artist_id) values
   (3838855, 4304919),  -- Gusti Pramudya -> Bemby Gusti
   (11133554, 4304919), -- Bembi Gusti -> Bemby Gusti
   (3170664, 2099665),  -- Ario Hendrawan -> Ario Hendarwan
-  (2099649, 2113332);  -- Apri Mela Prawidiyanti -> Aprimela Prawidiyanti
+  (2099649, 2113332),  -- Apri Mela Prawidiyanti -> Aprimela Prawidiyanti
+  (5509693, 2099659),  -- Rio Farabi -> Yusmario Farabi
+  (2099651, 6840745),  -- Oom Leo -> Oomleo
+  (5509694, 2113329),  -- Indra Dauna -> Indra Artie Dauna
+  (13467100, 2656121), -- Keke Tumbuan -> Hanneke Tumbuan
+  (11133536, 2113340), -- Johan Darnaris -> Johan Damaris
+  (5524874, 4249281),  -- Anton Gendhel -> Anton Gendel
+  (13467103, 13263189), -- Rully Pratama -> Rully Pratama Putra
+  (11133620, 8280235), -- Sisilia Cellist Virgana -> Sisilia Virgana
+  (17986650, 2099656), -- Indra Amang -> Indra Ameng
+  (7240225, 5331952),  -- Andi Jonathan Palempung -> Jonathan Palempung
+  (15944652, 11348228), -- Tonny Dwi Setiaji -> Tony Setiaji
+  (12551525, 5332856); -- Dzulki Sunarya -> Zulki Sunarya
 
 -- Discogs credits this name without linking the profile.
 update credits set artist_id = 4490527 where artist_id is null and credited_as = 'Hanindito Sidharta';
@@ -37,6 +49,4 @@ insert into credits (release_id, artist_id, credited_as, kind, source, verified)
   (5227378, 2099656, 'Indra Ameng', 'credit', 'manual', false),
   (5227378, 1856951, 'David Tarigan', 'credit', 'manual', false),
   (5227378, 4490527, 'Hanindito Sidharta', 'credit', 'manual', false),
-  (5227378, 6933732, 'Leonardo Ringo', 'credit', 'manual', false),
-  (10257952, 6867973, 'Jimi Multhazam', 'credit', 'manual', false),     -- v2.05
-  (10257952, 5870109, 'Bin Harlan Boer', 'credit', 'manual', false);
+  (5227378, 6933732, 'Leonardo Ringo', 'credit', 'manual', false);

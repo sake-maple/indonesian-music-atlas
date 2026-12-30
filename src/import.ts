@@ -1,4 +1,4 @@
-// npm run import [-- 2027-01] [--releases file.xml.gz --artists file.xml.gz]
+// npm run import [-- 2027-01] [--releases file.xml.gz --artists file.xml.gz] [--force]
 // Updates data/ from one month's dumps. Without files it reads them while they download.
 import { createReadStream } from 'node:fs';
 import { readFile } from 'node:fs/promises';
@@ -8,12 +8,12 @@ import { download } from './download.ts';
 import { extract, extractArtists, put } from './extract.ts';
 
 const AKSARA = 180441;
-const { values, positionals } = parseArgs({ allowPositionals: true, options: { releases: { type: 'string' }, artists: { type: 'string' } } });
+const { values, positionals } = parseArgs({ allowPositionals: true, options: { releases: { type: 'string' }, artists: { type: 'string' }, force: { type: 'boolean' } } });
 const month = positionals[0] || new Date().toISOString().slice(0, 7);
 if (!/^20\d\d-(0[1-9]|1[0-2])$/.test(month)) throw new Error(`Expected a month such as 2027-01, not ${month}`);
 
 const current = await readFile('data/source.json', 'utf8').then((s) => JSON.parse(s).month as string, () => '');
-if (current >= month) { console.log(`Already on ${current}. Nothing to do.`); process.exit(0); }
+if (current >= month && !values.force) { console.log(`Already on ${current}. Nothing to do.`); process.exit(0); }
 
 const stamp = `${month.replace('-', '')}01`;
 const url = (name: string) => `https://data.discogs.com/?download=${encodeURIComponent(`data/${month.slice(0, 4)}/discogs_${stamp}_${name}`)}`;
@@ -36,7 +36,8 @@ const open = (kind: 'releases' | 'artists') => {
   return { source, checksum, onProgress };
 };
 
-const { releases, summary } = await extract({ ...open('releases'), labelIds: [AKSARA] });
+const follow: { id: number }[] = JSON.parse(await readFile('data/follow.json', 'utf8'));
+const { releases, summary } = await extract({ ...open('releases'), labelIds: [AKSARA], artistIds: new Set(follow.map((a) => a.id)) });
 if (summary.failed.length) throw new Error(`Could not read ${summary.failed.length} matching release(s): ${JSON.stringify(summary.failed)}`);
 if (!releases.length) throw new Error('No matching releases. Has the dump format changed?');
 const people = new Set(releases.flatMap((r) => [...r.artists, ...r.credits, ...r.tracks.flatMap((t) => t.artists)]).map((a) => a.artistId));

@@ -55,7 +55,7 @@ select r.id, r.master_id as "masterId", r.title, r.year, r.released, r.country, 
    from credits c left join artist_aliases al on al.alias_id = c.artist_id
    left join artists a on a.id = coalesce(al.artist_id, c.artist_id) and a.flag is distinct from 'placeholder'
    where c.release_id = r.id) as credits,
-  (select coalesce(json_agg(json_build_object('id', v.id, 'title', v.title, 'year', v.year, 'formats', v.formats) order by v.id), '[]')
+  (select coalesce(json_agg(json_build_object('id', v.id, 'title', v.title, 'year', v.year, 'country', v.country, 'formats', v.formats) order by v.year, v.id), '[]')
    from visible_releases v where v.master_id = r.master_id and v.id <> r.id) as versions
 from visible_releases r where r.id = $1`;
 
@@ -93,7 +93,8 @@ order by b.depth`;
 
 // Everything the map draws, one entry per album.
 const GRAPH_ALBUMS = `
-select r.id, r.title, r.year, al.compilation, (select json_agg(v.release_id order by v.release_id) from albums v where v.album_id = r.id) as versions
+select r.id, r.title, al.compilation, (select min(x.year) from albums v join releases x on x.id = v.release_id where v.album_id = r.id) as year,
+  (select json_agg(v.release_id order by v.release_id) from albums v where v.album_id = r.id) as versions
 from albums al join releases r on r.id = al.release_id where al.album_id = al.release_id order by r.id`;
 
 const GRAPH_LINKS = `

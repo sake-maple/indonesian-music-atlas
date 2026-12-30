@@ -22,7 +22,7 @@ create temp table lines (review boolean, line text);
 insert into lines select false, format('New release: %s (%s)%s', r.title, coalesce(r.year::text, 'no year'), case when r.id in (select id from visible_releases) then '' else ', hidden as foreign' end)
 from releases r where r.id not in (select (doc->>'id')::int from old_raw);
 
-insert into lines select distinct true, format('New act: %s, on %s. If this is a foreign act, add ID %s to the foreign list in db/manual.sql.', a.display_name, r.title, a.id)
+insert into lines select distinct true, format('New act: %s, on %s. To follow all their releases, add ID %s to data/follow.json. If they are foreign, add it to the foreign list in db/manual.sql.', a.display_name, r.title, a.id)
 from credits c join artists a on a.id = c.artist_id and a.flag is null join releases r on r.id = c.release_id join canon k on k.id = a.id
 where c.kind = 'main' and k.artist_id not in (select artist_id from old_people);
 

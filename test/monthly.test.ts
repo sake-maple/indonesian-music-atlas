@@ -11,7 +11,7 @@ import { Readable } from 'node:stream';
 import { test } from 'node:test';
 import { download } from '../src/download.ts';
 import { extract, extractArtists } from '../src/extract.ts';
-import { dump, release } from './fixture.ts';
+import { artist, dump, release } from './fixture.ts';
 
 test('a download that breaks or stalls resumes where it stopped', async () => {
   const file = Buffer.from(Array.from({ length: 5000 }, (_, i) => i % 251));
@@ -36,6 +36,12 @@ test('a release where the label only has another role is kept, with that role', 
   const xml = dump(release(1, 5, { company: 180441 }), release(2, 5, { company: 99 }), release(3, 180441));
   const { releases } = await extract({ source: Readable.from([Buffer.from(xml)]), gzip: false, labelIds: [180441] });
   assert.deepEqual(releases.map((r) => [r.id, r.companies.map((c) => c.role)]), [[1, ['Distributed By']], [3, []]]);
+});
+
+test('follows an artist to other labels, but not when they are only a track artist or credited', async () => {
+  const xml = dump(release(1, 5), release(2, 5).replace('<id>9</id>', '<id>10</id>'), release(3, 5, { credits: artist(9, 'Band (8)', 'Producer') }).replace('<id>9</id>', '<id>10</id>'));
+  const { releases } = await extract({ source: Readable.from([Buffer.from(xml)]), gzip: false, labelIds: [180441], artistIds: new Set([9]) });
+  assert.deepEqual(releases.map((r) => r.id), [1]);
 });
 
 test('reads members and groups of the wanted artists only', async () => {
@@ -63,12 +69,12 @@ test('the report flags what a person should check, and manual fixes survive new 
     const file = join(dir, 'data/releases.jsonl');
     let rows = readFileSync(file, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
     const find = (id: number) => rows.find((r) => r.id === id);
-    const gone = find(37869606), kamar = find(16075847), v205 = find(10257952);
+    const gone = find(37869606), kamar = find(16075847), jkt = find(5227378);
     rows = rows.filter((r) => r !== gone);
     const lost = kamar.credits.find((c: any) => c.artistId > 0 && !kamar.artists.some((a: any) => a.artistId === c.artistId));
     kamar.credits = kamar.credits.filter((c: any) => c.artistId !== lost.artistId);
     const credit = (artistId: number, by: string) => ({ artistId, name: by, creditedAs: null, role: 'Lyrics By', roleDetail: null, tracks: null });
-    v205.credits.push(credit(6867973, 'Jimi Multhazam'), credit(999999901, 'Aprilia Apsarri'));
+    jkt.credits.push(credit(2099658, 'Fay Ismail'), credit(999999901, 'Aprilia Apsarri'));
     rows.push({ ...gone, id: 999999902, masterId: null, title: 'Brand New', artists: [{ artistId: 999999903, name: 'Unknown Visitors', creditedAs: null }], credits: [], tracks: [] });
     writeFileSync(file, rows.map((r) => `${JSON.stringify(r)}\n`).join(''));
 
@@ -78,7 +84,7 @@ test('the report flags what a person should check, and manual fixes survive new 
     assert.ok(review.includes(`Release no longer in the data: ${gone.title}`));
     assert.ok(review.includes('is no longer credited on Kamar Gelap'));
     assert.match(review, /Aprilia Apsarri and Aprilia Apsari may be the same person.*\(999999901, 2099670\)/);
-    assert.match(review, /Discogs now credits Jimi Multhazam on v2\.05/);
+    assert.match(review, /Discogs now credits Fay Ismail on JKT: SKRG/);
     assert.equal(review.match(/^- /gm)?.length, 5, review);
     assert.match(changes, /New release: Brand New/);
 

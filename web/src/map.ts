@@ -7,7 +7,7 @@ import type { Edge, Graph, Node } from './graph.ts';
 interface Dot extends SimulationNodeDatum { n: Node; r: number; x: number; y: number; sx: number; sy: number; label: string }
 type Box = [number, number, number, number, string];
 const RADIUS = { record: 24, band: 13, act: 13, person: 7 };
-const RANK = { record: 1, band: 2, act: 2, person: 3 };
+const RANK = { band: 1, record: 2, act: 2, person: 3 };
 
 export function createMap(el: SVGSVGElement, graph: Graph, onOpen: (n: Node) => void) {
   let hot = new Set<string>(), hotEdges = new Set<string>(), showAll = false, first = true, queued = 0;
@@ -18,9 +18,9 @@ export function createMap(el: SVGSVGElement, graph: Graph, onOpen: (n: Node) => 
   const dotOf = new Map(dots.map((d) => [d.n.key, d]));
   forceSimulation(dots)
     .force('link', forceLink(graph.edges.map((e) => ({ source: dotOf.get(e.artist.key)!, target: dotOf.get(e.album.key)! }))).distance(75).strength(0.35))
-    .force('charge', forceManyBody().strength(-420))
-    .force('x', forceX().strength(wide ? 0.09 : 0.08)).force('y', forceY().strength(0.07))
-    .force('collide', forceCollide<Dot>((d) => d.r * 1.4 + 14))
+    .force('charge', forceManyBody<Dot>().strength((d) => (d.n.minor ? -60 : -420)))
+    .force('x', forceX().strength(wide ? 0.05 : 0.1)).force('y', forceY().strength(wide ? 0.14 : 0.06))
+    .force('collide', forceCollide<Dot>((d) => (d.n.minor ? d.r + 3 : d.r * 1.4 + 14)))
     .stop().tick(300);
 
   const svg = select(el);
@@ -49,7 +49,7 @@ export function createMap(el: SVGSVGElement, graph: Graph, onOpen: (n: Node) => 
 
   function draw() {
     queued = 0;
-    const k = Math.max(0.3, Math.min(1.35, view.k)), W = el.clientWidth, boxes: Box[] = [];
+    const k = Math.max(0.16, Math.min(1.35, view.k)), W = el.clientWidth, boxes: Box[] = [];
     for (const d of dots) {
       d.sx = view.applyX(d.x); d.sy = view.applyY(d.y);
       // Faded dots don't take label space away from the highlighted ones.
@@ -66,8 +66,8 @@ export function createMap(el: SVGSVGElement, graph: Graph, onOpen: (n: Node) => 
     groups.attr('transform', (d) => `translate(${d.sx},${d.sy})`).attr('class', (d) => `node${state(hot.has(d.n.key))}`).style('display', (d) => (shown(d.n) ? null : 'none'));
     groups.select('.sym').attr('transform', `scale(${k})`);
 
-    // Place the most important labels first, and only where they cover nothing.
-    const free = (b: Box, key: string) => b[0] > 2 && b[2] < W - 2 && !boxes.some((o) => o[4] !== key && b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1]);
+    // Place the most important labels first, and only where they cover nothing. On the whole map, band names may cover dots.
+    const free = (b: Box, key: string, overDots: boolean) => b[0] > 2 && b[2] < W - 2 && !boxes.some((o) => o[4] !== key && !(overDots && !o[4].endsWith('_')) && b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1]);
     const rank = (d: Dot) => (hot.has(d.n.key) ? 0 : 10) + RANK[d.n.type] - Math.min(d.n.links.length, 50) / 100;
     dots.map((d, i) => [d, labels[i]!] as const).sort((a, b) => rank(a[0]) - rank(b[0])).forEach(([d, text]) => {
       const w = d.label.length * 6.9, r = d.r * k + (hot.has(d.n.key) ? 5 : 0);
@@ -75,7 +75,7 @@ export function createMap(el: SVGSVGElement, graph: Graph, onOpen: (n: Node) => 
       if (shown(d.n) && (!hot.size || hot.has(d.n.key))) {
         for (const [dx, dy] of [[0, r + 14], [0, -r - 5], [r + 6 + w / 2, 4], [-r - 6 - w / 2, 4]] as [number, number][]) {
           const box: Box = [d.sx + dx - w / 2, d.sy + dy - 12, d.sx + dx + w / 2, d.sy + dy + 4, `${d.n.key}_`];
-          if (free(box, d.n.key)) { at = [dx, dy]; boxes.push(box); break; }
+          if (free(box, d.n.key, !hot.size && d.n.type === 'band')) { at = [dx, dy]; boxes.push(box); break; }
         }
       }
       if (!at && hot.has(d.n.key) && hot.size < 12) at = [0, r + 14]; // a short route always names every stop

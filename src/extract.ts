@@ -10,6 +10,8 @@ import { RecordSplitter } from './split.ts';
 export interface ExtractOptions {
   source: Readable;
   labelIds: number[];
+  /** Also keep every release by these main artists, on any label. */
+  artistIds?: Set<number>;
   gzip?: boolean;
   /** Expected SHA-256 of the file as downloaded. */
   checksum?: string;
@@ -64,18 +66,26 @@ export async function extract(opts: ExtractOptions): Promise<{ releases: Release
   const wanted = new Set(opts.labelIds);
   // Cheap byte search first: only records that mention a wanted ID, as label or company, are parsed as XML.
   const needles = opts.labelIds.flatMap((id) => [Buffer.from(`id="${id}"`), Buffer.from(`<id>${id}</id>`)]);
+  const follow = opts.artistIds;
+  const byFollowed = (xml: Buffer) => {
+    if (!follow?.size) return false;
+    // The release's own artists come first. Track artists have their own list further down.
+    const from = xml.indexOf('<artists>'), to = xml.indexOf('</artists>', from);
+    for (const m of xml.toString('latin1', from, to).matchAll(/<id>(\d+)<\/id>/g)) if (follow.has(Number(m[1]))) return true;
+    return false;
+  };
   const releases: Release[] = [];
   const failed: Summary['failed'] = [];
   let parsed = 0;
 
   const stats = await scan('release', opts, () => releases.length, (xml) => {
-    if (!needles.some((n) => xml.includes(n))) return;
+    if (!needles.some((n) => xml.includes(n)) && !byFollowed(xml)) return;
     parsed++;
     try {
       const release = parseRelease(xml);
       release.companies = release.companies.filter((c) => wanted.has(c.labelId));
       // The byte search can also hit an artist, release or video whose own ID is the same number.
-      if (release.companies.length || release.labels.some((l) => wanted.has(l.labelId))) releases.push(release);
+      if (release.companies.length || release.labels.some((l) => wanted.has(l.labelId)) || release.artists.some((a) => follow?.has(a.artistId))) releases.push(release);
     } catch (e) {
       failed.push({ near: xml.toString('utf8', 0, 120).trim(), error: String(e) });
     }

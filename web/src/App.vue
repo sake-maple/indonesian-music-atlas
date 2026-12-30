@@ -142,7 +142,7 @@ onMounted(async () => {
 <template>
   <header>
     <h1>Indonesian Music Atlas</h1>
-    <p>Discs are records, big dots are bands and acts, small dots are credited people. Starting with Aksara Records.</p>
+    <p>Discs are records, big dots are bands and acts, small dots are credited people. Starting with Aksara Records and its artists.</p>
   </header>
 
   <div class="map">
@@ -227,12 +227,13 @@ onMounted(async () => {
       <section v-if="release">
         <h2>{{ release.title }}</h2>
         <p class="small">
-          {{ [release.year, release.labels.map((l) => l.catalogNumber === 'none' ? l.name : `${l.name} ${l.catalogNumber}`).join(', '), release.formats.join(' + '), release.companies.map((c) => `${c.role} ${c.name}`).join(', ')].filter(Boolean).join(' · ') }} ·
+          {{ [release.year, release.country, release.labels.map((l) => l.catalogNumber === 'none' ? l.name : `${l.name} ${l.catalogNumber}`).join(', '), release.formats.join(' + '), release.companies.map((c) => `${c.role} ${c.name}`).join(', ')].filter(Boolean).join(' · ') }} ·
           <a :href="`https://www.discogs.com/release/${release.id}`" target="_blank" rel="noopener">Open on Discogs</a>
         </p>
-        <p v-if="release.versions.length" class="small">Other versions:
-          <template v-for="(v, i) in release.versions" :key="v.id">{{ i ? ', ' : '' }}<a :href="`#/release/${v.id}`">{{ v.formats.join(' + ') }}</a></template>
-        </p>
+        <details v-if="release.versions.length" class="small versions" :open="release.versions.length < 8">
+          <summary>{{ release.versions.length }} other {{ release.versions.length === 1 ? 'version' : 'versions' }}</summary>
+          <ul><li v-for="v in release.versions" :key="v.id"><a :href="`#/release/${v.id}`">{{ [v.country, v.year].filter(Boolean).join(', ') || 'Unknown country' }}</a> {{ v.formats.join(' + ') }}</li></ul>
+        </details>
         <ul class="rows">
           <li v-for="c in people" :key="c[0]!.artistId ?? c[0]!.name">
             <a v-if="c[0]!.artistId" :href="`#/artist/${c[0]!.artistId}`">{{ c[0]!.name }}</a><b v-else>{{ c[0]!.name }}</b>

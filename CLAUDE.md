@@ -1,6 +1,6 @@
 # Indonesian Music Atlas
 
-A website that maps how Indonesian bands, records and people connect, built on Discogs data. It is a fun project and a portfolio piece. The goal is the whole Indonesian music scene. The first version covers Aksara Records only.
+A website that maps how Indonesian bands, records and people connect, built on Discogs data. It is a fun project and a portfolio piece. The goal is the whole Indonesian music scene. The first version covers Aksara Records and the full discographies of its Indonesian acts.
 
 The GitHub repo is `sake-maple/indonesian-music-atlas`. The local folder is still named `aksara-import`.
 
@@ -39,14 +39,10 @@ Node 22.18+ runs the TypeScript directly, so there is no build step. Use only er
 ## Decisions
 
 - Foreign albums that Aksara released locally are imported but hidden. Read `visible_releases` and `links`, not the raw tables.
-- Reissues on other labels wait for step 6. rumahsakit's 1997 debut is out of this version.
+- Acts in `data/follow.json` are followed to every label and country, which includes reissues such as the Demajors LPs. Credited people and guests are not followed. rumahsakit's 1997 debut is out of this version.
 - Prototype credits that Discogs lacks are kept with `source = 'manual'` and `verified = false`.
 - Each load rebuilds every table, so manual fixes belong in `db/manual.sql`, never in the database itself.
 
 - The data comes from the monthly dumps, not the Discogs API: the API terms forbid showing data more than six hours old.
 - Releases where Aksara only had another role, such as distributor, are included and labelled with it.
 - Band members come from the artists dump. They are shown on artist pages but are not links for the route finder.
-
-## Open questions
-
-- In step 6, should reissues on other labels, such as the Demajors LPs, be linked to the Aksara originals through `masterId`?

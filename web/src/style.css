@@ -58,3 +58,5 @@ h2{font-size:22px;line-height:1.15;margin:8px 0 10px;font-weight:800;overflow-wr
 .small{font-size:14px;color:var(--soft)}
 .small a{color:inherit;font-weight:600}
 .unsure-tag{font-size:13px;font-weight:600;color:var(--accent);white-space:nowrap}
+.versions ul{margin:6px 0 12px;padding-left:18px}
+.versions summary{cursor:pointer;min-height:32px}
