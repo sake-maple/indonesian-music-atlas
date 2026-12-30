@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { columns, inSteps, layOut, type Dot } from '../web/src/map.ts';
-import { buildGraph, listen } from '../web/src/graph.ts';
+import { buildGraph, listen, songs, type Credit } from '../web/src/graph.ts';
 import { keys, parts, stories } from '../web/src/stories.ts';
 
 test('dots and lines keep what the server knows about the whole atlas', () => {
@@ -91,4 +91,15 @@ test('a route runs from left to right, and turns back on a second row', () => {
   const x = dots.map((d) => d.x);
   assert.ok(x.slice(1, 8).every((v, i) => v > x[i]!) && x[8] === x[7] && x[9]! < x[8]!);
   assert.ok(!inSteps(dots, route.slice(1))); // somebody who isn't on the route
+});
+
+test('each song has who sings and who writes it, and unclear credits are left out', () => {
+  const credit = (name: string, role: string | null, tracks: string | null): Credit => ({ name, creditedAs: name, kind: role ? 'credit' : 'track', role, roleDetail: null, tracks, verified: true });
+  const table = (list: [string, string][], ...credits: Credit[]) => songs({ songs: list, credits }).map((s) => [s.title, ...[s.by, s.sings, s.writes].map((l) => l.map((c) => c.name).join('+'))].join('|') + (s.heading ? '#' : ''));
+  const side: [string, string][] = [['', 'Side A'], ['A1', 'Satu'], ['A2', 'Dua, Lagi'], ['B1', 'Tiga']];
+  assert.deepEqual(table(side, credit('Ana', 'Lead Vocals', 'A1 to B1'), credit('Ana', 'Vocals', 'A1'), credit('Budi', 'Written-By', 'A1, B1'), credit('Budi', 'Lyrics By', 'A2 & B1'),
+    credit('Citra', 'Backing Vocals', 'A1'), credit('Dewi', 'Vocals', null), credit('Eko', null, 'B1'), credit('Fajar', 'Vocals', '2')),
+  ['Side A|||#', 'Satu||Ana|Budi', 'Dua, Lagi||Ana|Budi', 'Tiga|Eko|Ana|Budi']);
+  assert.deepEqual(table([['', 'Satu'], ['', 'Dua, Lagi']], credit('Ana', 'Rap', 'Dua, Lagi')), ['Satu|||', 'Dua, Lagi||Ana|']); // no numbers at all
+  assert.deepEqual(table([['1', 'Satu'], ['2', 'Dua'], ['1', 'Tiga']], credit('Ana', 'Vocals', '1'), credit('Ana', 'Vocals', '02')), ['Satu|||', 'Dua||Ana|', 'Tiga|||']); // two discs
 });

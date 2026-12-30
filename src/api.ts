@@ -79,6 +79,7 @@ from artists a join me using (id) where a.id in (select artist_id from links)`;
 
 const RELEASE = `
 select r.id, r.master_id as "masterId", r.title, r.year, r.released, r.country, r.formats,
+  coalesce(to_jsonb(r)->'songs', '[]') as songs, -- read this way, it also works until the database has the column
   (select coalesce(json_agg(distinct g), '[]') from releases v, unnest(v.genres) g where v.id = r.id or v.master_id = r.master_id) as genres,
   (select coalesce(json_agg(distinct s), '[]') from releases v, unnest(v.styles) s where v.id = r.id or v.master_id = r.master_id) as styles,
   (select json_agg(json_build_object('id', case when ${REAL_LABEL} then l.id end, 'name', case when ${REAL_LABEL} then ${LABEL_NAME} else l.name end, 'catalogNumber', rl.catalog_number) order by l.id, rl.catalog_number)
