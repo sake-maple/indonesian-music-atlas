@@ -29,7 +29,7 @@ header p{flex-basis:100%;margin:5px 0 0;font-size:15px;max-width:62ch}
 .edge.dim{stroke-opacity:.08}
 .edge.on{stroke:var(--sun);stroke-opacity:1;stroke-width:2.5}
 .edge.member.on{stroke-width:4}
-.edition{fill:var(--sun);font-size:12px;font-weight:600;text-anchor:middle;paint-order:stroke;stroke:var(--red);stroke-width:4px;stroke-linejoin:round;pointer-events:none}
+.edition{fill:#ffe680;font-size:12px;font-weight:600;text-anchor:middle;paint-order:stroke;stroke:var(--red);stroke-width:4px;stroke-linejoin:round;pointer-events:none}
 .node{cursor:pointer}
 .node.dim{opacity:.3}
 .node text{fill:#fff;font-size:13px;font-weight:600;text-anchor:middle;paint-order:stroke;stroke:var(--red);stroke-width:4px;stroke-linejoin:round;pointer-events:none}

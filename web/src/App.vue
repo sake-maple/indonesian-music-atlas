@@ -225,7 +225,7 @@ onMounted(() => {
     <h1>Indonesian Music Atlas</h1>
     <a class="by" href="#/about">Made by 「ＲＩＣＫ」</a>
     <p v-if="at.page === 'map'">Each dot is an act. Lines join acts that share a record or a person. Click one to see its records.</p>
-    <p v-else-if="['', 'explore'].includes(at.page)">See who played on whose record, who was in which band, and how one act leads to another. Discs are records, big dots acts, small dots people. Dotted lines join bands and members.</p>
+    <p v-else-if="['', 'explore'].includes(at.page)">See who played on whose record, who was in which band, and how one act leads to another. Discs are records, big dots acts, small dots people. Dotted lines join bands and members. A year on a line means a credit from that later edition.</p>
   </header>
 
   <div class="map">
@@ -298,6 +298,7 @@ onMounted(() => {
       <template v-if="story">
         <h2>{{ story.title }}</h2>
         <p v-for="(text, i) in story.text" :key="i"><template v-for="(p, j) in parts(text)" :key="j"><a v-if="p.id && onStoryMap(p)" class="name" :href="link(p)">{{ p.text }}</a><template v-else>{{ p.text }}</template></template></p>
+        <p v-if="graph.edges.some((e) => e.link?.edition)" class="small">A year on a line means the person is only credited from that edition on.</p>
         <h2>More stories</h2>
       </template>
       <ul class="rows">
