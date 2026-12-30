@@ -37,6 +37,7 @@ h1{font-size:21px;line-height:1;font-weight:800;margin:0;letter-spacing:-.015em;
 .key .dot{width:14px;height:14px;border-radius:50%;background:#fff}
 .key .person{width:9px;height:9px;background:#ffb7a8}
 .key .member{width:22px;border-top:3px dotted #fff}
+.key .near{width:22px;border-top:2px solid #fff}
 .key .year{color:#ffe680;border-bottom:2px solid var(--sun);line-height:1.1}
 
 @media(max-width:859.9px) and (min-height:421px){
@@ -80,6 +81,7 @@ h1{font-size:26px}
 .edge{stroke:#fff;stroke-opacity:.26;stroke-width:1.2}
 .few .edge{stroke-opacity:.65}
 .edge.late{stroke:var(--sun);stroke-opacity:.9}
+.edge.near{stroke-opacity:.6;stroke-width:1.5}
 .edge.unsure{stroke-dasharray:5 5}
 .edge.member{stroke-opacity:.8;stroke-width:3;stroke-dasharray:0 7;stroke-linecap:round}
 .edge.edge.dim{stroke-opacity:.08}

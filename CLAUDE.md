@@ -48,7 +48,7 @@ Node 22.18+ runs the TypeScript directly, so there is no build step. Use only er
     - [x] 1. Small screens: under 860 px the page scrolls, and one finger is for the page, two for the map. Credits above versions, page titles, focus, honest search errors
     - [x] 2. Later editions: the map always shows the year, at the free spot nearest the middle of the line
     - [x] 3. New header and opening page: search at the top of every page, one menu (at the bottom on phones), the story first, a key instead of an introduction
-    - [ ] 4. Decades: lines between acts, as on the whole map
+    - [x] 4. Decades, genres, styles and labels: lines between acts, read from the whole map (`NEAR` in `src/api.ts`). They can come from any year, and the key says so. A phone gets the 30 biggest acts
     - [ ] 5. Record fan for up to about 20 people, left-to-right routes, track table
   - Later: cities. Discogs lacks them, so they need work by hand
 
