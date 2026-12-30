@@ -74,7 +74,7 @@ Node 22.18+ runs the TypeScript directly, so there is no build step. Use only er
 - `map/`: the drawing, without Vue
 - `lib/`: the API's types, and turning credits into words
 
-`npm run typecheck` also checks the `.vue` files, through `vue-tsc`. That needs TypeScript 6, because `vue-tsc` doesn't run on 7 yet.
+`npm run typecheck` also checks the `.vue` files, through `vue-tsc`. `vue-tsc` doesn't run on TypeScript 7 yet, so it gets version 6 under its own name, `typescript-for-vue`. **Keep `typescript` itself on 7:** Vercel compiles the API with it, and with 6 the live API failed to start, because imports of `.ts` files weren't rewritten.
 
 ## Proposed approach
 
