@@ -1,6 +1,6 @@
 # Indonesian Music Atlas
 
-A website that maps how Indonesian bands, records and people connect, built on Discogs data. It is a fun project and a portfolio piece. The goal is the whole Indonesian music scene. The first version covers Aksara Records and the full discographies of its Indonesian acts.
+A website that maps how Indonesian bands, records and people connect, built on Discogs data. It is a fun project and a portfolio piece. It covers the whole Indonesian music scene, not one label.
 
 The GitHub repo is `sake-maple/indonesian-music-atlas`. The local folder is still named `aksara-import`.
 
@@ -10,7 +10,7 @@ A clickable prototype exists as a claude.ai artifact, with hand-collected credit
 ## Commands
 
 - `npm test`, `npm run typecheck`, `npm run bench`
-- `npm run import -- 2027-01` updates `data/` from that month's dumps, `npm run db:report` shows what changed since the last commit
+- `npm run import -- 2027-01` updates `data/` from that month's dumps, `npm run db:report` shows what changed since last month's data
 - `npm run compare`
 - `npm run web` runs the site on port 5173. It needs the API running too
 - `npm start` runs the API on port 3100, `npm run dev` restarts it on changes
@@ -34,11 +34,12 @@ Node 22.18+ runs the TypeScript directly, so there is no build step. Use only er
   - [x] 3. New map and opening page: start from an act and grow by clicking. The opening acts are picked by decade, not by hand. Whole map stays, to show at a glance how big and connected the scene is
   - [x] 4. Eras: browse by decade, using the earliest year of any version. 78% of Indonesian releases have a year
   - [x] 5. Genres, styles and labels as more ways in. Discogs' "Not On Label" entries are left out, because they mean self-released
-  - [ ] 6. The whole scene: about 10,650 acts and 23,300 albums, measured on the December 2026 dump. One branch each:
+  - [ ] 6. The whole scene: 12,470 acts chosen, 37,167 releases and 30,052 albums in December 2026. One branch each:
     - [x] 6.1 The site loads only the part it shows. Connect's dropdowns became search boxes
     - [x] 6.2 New whole map: one dot per act, lines for shared records and people. `src/load-map.ts` works out the positions after each load, in about 20 seconds at full size. Dots stay white: colours by decade would be confetti, and yellow means what you point at
     - [x] 6.3 Faster Connect: `db/prepare.sql` turns the `links` and `albums` views into tables, and `findRoute` in `src/api.ts` searches from both ends. Duplicate flags need evidence besides the name, which leaves about 1,580 pairs at full size
-    - [ ] 6.4 The rule below, all the data, and storage: a compressed file on a monthly GitHub release instead of `data/*.jsonl` in Git. Ends the special import of Aksara's label. Also flag names such as "Unknown Artist", "Traditional" and "No Artist" as placeholders by rule, and thin out the page of an act with many records: Koes Plus shows 190 dots
+    - [x] 6.4 All the data, chosen by the rule below. It lives in a monthly GitHub release (`atlas-data.tar.gz`), not in Git. No more special import of Aksara's label, lists of acts to follow or foreign acts to hide. Placeholder names are flagged by rule. An act's map shows at most 40 records
+    - [ ] After 6.4 is live: remove `NAMES_BEFORE` from `src/api.ts` and replace `visible_releases` with `releases`. Both only help the site work on the old tables
     - [ ] 6.5 Review the opening page with all the data in
   - Later: cities, stories, listening links. Discogs lacks them, so they need work by hand
 
@@ -47,19 +48,18 @@ Node 22.18+ runs the TypeScript directly, so there is no build step. Use only er
 - PostgreSQL, with a route finder in `src/api.ts` that searches from both ends rather than a graph database, and `pg_trgm` for typo-tolerant name search.
 - No Kafka, microservices or user accounts for now.
 - Don't mix up the names. `artist_aliases` holds duplicate profiles merged by hand. `discogs_aliases` holds Discogs' own aliases, which stay separate. `name_variations` (ANV) are spellings on one profile, which already share an ID.
-- Who gets in (6.4): an act whose Discogs profile says it is Indonesian is in, and one whose profile says foreign is out. If the profile doesn't say, it is in when at least half its releases came out in Indonesia. Tested: keeps all 55 followed acts and none of the 11 marked foreign. Careful with "English: ..." in a profile, which is a translation, not a nationality. Mistakes are fixed on Discogs, not in a list here.
+- Who gets in (`src/who.ts`): an act whose Discogs profile says it is Indonesian is in, and one whose profile says foreign is out. If the profile doesn't say, it is in when at least half its releases came out in Indonesia. Tested: keeps all 55 followed acts and none of the 11 marked foreign. Careful with "English: ..." in a profile, which is a translation, not a nationality. A compilation is in when at least half its known track artists are. Foreign acts only appear when they share a record with one that is in. Mistakes are fixed on Discogs, not in a list here.
 - `country = Indonesia` alone misses foreign pressings, so an accepted act is followed to every country.
 
 ## Decisions
 
-- `main` is the live site. Make every change on a short-lived branch and merge it by pull request, never commit to `main` directly. Only the monthly import does. There is no `develop` branch. See "Make a change" in the README.
-- Foreign albums that Aksara released locally are imported but hidden. Read `visible_releases` and `links`, not the raw tables.
-- Acts in `data/follow.json` are followed to every label and country, which includes reissues such as the Demajors LPs. The list holds Aksara's Indonesian acts, plus 36 Indonesian acts that were already in the atlas as guests, on a track or in the credits (step 6, stage 1). Other credited people and guests are not followed. rumahsakit's 1997 debut is out of this version.
+- `main` is the live site. Make every change on a short-lived branch and merge it by pull request, never commit to `main` directly. There is no `develop` branch. See "Make a change" in the README.
+- `data/` holds the imported files, which Git ignores. `test/data/` is a small part of the real data from before the whole scene, kept for the tests.
+- Read `links`, not `credits`, for who is on what: it merges duplicate profiles and leaves out placeholders.
 - Prototype credits that Discogs lacks are kept with `source = 'manual'` and `verified = false`.
 - Possible duplicates are flagged, never merged automatically. The owner doesn't want to fix data by hand, so nothing may wait for a review. Fixes belong on Discogs first.
 - Merging updates the site before the database, so new API code must also work on the old tables for a few minutes.
 - Each load rebuilds every table, so manual fixes belong in `db/manual.sql`, never in the database itself.
 
 - The data comes from the monthly dumps, not the Discogs API: the API terms forbid showing data more than six hours old.
-- Releases where Aksara only had another role, such as distributor, are included and labelled with it.
 - Band members come from the artists dump. A member who is also credited on a record is a link on the map and in Connect, 53 of 359 in December 2026. The rest are only names on the band's page, because none of them joins two bands.

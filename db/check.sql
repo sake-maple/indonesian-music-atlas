@@ -9,14 +9,13 @@ do $$ begin
   assert exists (select from artists where is_band), 'no band members found';
   assert exists (select from releases where genres <> '{}') and exists (select from releases where styles <> '{}'), 'no genres or styles found';
   assert exists (select from name_variations) and exists (select from discogs_aliases), 'no name variations or aliases found';
-  assert exists (select from visible_releases) and (select count(*) from visible_releases) < (select count(*) from releases), 'hiding foreign releases did not work';
 end $$;
 do $$ declare gone text; begin
   select string_agg(distinct id::text, ', ') into gone
-  from (select id from flags union all select alias_id from merges union all select artist_id from merges) x where id not in (select id from artists);
+  from (select alias_id as id from merges union all select artist_id from merges) x where id not in (select id from artists);
   if gone is not null then raise warning 'Skipped fixes in db/manual.sql for IDs no longer in the data: %', gone; end if;
 end $$;
-select (select count(*) from releases) as releases, (select count(*) from visible_releases) as visible,
+select (select count(*) from releases) as releases, (select count(distinct album_id) from albums) as albums,
        (select count(*) from artists) as artists, (select count(*) from credits) as credits,
        (select count(*) from credits where not verified) as unverified, (select count(*) from links) as links,
        (select count(*) from possible_duplicates) as possible_duplicates;

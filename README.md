@@ -1,12 +1,12 @@
 # Indonesian Music Atlas
 
-Maps how Indonesian bands, records and people connect, built on Discogs data. The first version covers Aksara Records and the full discographies of its Indonesian acts, plus 36 connected acts. The goal is the whole Indonesian music scene.
+Maps how Indonesian bands, records and people connect, built on Discogs data. It covers every Indonesian act on Discogs, with their records from any country.
 
 ## Monthly import
 
-GitHub runs [`import.yml`](.github/workflows/import.yml) on the 3rd of each month, and again on the 6th, 9th and 12th in case the dump is late or a run fails. It reads the [Discogs data dumps](https://data.discogs.com/) while they download, keeps the releases on [Aksara Records](https://www.discogs.com/label/180441-Aksara-Records) or where Aksara had another role such as distributor, adds every release by the artists in `data/follow.json` from any label or country, and compares the result with last month.
+GitHub runs [`import.yml`](.github/workflows/import.yml) on the 3rd of each month, and again on the 6th, 9th and 12th in case the dump is late or a run fails. It reads the [Discogs data dumps](https://data.discogs.com/) while they download, decides who gets in, collects their releases, and compares the result with last month.
 
-- **It needs no review.** It commits the new data to `main` and puts it online. The run's page has a report of what changed, for anyone curious.
+- **It needs no review.** It saves the data as a [GitHub release](../../releases), with a report of what changed, and puts it online.
 - **A failed run** changes nothing, and GitHub emails you. Losing more than a tenth of the releases also counts as a failure.
 
 To run it by hand, use **Actions > Monthly import > Run workflow**.
@@ -20,9 +20,20 @@ npm run db:load
 npm run db:report
 ```
 
-The import reads about 12 GB but stores almost nothing. If you already have the files, add `--releases <file> --artists <file>`. The report compares the loaded data with the last commit.
+The import reads the dumps twice, about 24 GB, but stores almost nothing. If you already have the files, add `--releases <file> --artists <file>`. From disk it takes under 5 minutes.
 
-The results are in Git: `data/releases.jsonl`, `data/artists.jsonl` (band members, aliases and name variations) and `data/source.json` (the month).
+It writes `data/releases.jsonl`, `data/artists.jsonl` (band members, aliases and name variations) and `data/source.json` (the month). They are too big for Git. To skip the import, download `atlas-data.tar.gz` from the newest release into this folder and unpack it with `tar -xzf atlas-data.tar.gz`. `npm run data:pack` makes that file from `data/`.
+
+### Who gets in
+
+| | Gets in |
+| --- | --- |
+| The act's Discogs profile says it is Indonesian | Yes, with its records from every country |
+| The profile says it is foreign | No, unless it shares a record with an act that is in |
+| The profile doesn't say | Yes, if at least half its releases came out in Indonesia |
+| A compilation by various artists | Yes, if at least half its known acts are in |
+
+The rule is in `src/who.ts`. There is no list to maintain: fix a mistake on Discogs, and it arrives with a later import.
 
 ## Load it into PostgreSQL
 
@@ -32,13 +43,13 @@ You need PostgreSQL 18 running locally, with `psql` on your `PATH`. Create the d
 createdb indonesian_music_atlas
 ```
 
-Then, after each import or `git pull`:
+Then, after each import:
 
 ```sh
 npm run db:load
 ```
 
-This rebuilds every table from `data/`, applies the hand-made fixes in `db/manual.sql`, then prepares the table of links that Connect reads (`db/prepare.sql`). It is one transaction, so a failed load changes nothing. **Edits made directly in the database are lost on the next load.** Put them in `db/manual.sql`.
+This rebuilds every table from `data/`, applies the hand-made fixes in `db/manual.sql`, then prepares what Connect and search read (`db/prepare.sql`). It is one transaction, so a failed load changes nothing. **Edits made directly in the database are lost on the next load.** Put them in `db/manual.sql`.
 
 ## Names and duplicates
 
@@ -77,10 +88,10 @@ Then open http://localhost:5173. `npm run web:build` makes the production files 
 | `/duplicates` | Every pair of profiles that may be one person |
 | `/start` | The opening page: decades, genres and acts to start from |
 | `/group?kind=era&id=2000` | The records and acts of a decade. Also `kind=genre&name=Jazz`, `kind=style&name=Punk` and `kind=label&id=482669`. Lists stop at 100 |
-| `/map?open=a3675544,r5224981` | Up to five opened artists (`a`) and releases (`r`), and everything next to them |
+| `/map?open=a3675544,r5224981` | Up to five opened artists (`a`) and releases (`r`), and what is next to them. At most 40 records of one artist |
 | `/whole` | The whole map: every act with its place, and the lines between them. `npm run db:load` works it out |
 
-IDs are Discogs IDs. Hidden releases return 404. In a route, `nextVerified` is false when the link to the next step is an unverified credit.
+IDs are Discogs IDs. In a route, `nextVerified` is false when the link to the next step is an unverified credit.
 
 `npm test` also needs PostgreSQL running and `psql` on your `PATH`. It creates and removes its own test databases.
 
@@ -89,12 +100,12 @@ IDs are Discogs IDs. Hidden releases return 404. In a route, `nextVerified` is f
 [Vercel](https://vercel.com) runs the site and the API (`api/index.ts`, `vercel.json`). [Neon](https://neon.com) runs the database. Both have free plans. Push this repo first, then set them up once:
 
 1. **Neon:** create a project with PostgreSQL 18 in **AWS Singapore**. In its SQL editor, paste `db/reader.sql`, replace the password with a long random one, and run it. This makes `atlas_reader`, a user that can only read.
-2. **GitHub:** in Neon, choose **Connect**, turn connection pooling **off**, and copy the owner's address. In the GitHub repo, open **Settings > Secrets and variables > Actions** and save it as a secret named `NEON_ADMIN_URL`. Then run **Actions > Publish data > Run workflow**, which loads the data.
+2. **GitHub:** in Neon, choose **Connect**, turn connection pooling **off**, and copy the owner's address. In the GitHub repo, open **Settings > Secrets and variables > Actions** and save it as a secret named `NEON_ADMIN_URL`. Then run **Actions > Monthly import > Run workflow**, which also starts **Publish data**.
 3. **Vercel:** import the GitHub repo. Before deploying, add an environment variable named `DATABASE_URL`: Neon's address with connection pooling **on**, for the user `atlas_reader` and its password.
 
 Never put either address in a file or a commit.
 
-After that it runs by itself. A push to `main` updates the site. When `data/` or `db/` changes on `main`, including after a monthly import, [`publish.yml`](.github/workflows/publish.yml) loads it into Neon. A failed load keeps the old data. Vercel keeps copies of answers for an hour, then refreshes them in the background, so the first visit after an import may still show the old data.
+After that it runs by itself. A push to `main` updates the site. After each import, and when `db/` changes on `main`, [`publish.yml`](.github/workflows/publish.yml) loads the newest data release into Neon. A failed load keeps the old data. Vercel keeps copies of answers for an hour, then refreshes them in the background, so the first visit after an import may still show the old data.
 
 ## Make a change
 
@@ -102,10 +113,10 @@ After that it runs by itself. A push to `main` updates the site. When `data/` or
 
 1. Update `main`, then branch from it. Name the branch after the change, such as `add-stories-tab`.
 2. Commit and push the branch, then open a pull request on GitHub.
-3. Wait for [`test.yml`](.github/workflows/test.yml) to pass, and look at Vercel's preview link. Previews read the live database, so changes in `data/` or `db/` don't show there.
+3. Wait for [`test.yml`](.github/workflows/test.yml) to pass, and look at Vercel's preview link. Previews read the live database, so changes in `db/` don't show there.
 4. Choose **Squash and merge**, then delete the branch. Merging puts it online.
 
-To undo a change, open its pull request and choose **Revert**. The monthly import is the one exception: it commits its data straight to `main`.
+To undo a change, open its pull request and choose **Revert**.
 
 ## Other labels
 
@@ -116,12 +127,12 @@ To undo a change, open its pull request and choose **Revert**. The monthly impor
 ## How it works
 
 ```
-.xml.gz -> SHA-256 -> gunzip -> split on </release> -> byte search for the label ID -> parse XML -> check label -> JSONL
+.xml.gz -> SHA-256 -> gunzip -> split on </release> -> check the artist IDs as bytes -> parse XML -> JSONL
 ```
 
-**Search before parsing.** Nearly all of the dump is irrelevant, so the importer cuts it into records as raw bytes and only parses the ones containing the label's ID. That search can hit an unrelated ID, so the parsed label is checked again.
+**Search before parsing.** Nearly all of the dump is irrelevant, so the importer cuts it into records as raw bytes and only parses the ones by a chosen act. When extracting a label instead, the byte search can hit an unrelated ID, so the parsed label is checked again.
 
-**Memory doesn't grow with the file.** Only the current chunk and the matching releases are held.
+**Memory doesn't grow with the file.** Only the current chunk, the matching releases and two counts per artist are held.
 
 **Safe to run again.** Output is sorted, written to a temporary file and then renamed. The same dump always gives the same `releases.jsonl`.
 
@@ -136,12 +147,11 @@ To undo a change, open its pull request and choose **Revert**. The monthly impor
 | 200,000 | 0.6 GB | 1.5 s | 146 MB |
 | 1,000,000 | 3.1 GB | 7.5 s | 146 MB |
 
-The real December 2026 dump has 19.7 million releases (63 GB of XML, 11.4 GB zipped). Reading it from disk took 80 seconds and 183 MB of memory on an Apple M2.
+The real December 2026 dump has 19.7 million releases (63 GB of XML, 11.4 GB zipped). Extracting one label from disk took 80 seconds and 183 MB of memory on an Apple M2.
 
 ## Known limits
 
-- Foreign albums that Aksara released locally, such as The Whitest Boy Alive's *Dreams*, are imported but hidden. The list of foreign acts in `db/manual.sql` is kept by hand.
-- Only acts in `data/follow.json` are followed to other labels. After editing that list, run `npm run import -- 2027-01 --force` with the current month.
+- Whether an act is Indonesian is read from the start of its Discogs profile, so an unusual sentence can be misread. An act without a profile that mostly released abroad is missed.
 - Band members come from the artists dump, without dates, so current and past members look the same. The map and Connect use the ones who are also credited on a record here. Other members are only names on the band's page.
 
 Uses Discogs data but is not affiliated with, sponsored or endorsed by Discogs.

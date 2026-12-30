@@ -114,12 +114,13 @@ const people = computed(() => {
 const works = computed(() => {
   const grouped = new Map<number, { id: number; title: string; year: number | null; credits: Credit[] }>();
   for (const r of artist.value?.releases ?? []) {
-    const id = graph.value?.albumOf.get(r.id) ?? r.id;
+    const id = r.albumId;
     const known = grouped.get(id);
     grouped.set(id, { id, title: graph.value?.byKey.get(`r${id}`)?.name ?? r.title, year: known?.year ?? r.year, credits: [...(known?.credits ?? []), ...r.credits] });
   }
   return [...grouped.values()];
 });
+const onMap = computed(() => works.value.filter((w) => graph.value?.byKey.has(`r${w.id}`)).length);
 const unsure = (credits: Credit[]) => credits.every((c) => !c.verified);
 
 const q = ref('');
@@ -245,6 +246,7 @@ onMounted(() => {
           <a class="go" :href="routeLink(artist.id, to === artist.id ? from : to)">Start route here</a>
           <a class="go alt" :href="routeLink(from === artist.id ? to : from, artist.id)">End route here</a>
         </div>
+        <p v-if="onMap < works.length" class="small">The map shows {{ onMap }} of {{ works.length }} records. All of them are listed here.</p>
         <ul class="rows">
           <li v-for="w in works" :key="w.id">
             <a :href="`#/release/${w.id}`">{{ w.title }}</a>{{ w.year ? `, ${w.year}` : '' }}
@@ -267,7 +269,7 @@ onMounted(() => {
       <section v-if="release">
         <h2>{{ release.title }}</h2>
         <p class="small">
-          {{ [release.year, release.country, release.formats.join(' + '), release.companies.map((c) => `${c.role} ${c.name}`).join(', ')].filter(Boolean).join(' · ') }} ·
+          {{ [release.year, release.country, release.formats.join(' + ')].filter(Boolean).join(' · ') }} ·
           <a :href="`https://www.discogs.com/release/${release.id}`" target="_blank" rel="noopener">Open on Discogs</a>
         </p>
         <p class="small">
@@ -325,7 +327,7 @@ onMounted(() => {
 
     <p class="small">
       Credits come from <a href="https://www.discogs.com/" target="_blank" rel="noopener">Discogs</a><template v-if="month">, {{ month }}</template>, plus a few unverified ones added by hand. Not complete. <a href="#/duplicates">Possible duplicates</a>.
-      Not affiliated with, sponsored or endorsed by Discogs or Aksara Records.
+      Not affiliated with, sponsored or endorsed by Discogs.
     </p>
   </main>
 </template>

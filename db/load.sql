@@ -24,15 +24,9 @@ select (doc->>'id')::int as release_id, l->>'name' as name, l->>'catalogNumber' 
 from raw, jsonb_array_elements(doc->'labels') l;
 
 insert into labels
-select distinct on (id) id, name from (
-  select label_id as id, name from raw_labels
-  union all select (c->>'labelId')::int, c->>'name' from raw, jsonb_array_elements(doc->'companies') c) x order by id, name;
+select distinct on (label_id) label_id, name from raw_labels order by label_id, name;
 
 insert into release_labels select distinct release_id, label_id, catalog_number from raw_labels;
-
-insert into release_companies
-select distinct (doc->>'id')::int, (c->>'labelId')::int, c->>'role'
-from raw, jsonb_array_elements(doc->'companies') c;
 
 create temp table people on commit drop as
 select (doc->>'id')::int as release_id, 1 as part, 'main' as kind, n, 0::bigint as m, a, null as tracks
@@ -56,6 +50,10 @@ from people order by release_id, part, n, m;
 -- Releases can carry an old copy of a name. The profile has the current one (PAN on Discogs).
 update artists a set name = doc->>'name', is_band = jsonb_array_length(doc->'members') > 0, in_band = jsonb_array_length(doc->'groups') > 0
 from raw_artists where (doc->>'id')::int = a.id;
+
+-- Profiles that stand for nobody in particular would connect acts that never met. Real acts with such a name have
+-- a number: "Anonymous (3)". Keep in step with src/who.ts.
+update artists set flag = 'placeholder' where name ~* '^(various|unknown artist|no artist|traditional|anonymous)$';
 
 insert into members
 select distinct on (a.id, (m->>'id')::int) a.id, (m->>'id')::int, m->>'name'

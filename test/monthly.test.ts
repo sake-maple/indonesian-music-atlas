@@ -1,5 +1,5 @@
 // The monthly import: resuming downloads, reading artists, and reporting what changed.
-// The report test needs PostgreSQL's psql, and uses an altered copy of the real data in its own database.
+// The report test needs PostgreSQL's psql, and uses an altered copy of test/data, a small part of the real data, in its own database.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync, symlinkSync } from 'node:fs';
@@ -38,12 +38,6 @@ test('a release where the label only has another role is kept, with that role', 
   assert.deepEqual(releases.map((r) => [r.id, r.companies.map((c) => c.role)]), [[1, ['Distributed By']], [3, []]]);
 });
 
-test('follows an artist to other labels, but not when they are only a track artist or credited', async () => {
-  const xml = dump(release(1, 5), release(2, 5).replace('<id>9</id>', '<id>10</id>'), release(3, 5, { credits: artist(9, 'Band (8)', 'Producer') }).replace('<id>9</id>', '<id>10</id>'));
-  const { releases } = await extract({ source: Readable.from([Buffer.from(xml)]), gzip: false, labelIds: [180441], artistIds: new Set([9]) });
-  assert.deepEqual(releases.map((r) => r.id), [1]);
-});
-
 test('reads members and groups of the wanted artists only', async () => {
   const xml = '<artists>\n<artist><id>1</id><name>Band (2)</name><members><name id="2">Ana &amp; Co</name><name id="3">Budi</name></members></artist>' +
     '<artist><id>12</id><name>Other</name></artist><artist><id>2</id><name>Ana &amp; Co</name><namevariations><name>A. Co</name></namevariations><aliases><name id="7">Ana Solo</name></aliases><groups><name id="1">Band (2)</name></groups></artist>\n</artists>';
@@ -65,10 +59,10 @@ test('the report lists what changed, and manual fixes survive new data', () => {
   const admin = (sql: string) => run('psql', '-X', '-q', '-d', 'postgres', '-c', sql);
   const load = () => { run('npm', 'run', '--silent', 'db:load'); return run('npm', 'run', '--silent', 'db:report'); };
   try {
-    for (const path of ['data', 'db', 'src', 'package.json']) cpSync(join(root, path), join(dir, path), { recursive: true });
+    for (const path of ['db', 'src', 'package.json']) cpSync(join(root, path), join(dir, path), { recursive: true });
+    cpSync(join(root, 'test/data'), join(dir, 'data'), { recursive: true });
+    cpSync(join(dir, 'data/releases.jsonl'), join(dir, 'data/previous.jsonl'));
     symlinkSync(join(root, 'node_modules'), join(dir, 'node_modules'));
-    run('git', 'init', '-q'); run('git', 'add', 'data');
-    run('git', '-c', 'user.name=Test', '-c', 'user.email=test@example.com', '-c', 'commit.gpgsign=false', 'commit', '-qm', 'before');
     admin(`drop database if exists ${name}`); admin(`create database ${name}`);
     assert.match(load(), /Nothing notable changed/);
     const onMap = () => run('psql', '-X', '-At', '-c', "select doc->>'connected', doc->>'acts' like '%Unknown Visitors%' from whole_map").trim();
@@ -97,8 +91,8 @@ test('the report lists what changed, and manual fixes survive new data', () => {
     assert.match(review, /New release: Brand New/);
 
     assert.match(run('psql', '-X', '-At', '-c', `select l.id < 0 from labels l join release_labels rl on rl.label_id = l.id where l.name = 'Only A Name' and rl.release_id = ${jkt.id}`), /^t$/m);
-    const kept = run('psql', '-X', '-At', '-c', `select (select count(*) from credits where source = 'manual'), (select count(*) from artist_aliases), (select count(*) from artists where flag = 'foreign')`).trim();
+    const kept = run('psql', '-X', '-At', '-c', `select (select count(*) from credits where source = 'manual'), (select count(*) from artist_aliases)`).trim();
     const expected = readFileSync(join(root, 'db/manual.sql'), 'utf8');
-    assert.equal(kept, [/'manual', false\)/g, /^ {2}\(\d+, \d+\)/gm, /'foreign', '/g].map((p) => expected.match(p)?.length).join('|'));
+    assert.equal(kept, [/'manual', false\)/g, /^ {2}\(\d+, \d+\)/gm].map((p) => expected.match(p)?.length).join('|'));
   } finally { admin(`drop database if exists ${name}`); rmSync(dir, { recursive: true, force: true }); }
 });

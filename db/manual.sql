@@ -1,22 +1,5 @@
 -- Hand-made fixes, applied after every load. A fix for an ID that is no longer in the data is skipped, with a warning.
 
-create temp table flags (id int, flag text, name text) on commit drop;
-insert into flags values
-  (194, 'placeholder', 'Various'),
-  (118760, 'placeholder', 'No Artist'),
-  (1600, 'foreign', 'Basement Jaxx'),
-  (3840, 'foreign', 'Radiohead'),
-  (4854, 'foreign', 'Thom Yorke'),
-  (71725, 'foreign', 'Interpol'),
-  (72683, 'foreign', 'Dolores O''Riordan'),
-  (141549, 'foreign', 'M.I.A.'),
-  (164105, 'foreign', 'Club 8'),
-  (172602, 'foreign', 'The Whitest Boy Alive'),
-  (391170, 'foreign', 'Arctic Monkeys'),
-  (447023, 'foreign', 'Bonde Do Role'),
-  (652776, 'foreign', 'Pelle Carlberg');
-update artists a set flag = f.flag from flags f where f.id = a.id;
-
 -- The same person on two Discogs profiles by mistake. Profiles that Discogs lists as aliases don't belong here.
 create temp table merges (alias_id int, artist_id int) on commit drop;
 insert into merges values

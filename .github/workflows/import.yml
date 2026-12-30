@@ -1,5 +1,5 @@
-# Updates data/ from the new Discogs dump each month.
-# Commits the new data to main and saves a report with the run. A sudden drop or a failed check stops it.
+# Imports the new Discogs dump each month, and saves the data as a GitHub release with a report of what changed.
+# A sudden drop or a failed check stops it.
 name: Monthly import
 on:
   schedule:
@@ -11,7 +11,7 @@ on:
         required: false
 permissions:
   actions: write # to start publish.yml
-  contents: write
+  contents: write # to save the data as a release
 concurrency: monthly-import
 jobs:
   import:
@@ -40,23 +40,29 @@ jobs:
           month="${MONTH:-$(date -u +%Y-%m)}"
           [[ "$month" =~ ^20[0-9]{2}-(0[1-9]|1[0-2])$ ]] || { echo "Not a month: $month"; exit 1; }
           echo "month=$month" >> "$GITHUB_OUTPUT"
+      - name: Get last month's data
+        run: |
+          mkdir -p out
+          if [ -n "$(gh release list --limit 1)" ]; then
+            gh release download --pattern atlas-data.tar.gz --dir out
+            tar -xzf out/atlas-data.tar.gz
+          fi
       - name: Import
         id: import
         run: |
+          before="$(cat data/source.json 2>/dev/null || true)"
           npm run import -- "${{ steps.pick.outputs.month }}"
-          git diff --quiet -- data || echo "changed=true" >> "$GITHUB_OUTPUT"
+          [ "$before" = "$(cat data/source.json 2>/dev/null || true)" ] || echo "changed=true" >> "$GITHUB_OUTPUT"
       - name: Load, check and report
         if: steps.import.outputs.changed == 'true'
         run: |
           npm run db:load
           npm run --silent db:report > "$RUNNER_TEMP/report.md"
           cat "$RUNNER_TEMP/report.md" >> "$GITHUB_STEP_SUMMARY"
-      - name: Commit and publish
+      - name: Save and publish
         if: steps.import.outputs.changed == 'true'
         run: |
           month="${{ steps.pick.outputs.month }}"
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git commit -m "Import Discogs data for $month" -- data
-          git push origin HEAD:main
-          gh workflow run publish.yml --ref main # a push made by a workflow doesn't start others
+          npm run data:pack
+          gh release create "data-$month" out/atlas-data.tar.gz --title "Discogs data for $month" --notes-file "$RUNNER_TEMP/report.md" --latest
+          gh workflow run publish.yml --ref main # a release made by a workflow doesn't start others
