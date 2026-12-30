@@ -17,6 +17,9 @@ insert into flags values
   (652776, 'foreign', 'Pelle Carlberg');
 update artists a set flag = f.flag from flags f where f.id = a.id;
 
+-- Discogs writes this name in lowercase.
+update artists set name = 'Fariz RM' where id = 3675544;
+
 -- The same person on two Discogs profiles.
 insert into artist_aliases (alias_id, artist_id) values
   (3838863, 2099657),  -- Adi Permana -> Adhy Permana
@@ -37,7 +40,28 @@ insert into artist_aliases (alias_id, artist_id) values
   (17986650, 2099656), -- Indra Amang -> Indra Ameng
   (7240225, 5331952),  -- Andi Jonathan Palempung -> Jonathan Palempung
   (15944652, 11348228), -- Tonny Dwi Setiaji -> Tony Setiaji
-  (12551525, 5332856); -- Dzulki Sunarya -> Zulki Sunarya
+  (12551525, 5332856), -- Dzulki Sunarya -> Zulki Sunarya
+  (12963249, 4350042), -- Dories Kalmas -> Dorie Kalmas
+  (6036056, 5760210), -- Uce Hariono -> Uce Haryono
+  (6866417, 6185551), -- Iwan Madjid -> Iwan Majid
+  (7457031, 6312524), -- Sammy Paltam -> Sammy Paitam
+  (9070450, 6315030), -- Boy Delihaye -> Boy Dlihaye
+  (9070453, 6315029), -- Dannies Item -> Dannes Item
+  (4595344, 3670055), -- Mus Mujiono -> Mus Mudjiono
+  (17207131, 5418325), -- Wiwik Lismani -> Wiwiek Lismani
+  (16660601, 7462139), -- Victor Pattiruhu -> Victor Pattihuru
+  (3810030, 2099663), -- Mian Meuthia -> Mian Meutia
+  (3018876, 470727), -- Kho Hok Lai -> Khoe Hok Laij
+  (8245619, 6893201), -- W.R. Soepratman -> W. R. Supratman
+  (18326430, 5857037), -- Vira Talisa Dharmawan -> Vira Talisa
+  (6879168, 6363207), -- Randslam -> Rand Slam
+  (6879166, 3415816), -- Evil Cutz -> DJ Evil Cutz
+  (7800010, 4930049), -- Symphony (two profiles)
+  (9070447, 7868834), -- Mrs. Herawati -> Herawati
+  (7006482, 3609748), -- Harmoni Adi -> Adhie Harmonie
+  (11611616, 3609748), -- Harmoniadi -> Adhie Harmonie
+  (1968487, 7545604), -- Azfansadra Karim -> Adra Karim
+  (3867205, 7545604); -- Azfansadra K -> Adra Karim
 
 -- Discogs credits this name without linking the profile.
 update credits set artist_id = 4490527 where artist_id is null and credited_as = 'Hanindito Sidharta';

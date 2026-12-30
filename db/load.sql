@@ -17,13 +17,18 @@ from raw;
 
 insert into source select doc->>'month' from raw_source;
 
-insert into labels
-select distinct on (id) (l->>'labelId')::int as id, l->>'name'
-from raw, jsonb_array_elements((doc->'labels') || (doc->'companies')) l order by id, l->>'name';
-
-insert into release_labels
-select distinct (doc->>'id')::int, (l->>'labelId')::int, l->>'catalogNumber'
+-- A label that is only a name on Discogs has no ID, so it gets a negative one made from the name.
+create temp table raw_labels on commit drop as
+select (doc->>'id')::int as release_id, l->>'name' as name, l->>'catalogNumber' as catalog_number,
+       coalesce(nullif((l->>'labelId')::int, 0), (-1 - (hashtext(l->>'name')::bigint & 2147483647))::int) as label_id
 from raw, jsonb_array_elements(doc->'labels') l;
+
+insert into labels
+select distinct on (id) id, name from (
+  select label_id as id, name from raw_labels
+  union all select (c->>'labelId')::int, c->>'name' from raw, jsonb_array_elements(doc->'companies') c) x order by id, name;
+
+insert into release_labels select distinct release_id, label_id, catalog_number from raw_labels;
 
 insert into release_companies
 select distinct (doc->>'id')::int, (c->>'labelId')::int, c->>'role'

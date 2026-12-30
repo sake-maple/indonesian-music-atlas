@@ -75,6 +75,7 @@ test('the report flags what a person should check, and manual fixes survive new 
     kamar.credits = kamar.credits.filter((c: any) => c.artistId !== lost.artistId);
     const credit = (artistId: number, by: string) => ({ artistId, name: by, creditedAs: null, role: 'Lyrics By', roleDetail: null, tracks: null });
     jkt.credits.push(credit(2099658, 'Fay Ismail'), credit(999999901, 'Aprilia Apsarri'));
+    jkt.labels.push({ labelId: null, name: 'Only A Name', catalogNumber: '001' }); // Discogs has labels without an ID
     rows.push({ ...gone, id: 999999902, masterId: null, title: 'Brand New', artists: [{ artistId: 999999903, name: 'Unknown Visitors', creditedAs: null }], credits: [], tracks: [] });
     writeFileSync(file, rows.map((r) => `${JSON.stringify(r)}\n`).join(''));
 
@@ -88,6 +89,7 @@ test('the report flags what a person should check, and manual fixes survive new 
     assert.equal(review.match(/^- /gm)?.length, 5, review);
     assert.match(changes, /New release: Brand New/);
 
+    assert.match(run('psql', '-X', '-At', '-c', `select l.id < 0 from labels l join release_labels rl on rl.label_id = l.id where l.name = 'Only A Name' and rl.release_id = ${jkt.id}`), /^t$/m);
     const kept = run('psql', '-X', '-At', '-c', `select (select count(*) from credits where source = 'manual'), (select count(*) from artist_aliases), (select count(*) from artists where flag = 'foreign')`).trim();
     const expected = readFileSync(join(root, 'db/manual.sql'), 'utf8');
     assert.equal(kept, [/'manual', false\)/g, /^ {2}\(\d+, \d+\)/gm, /'foreign', '/g].map((p) => expected.match(p)?.length).join('|'));
