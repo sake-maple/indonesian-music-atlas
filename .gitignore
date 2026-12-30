@@ -4,4 +4,5 @@ dumps/
 *.xml.gz
 .claude/
 dist/
+.vercel/
 .env

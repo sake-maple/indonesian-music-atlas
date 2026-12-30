@@ -68,6 +68,18 @@ IDs are Discogs IDs. Hidden releases return 404. In a route, `nextVerified` is f
 
 `npm test` also needs PostgreSQL running and `psql` on your `PATH`. It creates and removes its own test databases.
 
+## Put it online
+
+[Vercel](https://vercel.com) runs the site and the API (`api/index.ts`, `vercel.json`). [Neon](https://neon.com) runs the database. Both have free plans. Push this repo first, then set them up once:
+
+1. **Neon:** create a project with PostgreSQL 18 in **AWS Singapore**. In its SQL editor, paste `db/reader.sql`, replace the password with a long random one, and run it. This makes `atlas_reader`, a user that can only read.
+2. **GitHub:** in Neon, choose **Connect**, turn connection pooling **off**, and copy the owner's address. In the GitHub repo, open **Settings > Secrets and variables > Actions** and save it as a secret named `NEON_ADMIN_URL`. Then run **Actions > Publish data > Run workflow**, which loads the data.
+3. **Vercel:** import the GitHub repo. Before deploying, add an environment variable named `DATABASE_URL`: Neon's address with connection pooling **on**, for the user `atlas_reader` and its password.
+
+Never put either address in a file or a commit.
+
+After that it runs by itself. A push to `main` updates the site. When `data/` or `db/` changes on `main`, including after a monthly import, [`publish.yml`](.github/workflows/publish.yml) loads it into Neon. A failed load keeps the old data. Vercel keeps copies of answers for an hour, then refreshes them in the background, so the first visit after an import may still show the old data.
+
 ## Other labels
 
 `npm run extract -- --input releases.xml.gz --label-id 180441` reads a downloaded dump for any label and writes `releases.jsonl` and `summary.json` to `out/`. Repeat `--label-id` for several labels. `--out` changes the folder, and `--checksum` checks the file's SHA-256.

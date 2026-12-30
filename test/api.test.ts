@@ -1,6 +1,8 @@
 // Needs PostgreSQL running locally. Uses its own throwaway database, never the real one.
 import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
+import type { AddressInfo } from 'node:net';
 import { after, before, test } from 'node:test';
 import pg from 'pg';
 import { buildApi } from '../src/api.ts';
@@ -96,4 +98,17 @@ test('graph has one entry per album, merges aliases and leaves out hidden releas
 test('bad input is 400 and hidden or unknown IDs are 404', async () => {
   for (const u of ['/search', '/search?q=%20', '/artists/abc', '/artists/99999999999', '/route?from=1']) assert.equal((await get(u)).status, 400, u);
   for (const u of ['/artists/999', '/artists/7', '/artists/8', '/artists/9', '/releases/5', '/route?from=1&to=7']) assert.equal((await get(u)).status, 404, u);
+});
+
+test('the Vercel entry point answers under /api and only lets good answers be cached', async () => {
+  process.env.DATABASE_URL = `postgres://localhost/${NAME}`;
+  const { default: handler } = await import('../api/index.ts');
+  const server = createServer(handler);
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+  const call = (path: string) => fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}${path}`, { headers: { connection: 'close' } });
+  const [found, missing] = [await call('/api/search?q=bud'), await call('/api/releases/5')];
+  assert.equal(((await found.json()) as any).results[0].name, 'Budi Narottama');
+  assert.match(found.headers.get('cache-control')!, /s-maxage=3600/);
+  assert.deepEqual([missing.status, missing.headers.get('cache-control')], [404, null]);
+  server.close();
 });

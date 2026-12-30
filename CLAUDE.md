@@ -23,10 +23,10 @@ Node 22.18+ runs the TypeScript directly, so there is no build step. Use only er
 - [x] Step 1: importer written and tested on made-up releases.
 - [x] Run on the December 2026 dump: 65 releases kept, 61 of 69 prototype credits confirmed
 - [x] Step 2: PostgreSQL tables, keyed on Discogs IDs. See `db/`
-- [x] Step 3: monthly import, run by GitHub in `.github/workflows/import.yml`. **Not yet run on GitHub.** Deploying after an import waits for step 5b
+- [x] Step 3: monthly import, run by GitHub in `.github/workflows/import.yml`. **Not yet run on GitHub.** After an import it starts `publish.yml`, which loads the data into Neon
 - [x] Step 4: Fastify API: search, artist and release details, route between two artists. See `src/api.ts`
 - [x] Step 5a: Vue site in `web/`: map, Connect and Explore. The prototype's Stories tab is left out until there are real stories
-- [ ] Step 5b: put it online
+- [ ] Step 5b: put it online on Vercel (site and API) and Neon (database). Files are ready, see "Put it online" in the README. **Accounts not set up, never deployed.**
 - [ ] Step 6: all Indonesian releases
 
 ## Proposed approach

@@ -1,0 +1,22 @@
+# Loads data/ into the live database on Neon. One transaction: if a check fails, the old data stays.
+name: Publish data
+on:
+  push:
+    branches: [main]
+    paths: ['data/**', 'db/**']
+  workflow_dispatch: # the monthly import starts it this way
+permissions:
+  contents: read
+concurrency: publish-data
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - name: Load into Neon
+        env:
+          NEON_ADMIN_URL: ${{ secrets.NEON_ADMIN_URL }}
+        run: |
+          if [ -z "$NEON_ADMIN_URL" ]; then echo "::warning::Nothing loaded. The NEON_ADMIN_URL secret is not set."; exit 0; fi
+          PGDATABASE="$NEON_ADMIN_URL" npm run --silent db:load

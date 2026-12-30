@@ -10,6 +10,7 @@ on:
         description: 'Month to import, such as 2027-01. Empty means this month'
         required: false
 permissions:
+  actions: write # to start publish.yml
   contents: write
   pull-requests: write
 concurrency: monthly-import
@@ -70,4 +71,5 @@ jobs:
           else
             git commit -m "Import Discogs data for $month" -- data
             git push origin HEAD:main
+            gh workflow run publish.yml --ref main # a push made by a workflow doesn't start others
           fi
