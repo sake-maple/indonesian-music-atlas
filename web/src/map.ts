@@ -4,10 +4,39 @@ import 'd3-transition';
 import { zoom as d3zoom, zoomIdentity } from 'd3-zoom';
 import type { Edge, Graph, Node } from './graph.ts';
 
-interface Dot extends SimulationNodeDatum { n: Node; r: number; x: number; y: number; sx: number; sy: number; label: string; from?: { x: number; y: number } }
+export interface Dot extends SimulationNodeDatum { n: Node; r: number; x: number; y: number; sx: number; sy: number; label: string; from?: { x: number; y: number } }
 type Box = [number, number, number, number, string];
 const RADIUS = { record: 24, band: 13, act: 13, person: 7 };
-const RANK = { band: 1, record: 2, act: 2, person: 3 };
+const RANK = { band: 1, record: 1.4, act: 2, person: 3 }; // whose name comes first when there isn't room for all
+
+/** Moves dots off lines that aren't theirs, so nobody looks linked to a record they aren't on. The dot and the line each give way. */
+function offLines(dots: Dot[], lines: [Dot, Dot][]) {
+  for (const [a, b] of lines) {
+    const dx = b.x - a.x, dy = b.y - a.y, long = dx * dx + dy * dy || 1;
+    for (const d of dots) {
+      if (d === a || d === b) continue;
+      const t = ((d.x - a.x) * dx + (d.y - a.y) * dy) / long;
+      if (t <= 0 || t >= 1) continue;
+      const x = d.x - a.x - t * dx, y = d.y - a.y - t * dy, away = Math.hypot(x, y), need = d.r + 8 - away;
+      if (need <= 0) continue;
+      const [ux, uy] = away > 0.01 ? [x / away, y / away] : [-dy / Math.sqrt(long), dx / Math.sqrt(long)], push = need / 2;
+      d.x += ux * push; d.y += uy * push;
+      a.x -= ux * push * (1 - t); a.y -= uy * push * (1 - t);
+      b.x -= ux * push * t; b.y -= uy * push * t;
+    }
+  }
+}
+
+/** Gives every dot a place. Dots with fx and fy stay where they are. */
+export function layOut(dots: Dot[], lines: [Dot, Dot][], wide: boolean, start?: { x: number; y: number }, tidy = true) {
+  const simulation = forceSimulation(dots)
+    .force('link', forceLink(lines.map(([source, target]) => ({ source, target }))).distance(dots.length < 300 ? 130 : 75).strength(0.35))
+    .force('charge', forceManyBody<Dot>().strength((d) => (d.n.minor ? -60 : -420)))
+    .force('x', forceX(start?.x ?? 0).strength(wide ? 0.05 : 0.1)).force('y', forceY(start?.y ?? 0).strength(wide ? 0.14 : 0.06))
+    .force('collide', forceCollide<Dot>((d) => (d.n.minor ? d.r + 3 : d.r * 1.4 + 14)))
+    .stop().tick(300);
+  if (tidy) simulation.force('lines', () => offLines(dots, lines)).alpha(0.3).tick(120);
+}
 
 export function createMap(el: SVGSVGElement, onOpen: (n: Node) => void) {
   let hot = new Set<string>(), hotEdges = new Set<string>(), showAll = false, first = true, queued = 0, focus = '', placed = 0;
@@ -35,12 +64,7 @@ export function createMap(el: SVGSVGElement, onOpen: (n: Node) => void) {
     });
     dotOf = new Map(dots.map((d) => [d.n.key, d]));
     edges = graph.edges;
-    forceSimulation(dots)
-      .force('link', forceLink(edges.map((e) => ({ source: dotOf.get(e.artist.key)!, target: dotOf.get(e.to.key)! }))).distance(dots.length < 300 ? 130 : 75).strength(0.35))
-      .force('charge', forceManyBody<Dot>().strength((d) => (d.n.minor ? -60 : -420)))
-      .force('x', forceX(start?.x ?? 0).strength(wide ? 0.05 : 0.1)).force('y', forceY(start?.y ?? 0).strength(wide ? 0.14 : 0.06))
-      .force('collide', forceCollide<Dot>((d) => (d.n.minor ? d.r + 3 : d.r * 1.4 + 14)))
-      .stop().tick(300);
+    layOut(dots, edges.map((e) => [dotOf.get(e.artist.key)!, dotOf.get(e.to.key)!]), wide, start);
     // Without links, only the names need room, so fill the shape of the map.
     if (!edges.length && dots.length > 2) {
       const wide = span(dots.map((d) => d.x)), high = span(dots.map((d) => d.y)), [W, H] = room(), by = W / H / (wide / high);

@@ -1,6 +1,7 @@
 // How the site turns one part of the atlas into dots and lines.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { layOut, type Dot } from '../web/src/map.ts';
 import { buildGraph, listen } from '../web/src/graph.ts';
 import { keys, parts, stories } from '../web/src/stories.ts';
 
@@ -32,4 +33,21 @@ test('every story reads as text with links, and fits on one map', () => {
     assert.ok(keys(s).length > 1 && keys(s).length <= 30, s.slug);
     assert.doesNotMatch(s.text.flatMap(parts).map((p) => p.text).join(''), /[[\]]|\]\(/, s.slug); // a mistyped link
   }
+});
+
+test('no dot sits on a line between two others, and dots already on the map stay put', () => {
+  // Two records that share three people, each record with four more of its own.
+  const dot = (r: number) => ({ r, n: { minor: false } }) as Dot;
+  const records = [dot(24), dot(24)], shared = [dot(13), dot(13), dot(13)], own = records.map(() => [dot(13), dot(13), dot(7), dot(7)]);
+  const dots = [...records, ...shared, ...own.flat()];
+  const lines = records.flatMap((r, i) => [...shared, ...own[i]!].map((d): [Dot, Dot] => [d, r]));
+  const covered = () => lines.flatMap(([a, b]) => dots.filter((d) => {
+    const dx = b.x - a.x, dy = b.y - a.y, t = ((d.x - a.x) * dx + (d.y - a.y) * dy) / (dx * dx + dy * dy);
+    return d !== a && d !== b && t > 0 && t < 1 && Math.hypot(d.x - a.x - t * dx, d.y - a.y - t * dy) < d.r;
+  }));
+  // Start with a person right on a line, where the forces alone would leave it.
+  records[0]!.fx = -200; records[1]!.fx = 200; shared[0]!.fx = 0; for (const d of [...records, shared[0]!]) d.fy = 0;
+  layOut(dots, lines, true);
+  assert.equal(covered().length, 0);
+  assert.deepEqual([records[0]!.x, records[1]!.x, shared[0]!.x, shared[0]!.y], [-200, 200, 0, 0]);
 });
