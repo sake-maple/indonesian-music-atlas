@@ -46,7 +46,7 @@ Node 22.18+ runs the TypeScript directly, so there is no build step. Use only er
   - [x] Stories: `web/src/stories.ts`, written by hand, checked against the credits. The map shows exactly what a story links to. The first story is also the map on the opening page
   - [ ] Redesign: Direction 1 "In order" (same red, maps with a reading order) plus the track-by-track table from Direction 2, from https://claude.ai/artifact/3zU9xDgqvzcdNkfRsnJVtU. One branch each:
     - [x] 1. Small screens: under 860 px the page scrolls, and one finger is for the page, two for the map. Credits above versions, page titles, focus, honest search errors
-    - [ ] 2. Later editions: always show the year on the map, in a readable yellow
+    - [x] 2. Later editions: the map always shows the year, at the free spot nearest the middle of the line
     - [ ] 3. New header and opening page
     - [ ] 4. Decades: lines between acts, as on the whole map
     - [ ] 5. Record fan for up to about 20 people, left-to-right routes, track table

@@ -7,6 +7,7 @@ import type { Edge, Graph, Node } from './graph.ts';
 export interface Dot extends SimulationNodeDatum { n: Node; r: number; x: number; y: number; sx: number; sy: number; label: string; from?: { x: number; y: number } }
 type Box = [number, number, number, number, string];
 const RADIUS = { record: 24, band: 13, act: 13, person: 7 };
+const SPOTS = [0.5, 0.55, 0.45, 0.6, 0.4, 0.65, 0.35, 0.7, 0.3, 0.75, 0.25, 0.8, 0.2]; // along a line, from the middle outwards
 const RANK = { band: 1, record: 1.4, act: 2, person: 3 }; // whose name comes first when there isn't room for all
 
 /** Moves dots off lines that aren't theirs, so nobody looks linked to a record they aren't on. The dot and the line each give way. */
@@ -136,13 +137,20 @@ export function createMap(el: SVGSVGElement, onOpen: (n: Node) => void) {
       text.style.display = at ? '' : 'none';
       if (at) { text.setAttribute('x', String(at[0])); text.setAttribute('y', String(at[1])); }
     });
-    // The year on a line: this credit is from a later edition than the record's own year. Left out where it would cover something.
+    // The year on a line: this credit is from a later edition than the record's own year. Without it the credit would look original,
+    // so it is always there: at the free spot nearest the middle of the line, or else where it covers least. Dots count more, because they would hide it.
     editions.each(function (e) {
-      const a = dotOf.get(e.artist.key)!, b = dotOf.get(e.to.key)!, x = (a.sx + b.sx) / 2, y = (a.sy + b.sy) / 2, box: Box = [x - 16, y - 8, x + 16, y + 8, `${e.key}_`];
-      const fits = hotEdges.has(e.key) && shown(e.artist) && shown(e.to) && free(box, e.key, false);
-      if (fits) boxes.push(box);
-      this.setAttribute('x', String(x)); this.setAttribute('y', String(y));
-      this.style.display = fits ? '' : 'none';
+      const a = dotOf.get(e.artist.key)!, b = dotOf.get(e.to.key)!;
+      let best: Box | undefined, least = Infinity;
+      if (shown(e.artist) && shown(e.to) && (!hot.size || hotEdges.has(e.key))) for (const t of SPOTS) {
+        const x = a.sx + (b.sx - a.sx) * t, y = a.sy + (b.sy - a.sy) * t, box: Box = [x - 16, y - 8, x + 16, y + 8, `${e.key}_`];
+        if (x < 16 || y < 8 || x > W - 16 || y > H - 8) continue;
+        const covers = boxes.reduce((sum, o) => sum + (o[4].endsWith('_') ? 1 : 4) * Math.max(0, Math.min(box[2], o[2]) - Math.max(box[0], o[0])) * Math.max(0, Math.min(box[3], o[3]) - Math.max(box[1], o[1])), 0);
+        if (covers < least) { best = box; least = covers; }
+        if (!covers) break;
+      }
+      if (best) { boxes.push(best); this.setAttribute('x', String(best[0] + 16)); this.setAttribute('y', String(best[1] + 8)); }
+      this.style.display = best ? '' : 'none';
     });
     if (left) paint();
   }
