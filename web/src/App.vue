@@ -13,8 +13,8 @@ import HomePage from './pages/HomePage.vue';
 import MapPage from './pages/MapPage.vue';
 import RecordPage from './pages/RecordPage.vue';
 import StoriesPage from './pages/StoriesPage.vue';
-import { at, connecting, home, telling } from './state/address.ts';
-import { artist, failed, graph, group, load, pairs, problem, release, start, title, whole } from './state/atlas.ts';
+import { at, connecting, telling } from './state/address.ts';
+import { artist, failed, front, graph, group, load, pairs, problem, release, start, title, whole } from './state/atlas.ts';
 
 const panel = useTemplateRef('panel');
 let before = ''; // the page that was open
@@ -28,7 +28,7 @@ async function go() {
   const arriving = !before;
   before = page || 'explore';
   await nextTick();
-  if (arriving || document.activeElement !== document.body) return;
+  if (arriving || ![document.body, panel.value].includes(document.activeElement as HTMLElement)) return;
   const heading = ['', 'explore', 'map', 'stories'].includes(page) ? null : panel.value?.querySelector('h2');
   if (heading) heading.tabIndex = -1;
   (heading ?? panel.value)?.focus({ preventScroll: true });
@@ -39,15 +39,13 @@ onMounted(go);
 
 <template>
   <SiteHeader />
-  <div id="lead"></div>
-  <p v-if="home" class="pitch">See who played on whose record</p>
-  <p v-else-if="group" class="pitch">{{ group.name }}: who links to whom</p>
+  <p v-if="group" class="pitch">{{ group.name }}: who links to whom</p>
   <AtlasMap />
-  <MapKey v-if="graph && at.page !== 'map'" :graph="graph" />
+  <MapKey v-if="graph && !front && at.page !== 'map'" :graph="graph" />
 
-  <main ref="panel" class="panel" tabindex="-1">
+  <main ref="panel" class="panel" :class="{ full: front }" tabindex="-1">
     <p v-if="failed" role="alert">{{ failed }}</p>
-    <p v-else-if="!graph || !start">Loading the map…</p>
+    <p v-else-if="!graph || !start">Loading the atlas…</p>
     <ConnectPage v-else-if="connecting" />
     <StoriesPage v-else-if="telling" />
     <AboutPage v-else-if="at.page === 'about'" />

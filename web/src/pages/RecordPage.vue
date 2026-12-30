@@ -4,7 +4,7 @@ import CreditMarks from '../components/CreditMarks.vue';
 import SongTable from '../components/SongTable.vue';
 import TagLinks from '../components/TagLinks.vue';
 import type { Credit, ReleaseDetail } from '../lib/api.ts';
-import { listen, roles, songs } from '../lib/credits.ts';
+import { linkRoles, listen, roles, songs } from '../lib/credits.ts';
 import { link } from '../state/address.ts';
 import { graph, key } from '../state/atlas.ts';
 import { wide } from '../state/screen.ts';
@@ -64,7 +64,7 @@ const listening = computed(() => listen(props.release.credits.find((c) => c.kind
         <li v-for="e in elsewhere" :key="e.key">
           <a :href="link(e.artist)">{{ e.artist.name }}</a>
           <CreditMarks :unverified="!e.link!.verified" :edition="e.link!.edition" />
-          <span class="small">{{ [e.link!.main ? 'Main artist' : '', ...e.link!.roles].filter(Boolean).join(', ') || (e.link!.track ? 'Track artist' : 'Role unknown') }}</span>
+          <span class="small">{{ linkRoles(e.link!).join(', ') }}</span>
         </li>
       </ul>
     </template>

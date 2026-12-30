@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { columns, inSteps, layOut, type Dot } from '../web/src/map/map.ts';
+import { chart } from '../web/src/map/chart.ts';
 import { buildGraph } from '../web/src/map/graph.ts';
 import type { Credit } from '../web/src/lib/api.ts';
 import { listen, songs } from '../web/src/lib/credits.ts';
@@ -104,4 +105,15 @@ test('each song has who sings and who writes it, and unclear credits are left ou
   ['Side A|||#', 'Satu||Ana|Budi', 'Dua, Lagi||Ana|Budi', 'Tiga|Eko|Ana|Budi']);
   assert.deepEqual(table([['', 'Satu'], ['', 'Dua, Lagi']], credit('Ana', 'Rap', 'Dua, Lagi')), ['Satu|||', 'Dua, Lagi||Ana|']); // no numbers at all
   assert.deepEqual(table([['1', 'Satu'], ['2', 'Dua'], ['1', 'Tiga']], credit('Ana', 'Vocals', '1'), credit('Ana', 'Vocals', '02')), ['Satu|||', 'Dua||Ana|', 'Tiga|||']); // two discs
+});
+
+test('a story chart runs from old to new, and a tape runs on past records without a credit', () => {
+  const album = (id: number, year: number | null) => ({ id, title: `Album ${id}`, year, versions: [id] });
+  const link = (artistId: number, albumId: number) => ({ artistId, albumId, main: true, track: false, roles: [], verified: true, edition: null });
+  const artist = (id: number, name: string) => ({ id, name, type: 'act' as const, links: 1 });
+  const { records, rows } = chart(buildGraph({ albums: [album(3, null), album(2, 1999), album(1, 1977)], artists: [artist(8, 'Later'), artist(9, 'Both'), artist(7, 'Nothing here')], links: [link(8, 2), link(9, 1), link(9, 3)], members: [] }));
+  assert.deepEqual(records.map((r) => r.id), [1, 2, 3]);
+  assert.deepEqual(rows.map((r) => r.person.name), ['Both', 'Later']);
+  assert.deepEqual(rows[0]!.cells.map((c) => [!!c.credit, c.left, c.right]), [[true, false, true], [false, true, true], [true, true, false]]);
+  assert.deepEqual(rows[1]!.cells.map((c) => [!!c.credit, c.left, c.right]), [[false, false, false], [true, false, false], [false, false, false]]);
 });

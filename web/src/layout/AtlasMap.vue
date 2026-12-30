@@ -1,15 +1,19 @@
 <script setup lang="ts">
-import { onMounted, useTemplateRef, watch } from 'vue';
+import { nextTick, onMounted, useTemplateRef, watch } from 'vue';
 import { createMap } from '../map/map.ts';
 import { createWhole } from '../map/whole.ts';
-import { at, connecting, home, link, open } from '../state/address.ts';
-import { group, opened, shown, whole } from '../state/atlas.ts';
+import { at, connecting, link, open } from '../state/address.ts';
+import { front, group, opened, shown, whole } from '../state/atlas.ts';
 
 const svg = useTemplateRef('svg'), canvas = useTemplateRef('canvas');
 let map: ReturnType<typeof createMap> | undefined, wholeMap: ReturnType<typeof createWhole> | undefined;
 onMounted(() => { map = createMap(svg.value!, (n) => open(link(n))); });
 // At once, while the map still has its old size: on a small screen it is about to be hidden.
-watch(shown, (s) => { if (s) map?.show(s.graph, s.nodes, s.edges, s.chosen, s.route); }, { flush: 'sync' });
+watch(shown, async (s) => {
+  if (!s || front.value) return;
+  if (!svg.value!.clientWidth) await nextTick(); // hidden until now, so it has no size yet
+  if (s === shown.value) map?.show(s.graph, s.nodes, s.edges, s.chosen, s.route);
+}, { flush: 'sync' });
 watch(canvas, (el) => {
   wholeMap?.stop();
   wholeMap = el && whole.value ? createWhole(el, whole.value, (id) => open(`#/artist/${id}`)) : undefined;
@@ -17,7 +21,7 @@ watch(canvas, (el) => {
 </script>
 
 <template>
-  <div class="map" :class="{ less: !home && !group && at.page !== 'map', listed: connecting || opened }">
+  <div v-show="!front" class="map" :class="{ less: !group && at.page !== 'map', listed: connecting || opened }">
     <canvas v-if="at.page === 'map' && whole" ref="canvas" role="img" aria-label="Map of every act. Search above for the same acts as text."></canvas>
     <svg v-show="at.page !== 'map'" ref="svg" role="img" aria-label="Map of records, bands and people. The panel holds the same information as text."></svg>
     <div class="tools">

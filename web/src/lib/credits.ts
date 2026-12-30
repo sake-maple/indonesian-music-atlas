@@ -45,3 +45,6 @@ export function roles(credits: Credit[]): string {
   const text = credits.map((c) => (c.kind === 'main' ? 'Main artist' : c.kind === 'track' ? `Track ${c.tracks}` : c.role ? c.role + (c.roleDetail ? ` (${c.roleDetail})` : '') : 'Role unknown'));
   return [...new Set(text)].join(', ');
 }
+
+/** What somebody did on a record, from its link on the map. */
+export const linkRoles = (l: Link) => { const all = [l.main ? 'Main artist' : '', ...l.roles].filter(Boolean); return all.length ? all : [l.track ? 'Track artist' : 'Role unknown']; };
