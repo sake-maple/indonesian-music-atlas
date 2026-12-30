@@ -125,7 +125,7 @@ test('the whole map has one entry per album, merges aliases and leaves out hidde
   assert.deepEqual(albums.map((a: any) => [a.id, a.versions]), [[1, [1, 6]], [2, [2]], [3, [3]], [4, [4]]]);
   assert.deepEqual(artists.map((a: any) => [a.id, a.type, a.links]), [[1, 'band', 2], [2, 'act', 2], [3, 'person', 3], [4, 'act', 1], [5, 'person', 1]]);
   assert.deepEqual(links.map((l: any) => `${l.artistId}-${l.albumId}`), ['1-1', '2-1', '2-2', '3-2', '3-3', '4-3', '5-4']);
-  assert.deepEqual(links[1], { artistId: 2, albumId: 1, main: false, track: false, roles: ['Drums'], verified: true });
+  assert.deepEqual(links[1], { artistId: 2, albumId: 1, main: false, track: false, roles: ['Drums'], verified: true, edition: null });
 });
 
 test('the site gets the whole map that the last load saved', async () => {
@@ -221,6 +221,28 @@ test('the opening page prefers acts on compilations over acts with more records'
     insert into credits (release_id, artist_id, credited_as, kind) values (2013, 41, '', 'track'), (2014, 41, '', 'track'), (2013, 42, '', 'track');
     insert into links select distinct artist_id, release_id, true from credits where release_id > 2000`);
   assert.deepEqual((await get('/start')).body.starts.map((a: any) => a.name), ['Dua Kompilasi', 'Satu Kompilasi']);
+});
+
+test('a credit that only a reissue has shows its year, and routes avoid it when they can', async () => {
+  // Badai Pasti Berlalu came out in 1977. Only the 2024 vinyl credits Herry Sutresna, who also worked with Senyawa.
+  await db.query(`
+    insert into artists (id, name) values (51,'Chrisye'),(52,'Herry Sutresna'),(53,'Senyawa'),(54,'Indra Q'),(55,'Musisi');
+    insert into releases (id, master_id, title, year, formats) values (3001,300,'Badai Pasti Berlalu',1977,'{Cassette}'),(3002,300,'Badai Pasti Berlalu',2024,'{LP}'),
+      (3003,null,'Iqlab',2021,'{LP}'),(3004,null,'20 Best',1996,'{CD}'),(3005,null,'Circle',2014,'{CD}');
+    insert into albums select id, case id when 3002 then 3001 else id end, false from releases where id between 3001 and 3005;
+    insert into credits (release_id, artist_id, credited_as, kind, role) values (3001,51,'','main',null),(3002,51,'','main',null),(3002,52,'','credit','Graphic Design'),(3003,52,'','credit','Design'),(3003,53,'','main',null);
+    insert into links select artist_id, release_id, true from credits where release_id between 3001 and 3005`);
+  const route = async () => (await get('/route?from=51&to=53')).body;
+  const editions = (map: any) => map.links.map((l: any) => [l.artistId, l.albumId, l.edition]);
+  const only = await route(); // the reissue is the only way
+  assert.deepEqual(only.steps.map((s: any) => s.id), [51, 3002, 52, 3003, 53]);
+  assert.deepEqual(editions(only.map), [[51, 3001, null], [52, 3001, 2024], [52, 3003, null], [53, 3003, null]]);
+  await db.query(`
+    insert into credits (release_id, artist_id, credited_as, kind) values (3004,51,'','main'),(3004,54,'','credit'),(3005,54,'','credit'),(3005,53,'','main');
+    insert into links select artist_id, release_id, true from credits where release_id in (3004, 3005)`);
+  assert.deepEqual((await route()).steps.map((s: any) => s.id), [51, 3004, 54, 3005, 53]);
+  await db.query("update releases set year = null where id = 3002"); // without a year, nobody knows if it is later
+  assert.deepEqual(editions((await get('/map?only=a52,r3001')).body), [[52, 3001, null]]);
 });
 
 test('the map of an act with many records shows 40 of them, and the panel all', async () => {
