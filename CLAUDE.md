@@ -37,14 +37,14 @@ Node 22.18+ runs the TypeScript directly, so there is no build step. Use only er
   - [ ] 6. The whole scene: about 10,650 acts and 23,300 albums, measured on the December 2026 dump. One branch each:
     - [x] 6.1 The site loads only the part it shows. Connect's dropdowns became search boxes
     - [x] 6.2 New whole map: one dot per act, lines for shared records and people. `src/load-map.ts` works out the positions after each load, in about 20 seconds at full size. Dots stay white: colours by decade would be confetti, and yellow means what you point at
-    - [ ] 6.3 Faster Connect, from a prepared table of links instead of the views, and duplicate flags that need more than a shared name, such as a shared record or label. Otherwise about 4,650 pairs are flagged, often profiles Discogs already numbers as different people
+    - [x] 6.3 Faster Connect: `db/prepare.sql` turns the `links` and `albums` views into tables, and `findRoute` in `src/api.ts` searches from both ends. Duplicate flags need evidence besides the name, which leaves about 1,580 pairs at full size
     - [ ] 6.4 The rule below, all the data, and storage: a compressed file on a monthly GitHub release instead of `data/*.jsonl` in Git. Ends the special import of Aksara's label. Also flag names such as "Unknown Artist", "Traditional" and "No Artist" as placeholders by rule, and thin out the page of an act with many records: Koes Plus shows 190 dots
     - [ ] 6.5 Review the opening page with all the data in
   - Later: cities, stories, listening links. Discogs lacks them, so they need work by hand
 
 ## Proposed approach
 
-- PostgreSQL, with recursive queries for the route finder rather than a graph database, and `pg_trgm` for typo-tolerant name search.
+- PostgreSQL, with a route finder in `src/api.ts` that searches from both ends rather than a graph database, and `pg_trgm` for typo-tolerant name search.
 - No Kafka, microservices or user accounts for now.
 - Don't mix up the names. `artist_aliases` holds duplicate profiles merged by hand. `discogs_aliases` holds Discogs' own aliases, which stay separate. `name_variations` (ANV) are spellings on one profile, which already share an ID.
 - Who gets in (6.4): an act whose Discogs profile says it is Indonesian is in, and one whose profile says foreign is out. If the profile doesn't say, it is in when at least half its releases came out in Indonesia. Tested: keeps all 55 followed acts and none of the 11 marked foreign. Careful with "English: ..." in a profile, which is a translation, not a nationality. Mistakes are fixed on Discogs, not in a list here.
