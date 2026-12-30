@@ -91,10 +91,11 @@ export function createMap(el: SVGSVGElement, graph: Graph, onOpen: (n: Node) => 
     const inView = dots.filter((d) => (hot.size ? hot.has(d.n.key) : shown(d.n)));
     const W = el.clientWidth, H = el.clientHeight;
     if (!inView.length || !W || !H) return;
+    // Room for names and the buttons, less of it when the map is short.
     const xs = inView.map((d) => d.x), ys = inView.map((d) => d.y);
     const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
-    const k = Math.min(1.5, (W - 2 * Math.min(70, W * 0.17)) / (x1 - x0 || 1), (H - 160) / (y1 - y0 || 1));
-    const to = zoomIdentity.translate(W / 2 - (k * (x0 + x1)) / 2, (H - 60) / 2 - (k * (y0 + y1)) / 2).scale(k);
+    const k = Math.min(1.5, (W - 2 * Math.min(70, W * 0.17)) / (x1 - x0 || 1), (H - Math.min(160, H * 0.4)) / (y1 - y0 || 1));
+    const to = zoomIdentity.translate(W / 2 - (k * (x0 + x1)) / 2, (H - Math.min(60, H * 0.2)) / 2 - (k * (y0 + y1)) / 2).scale(k);
     if (first || matchMedia('(prefers-reduced-motion:reduce)').matches) svg.call(zoomer.transform, to);
     else svg.transition().duration(600).call(zoomer.transform, to);
     first = false;
