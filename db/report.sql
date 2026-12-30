@@ -30,7 +30,7 @@ insert into lines select 3, format('Release no longer in the data: %s (ID %s).',
 from old_raw where (doc->>'id')::int not in (select id from releases);
 
 insert into lines select distinct 4, format('%s is no longer credited on %s.', o.name, r.title)
-from old_people o join visible_releases r on r.id = o.release_id
+from old_people o join releases r on r.id = o.release_id
 where not exists (select from new_people n where n.release_id = o.release_id and n.artist_id = o.artist_id);
 
 insert into lines select 5, format('Possible duplicate: %s (%s) and %s (%s), %s.', a.display_name, a.id, b.display_name, b.id, d.reason)

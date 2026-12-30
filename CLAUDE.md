@@ -28,20 +28,19 @@ Node 22.18+ runs the TypeScript directly, so there is no build step. Use only er
 - [x] Step 4: Fastify API: search, artist and release details, route between two artists. See `src/api.ts`
 - [x] Step 5a: Vue site in `web/`: map, Connect and Explore. The prototype's Stories tab is left out until there are real stories
 - [x] Step 5b: online at https://indonesian-music-atlas.vercel.app since 30 December 2026. Vercel runs the site and API, Neon the database. See "Put it online" in the README
-- [ ] Step 6: the whole Indonesian scene. Aksara was only the starting point, so don't centre new work on it. In this order, one branch each:
+- [x] Step 6: the whole Indonesian scene. Aksara was only the starting point, so don't centre new work on it. In this order, one branch each:
   - [x] 36 acts already in the atlas, now 383 visible releases
   - [x] 1. Automatic fixes: possible-duplicate flags, aliases, search by name variation, monthly import without review
   - [x] 2. Band members on the map and in Connect
   - [x] 3. New map and opening page: start from an act and grow by clicking. The opening acts are picked by decade, not by hand. Whole map stays, to show at a glance how big and connected the scene is
   - [x] 4. Eras: browse by decade, using the earliest year of any version. 78% of Indonesian releases have a year
   - [x] 5. Genres, styles and labels as more ways in. Discogs' "Not On Label" entries are left out, because they mean self-released
-  - [ ] 6. The whole scene: 12,470 acts chosen, 37,167 releases and 30,052 albums in December 2026. One branch each:
+  - [x] 6. The whole scene, live since 30 December 2026: 12,470 acts chosen, 37,167 releases and 30,052 albums in December 2026. One branch each:
     - [x] 6.1 The site loads only the part it shows. Connect's dropdowns became search boxes
     - [x] 6.2 New whole map: one dot per act, lines for shared records and people. `src/load-map.ts` works out the positions after each load, in about 20 seconds at full size. Dots stay white: colours by decade would be confetti, and yellow means what you point at
     - [x] 6.3 Faster Connect: `db/prepare.sql` turns the `links` and `albums` views into tables, and `findRoute` in `src/api.ts` searches from both ends. Duplicate flags need evidence besides the name, which leaves about 1,580 pairs at full size
     - [x] 6.4 All the data, chosen by the rule below. It lives in a monthly GitHub release (`atlas-data.tar.gz`), not in Git. No more special import of Aksara's label, lists of acts to follow or foreign acts to hide. Placeholder names are flagged by rule. An act's map shows at most 40 records
-    - [ ] After 6.4 is live: remove `NAMES_BEFORE` from `src/api.ts` and replace `visible_releases` with `releases`. Both only help the site work on the old tables
-    - [ ] 6.5 Review the opening page with all the data in
+    - [x] 6.5 Opening page: for each decade, the two acts on the most compilations. Counting records favoured net labels with hundreds of small releases
   - Later: cities, stories, listening links. Discogs lacks them, so they need work by hand
 
 ## Proposed approach
