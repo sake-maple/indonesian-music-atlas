@@ -73,7 +73,7 @@ Then open http://localhost:5173. `npm run web:build` makes the production files 
 | `/search?q=narotama` | Up to 20 artists and albums, including misspelled names |
 | `/artists/3867211` | An artist, with every release and role |
 | `/releases/5224981` | A release, with its credits and other versions |
-| `/route?from=6867973&to=7240217` | The shortest route between two artists. `steps` is empty if there is none. Add `&skipCompilations=true` to avoid compilations |
+| `/route?from=6867973&to=7240217` | The shortest route between two artists, through records and band members. `steps` is empty if there is none. Add `&skipCompilations=true` to avoid compilations |
 | `/duplicates` | Every pair of profiles that may be one person |
 | `/graph` | Everything the map draws, with one entry per album |
 
@@ -139,6 +139,6 @@ The real December 2026 dump has 19.7 million releases (63 GB of XML, 11.4 GB zip
 
 - Foreign albums that Aksara released locally, such as The Whitest Boy Alive's *Dreams*, are imported but hidden. The list of foreign acts in `db/manual.sql` is kept by hand.
 - Only acts in `data/follow.json` are followed to other labels. After editing that list, run `npm run import -- 2027-01 --force` with the current month.
-- Band members come from the artists dump. They are listed on artist pages, but the route finder does not use them.
+- Band members come from the artists dump, without dates, so current and past members look the same. The map and Connect use the ones who are also credited on a record here. Other members are only names on the band's page.
 
 Uses Discogs data but is not affiliated with, sponsored or endorsed by Discogs.

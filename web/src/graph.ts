@@ -2,7 +2,7 @@ export interface Album { id: number; title: string; year: number | null; compila
 export interface Link { artistId: number; name: string; albumId: number; main: boolean; track: boolean; roles: string[]; verified: boolean }
 /** band: Discogs lists members. inBand: Discogs lists this artist as a member of a band. */
 export interface Band { id: number; band: boolean; inBand: boolean }
-export interface GraphData { month: string | null; albums: Album[]; links: Link[]; bands: Band[] }
+export interface GraphData { month: string | null; albums: Album[]; links: Link[]; bands: Band[]; members: { bandId: number; memberId: number }[] }
 export interface Step { type: 'artist' | 'release'; id: number; name: string; year: number | null }
 export interface Credit { artistId?: number | null; name?: string; creditedAs: string; kind: 'main' | 'track' | 'credit'; role: string | null; roleDetail: string | null; tracks: string | null; verified: boolean }
 export interface Pair { a: { id: number; name: string }; b: { id: number; name: string }; reason: string }
@@ -11,7 +11,8 @@ export interface ReleaseDetail { id: number; title: string; year: number | null;
 
 /** Artists and albums have separate Discogs IDs that can clash, so map keys carry the type. */
 export interface Node { key: string; type: 'record' | 'band' | 'act' | 'person'; id: number; name: string; year: number | null; links: Edge[]; minor: boolean }
-export interface Edge { key: string; artist: Node; album: Node; link: Link }
+/** An artist's credit on an album, or without a link, a member's place in a band. */
+export interface Edge { key: string; artist: Node; to: Node; link: Link | null }
 export interface Graph { nodes: Node[]; edges: Edge[]; byKey: Map<string, Node>; edgeByKey: Map<string, Edge>; albumOf: Map<number, number> }
 
 export async function get<T>(path: string): Promise<T> {
@@ -36,11 +37,11 @@ export function buildGraph(data: GraphData): Graph {
     const known = bands.get(link.artistId);
     if (known?.band) artist.type = 'band';
     else if (link.main || (link.track && !known?.inBand)) artist.type = 'act';
-    const edge = { key: `${key}-r${link.albumId}`, artist, album: byKey.get(`r${link.albumId}`)!, link };
-    edge.artist.links.push(edge);
-    edge.album.links.push(edge);
+    const edge = { key: `${key}-r${link.albumId}`, artist, to: byKey.get(`r${link.albumId}`)!, link };
     return edge;
   });
+  for (const m of data.members) edges.push({ key: `a${m.memberId}-a${m.bandId}`, artist: byKey.get(`a${m.memberId}`)!, to: byKey.get(`a${m.bandId}`)!, link: null });
+  for (const e of edges) { e.artist.links.push(e); e.to.links.push(e); }
   const nodes = [...byKey.values()];
   for (const n of nodes) n.minor = n.type === 'person' && n.links.length < 2;
   return { nodes, edges, byKey, edgeByKey: new Map(edges.map((e) => [e.key, e])), albumOf };
@@ -48,8 +49,9 @@ export function buildGraph(data: GraphData): Graph {
 
 const some = (list: string[], max: number) => (list.length <= max + 1 ? list.join(', ') : `${list.slice(0, max).join(', ')} and ${list.length - max} more`);
 
-/** Goes between an artist and an album: "Ade Paloh | is credited with Vocals on | Centralismo". */
-export function phrase(l: Link): string {
+/** Goes between the two ends of an edge: "Ade Paloh | is credited with Vocals on | Centralismo". */
+export function phrase(l: Link | null): string {
+  if (!l) return 'is or was a member of'; // Discogs doesn't say when
   if (l.main) return 'released';
   const known = l.roles.filter((r) => r !== 'Performer');
   if (known.length) return `is credited with ${some(known, 3)} on`;

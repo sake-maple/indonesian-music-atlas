@@ -94,17 +94,24 @@ test('release details list credits and other versions', async () => {
 });
 
 test('route is the shortest path, through aliases, and marks unverified links', async () => {
-  const { body } = await get('/route?from=1&to=4');
-  assert.deepEqual(body.steps.map((s: any) => s.name), ['Ana', 'Satu', 'Budi Narottama', 'Dua', 'Citra', 'Tiga', 'Dewi']);
-  assert.deepEqual(body.steps.map((s: any) => s.nextVerified), [true, true, true, false, true, true, null]);
+  const { body } = await get('/route?from=2&to=4');
+  assert.deepEqual(body.steps.map((s: any) => s.name), ['Budi Narottama', 'Dua', 'Citra', 'Tiga', 'Dewi']);
+  assert.deepEqual(body.steps.map((s: any) => s.nextVerified), [true, false, true, true, null]);
   assert.deepEqual((await get('/route?from=6&to=3')).body.steps.map((s: any) => s.id), [3]);
   assert.deepEqual((await get('/route?from=1&to=5')).body.steps, []);
-  assert.deepEqual((await get('/route?from=1&to=4&skipCompilations=true')).body.steps, []);
   assert.equal((await get('/route?from=1&to=2&skipCompilations=true')).body.steps.length, 3);
 });
 
+test('route goes through band members, also when compilations are skipped', async () => {
+  const names = async (q: string) => (await get(`/route?${q}`)).body.steps.map((s: any) => s.name);
+  assert.deepEqual(await names('from=1&to=4'), ['Ana', 'Citra', 'Tiga', 'Dewi']);
+  assert.deepEqual(await names('from=6&to=1'), ['Citra', 'Ana']);
+  assert.deepEqual(await names('from=2&to=4&skipCompilations=true'), ['Budi Narottama', 'Satu', 'Ana', 'Citra', 'Tiga', 'Dewi']);
+});
+
 test('graph has one entry per album, merges aliases and leaves out hidden releases', async () => {
-  const { albums, links } = (await get('/graph')).body;
+  const { albums, links, members } = (await get('/graph')).body;
+  assert.deepEqual(members, [{ bandId: 1, memberId: 3 }]); // once, though Citra has two profiles there
   assert.deepEqual(albums.map((a: any) => [a.id, a.versions, a.compilation]), [[1, [1, 6], false], [2, [2], true], [3, [3], false], [4, [4], true]]);
   assert.deepEqual(links.map((l: any) => `${l.artistId}-${l.albumId}`), ['1-1', '2-1', '2-2', '3-2', '3-3', '4-3', '5-4']);
   assert.deepEqual(links[1], { artistId: 2, name: 'Budi Narottama', albumId: 1, main: false, track: false, roles: ['Drums'], verified: true });
