@@ -126,10 +126,10 @@ function highlight(chosen: string) {
   map?.show(g, nodes, edges, chosen, opened.value.length > 1);
 }
 
-/** One sentence per link: an artist on a record, or a member of a band. */
+/** One sentence per link: an artist on a record, or a member of a band. A main artist who links two guests is there and back on the same link, which needs saying once. */
 const sentences = computed(() => {
   const list = steps.value ?? [];
-  return graph.value ? list.slice(1).flatMap((s, i) => between(key(list[i]!), key(s)) ?? []) : [];
+  return graph.value ? list.slice(1).flatMap((s, i) => between(key(list[i]!), key(s)) ?? []).filter((e, i, all) => e !== all[i - 1]) : [];
 });
 
 const people = computed(() => {

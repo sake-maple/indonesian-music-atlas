@@ -37,7 +37,7 @@ TypeScript throughout, run directly by Node without a build step. Only the site 
 
 **The same person, twice.** Discogs has duplicate profiles, but also aliases that are separate on purpose, and different people who share a name. The atlas flags likely duplicates only when something besides the name supports it, such as a shared record, and [shows them](https://indonesian-music-atlas.vercel.app/#/duplicates) instead of merging them automatically. The only merges are 37 profiles I checked by hand, [listed in one file](db/manual.sql).
 
-**Shortest routes without a graph database.** Connect searches from both ends at once, always growing the smaller side, until the two meet. In plain PostgreSQL that takes about half a second. With compilations skipped, two singers on different songs of one record don't count as a link, so the search also remembers how it reached each record.
+**Shortest routes without a graph database.** Connect searches from both ends at once, always growing the smaller side, until the two meet. In plain PostgreSQL that takes about half a second. With compilations skipped, two people on different songs of one record don't count as a link, unless the record's main artist worked with both. So the search also remembers how it reached each record.
 
 **Drawing 13,167 dots smoothly.** Redrawing every line on each movement took 231 ms a frame in Firefox. Keeping the lines as a picture that moves with the map, and redrawing it when the map stops, brought that down to 24 ms.
 

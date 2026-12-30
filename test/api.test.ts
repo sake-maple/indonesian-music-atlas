@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises';
 import type { AddressInfo } from 'node:net';
 import { after, before, test } from 'node:test';
 import pg from 'pg';
-import { buildApi, readMap } from '../src/api.ts';
+import { buildApi, readMap, shareSong } from '../src/api.ts';
 import { whole } from '../src/whole.ts';
 
 const NAME = 'indonesian_music_atlas_test';
@@ -237,19 +237,29 @@ test('the opening page prefers acts on compilations over acts with more records'
   assert.deepEqual((await get('/start')).body.starts.map((a: any) => a.name), ['Dua Kompilasi', 'Satu Kompilasi']);
 });
 
-test('without compilations, singers on different songs of a record do not connect, not even through its designer', async () => {
-  // Side A by Koes and Bimbo, one song together. Side B by Chrisye. An orchestra backs them all, and somebody drew the cover.
+test('knows when two lists of songs share one', () => {
+  for (const [a, b] of [['A1', 'A1'], ['A1, B2 to B4', 'B3'], ['A3 to B2', 'B1'], ['B1-B5', 'B4'], ['1-3', '1-3'], ['1 to 12', '9'], ['5, 6 & 7', '7']]) assert.ok(shareSong(a!, b!) && shareSong(b!, a!), `${a} and ${b}`);
+  for (const [a, b] of [['A1', 'B1'], ['A1', 'A10'], ['1 to 4', '10'], ['1-3', '2-3'], ['4-6', '4-1, 4-7'], ['Lagu Satu', 'Lagu Dua']]) assert.ok(!shareSong(a!, b!), `${a} and ${b}`);
+});
+
+test('without compilations, people on different songs of a record only connect through its main artist, not its designer', async () => {
+  // Side A by Koes and Bimbo, one song together. Side B by Chrisye, with a song by a writer. An orchestra backs them all, and somebody drew the cover.
   await db.query(`
-    insert into artists (id, name) values (61,'Koes'),(62,'Bimbo'),(63,'Chrisye B'),(64,'Orkes'),(65,'Cover Artist');
+    insert into artists (id, name) values (61,'Koes'),(62,'Bimbo'),(63,'Chrisye B'),(64,'Orkes'),(65,'Cover Artist'),(66,'Writer');
     insert into releases (id, title, formats) values (3101,'Musik Santai','{LP}'),(3102,'Another','{LP}');
     insert into albums select id, id, false from releases where id in (3101, 3102);
-    insert into credits (release_id, artist_id, credited_as, kind, tracks) values (3101,61,'','track','A1'),(3101,61,'','track','A2'),(3101,62,'','track','A2'),(3101,63,'','track','B1'),(3101,64,'','main',null),(3101,65,'','credit',null);
+    insert into credits (release_id, artist_id, credited_as, kind, tracks) values (3101,61,'','track','A1'),(3101,61,'','track','A2'),(3101,62,'','track','A2'),(3101,63,'','track','B1'),(3101,64,'','main',null),(3101,65,'','credit',null),(3101,66,'','credit','B1 to B3');
     insert into links select distinct artist_id, release_id, true from credits where release_id = 3101`);
   const route = async (from: number, to: number, skip = true) => (await get(`/route?from=${from}&to=${to}&skipCompilations=${skip}`)).body.steps.map((s: any) => s.id);
-  assert.deepEqual(await route(61, 63), []);
+  assert.deepEqual(await route(61, 63), [61, 3101, 64, 3101, 63]); // both sang with the orchestra
+  assert.deepEqual(await route(61, 66), [61, 3101, 64, 3101, 66]); // a writer is only on their songs too
+  assert.deepEqual(await route(63, 66), [63, 3101, 66]);           // B1 is one of them
   assert.deepEqual(await route(61, 63, false), [61, 3101, 63]);
   assert.deepEqual(await route(61, 62), [61, 3101, 62]); // the same song
   assert.deepEqual([await route(61, 64), await route(65, 63)], [[61, 3101, 64], [65, 3101, 63]]); // the whole record
+  // Without a main artist, nobody links them: not the designer, and not by going out to the designer's band and back.
+  await db.query("update credits set kind = 'credit' where release_id = 3101 and kind = 'main'; insert into members values (64, 65, 'Cover Artist')");
+  assert.deepEqual(await route(61, 63), []);
   // Another record of the orchestra and the third singer makes it a real link.
   await db.query(`insert into credits (release_id, artist_id, credited_as, kind) values (3102,64,'','main'),(3102,63,'','credit'); insert into links values (64, 3102, true), (63, 3102, true)`);
   assert.deepEqual(await route(61, 63), [61, 3101, 64, 3102, 63]);
