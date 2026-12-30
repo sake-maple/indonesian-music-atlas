@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
-import { buildGraph, get, phrase, roles, starters, type ArtistDetail, type Credit, type Graph, type GraphData, type Node, type Pair, type ReleaseDetail, type Step } from './graph.ts';
+import { buildGraph, eras, get, phrase, roles, starters, type ArtistDetail, type Credit, type Graph, type GraphData, type Node, type Pair, type ReleaseDetail, type Step } from './graph.ts';
 import { createMap } from './map.ts';
 
 // The address holds the page's state, so links can be shared and the back button works.
-//   #/explore (the opening page)   #/route/<from>/<to>[/all]   #/artist/<id>   #/release/<id>   #/map   #/duplicates
+//   #/explore (the opening page)   #/route/<from>/<to>[/all]   #/artist/<id>   #/release/<id>   #/era/<decade or unknown>   #/map   #/duplicates
 const START = '#/route/3675544/2544090'; // Fariz RM to Senyawa
 const parse = () => {
   const [, page = '', a, b, all] = (location.hash || '#/explore').split('/');
@@ -53,6 +53,9 @@ const key = (s: { type: string; id: number }) => (s.type === 'release' ? `r${gra
 const between = (a: string, b: string) => graph.value!.edgeByKey.get(`${a}-${b}`) ?? graph.value!.edgeByKey.get(`${b}-${a}`);
 
 const starts = computed(() => (graph.value ? starters(graph.value) : []));
+const decades = computed(() => (graph.value ? eras(graph.value) : []));
+const era = computed(() => (at.value.page === 'era' ? decades.value.find((e) => e.decade === (at.value.id || null)) : undefined));
+const most = computed(() => Math.max(...decades.value.map((e) => e.records.length)));
 const opened = shallowRef<Node[]>([]); // the last few clicked, oldest first. The map shows these and everything next to them
 let onMap = new Set<string>();
 
@@ -75,6 +78,7 @@ function highlight() {
   else opened.value = [];
   let keys = new Set(starts.value.map((s) => s.node.key));
   if (page === 'route') keys = nodes.size ? nodes : new Set([`a${from.value}`, `a${to.value}`].filter((k) => g.byKey.has(k)));
+  else if (era.value) keys = new Set((era.value.acts.length ? era.value.acts.map((a) => a.node) : era.value.records).map((n) => n.key));
   else if (page === 'map') keys = new Set(g.byKey.keys());
   else if (chosen) keys = new Set(opened.value.flatMap((n) => [n.key, ...n.links.flatMap((e) => [e.artist.key, e.to.key])]));
   onMap = chosen ? keys : new Set();
@@ -273,7 +277,18 @@ onMounted(async () => {
         </ul>
       </section>
       <label>Find a band, record or person<input v-model="q" type="search" autocomplete="off" maxlength="100"></label>
-      <div v-if="!found && !artist && !release && !pairs" class="list">
+      <nav v-if="!found && !artist && !release && !pairs" class="eras" aria-label="Records by decade">
+        <a v-for="e in decades" :key="e.name" :href="`#/era/${e.decade ?? 'unknown'}`" :aria-current="e === era ? 'page' : undefined" :aria-label="`${e.name}, ${e.records.length} records`" :title="e.name">
+          <span>{{ e.records.length }}</span><i :style="{ height: `${Math.max(3, (e.records.length / most) * 72)}px` }"></i>{{ e.decade ? e.name : '?' }}
+        </a>
+      </nav>
+      <div v-if="era && !found" class="list">
+        <h2>{{ era.name }}</h2>
+        <p class="small">{{ era.records.length }} {{ era.records.length === 1 ? 'record' : 'records' }} in the atlas{{ era.decade ? ', by the earliest year Discogs has for each. Some may be reissues of older music.' : ' have no year on Discogs.' }}</p>
+        <a v-for="a in era.acts" :key="a.node.key" :href="link(a.node)"><div>{{ a.node.name }}</div><span>{{ a.records }} {{ a.records === 1 ? 'record' : 'records' }}</span></a>
+        <a v-for="r in era.compilations" :key="r.key" :href="link(r)"><div>{{ r.name }}</div><span>Compilation</span></a>
+      </div>
+      <div v-else-if="!found && !artist && !release && !pairs" class="list">
         <h2>Or start with one of these</h2>
         <a v-for="s in starts" :key="s.node.key" :href="link(s.node)"><div>{{ s.node.name }}</div><span>{{ s.decade }}s</span></a>
       </div>
