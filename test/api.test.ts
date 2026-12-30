@@ -33,7 +33,7 @@ before(async () => {
     update artists set in_band = true where id = 3;
     insert into members values (1,6,'Citra Lama'),(1,3,'Citra'),(1,77,'Not Credited (2)');
     insert into releases (id, master_id, title, formats) values (1,10,'Satu','{CD}'),(2,null,'Dua','{CD}'),(3,null,'Tiga','{CD}'),(4,null,'Empat','{CD}'),(6,10,'Satu','{Cassette}');
-    update releases set genres = '{Rock}', styles = '{Punk}' where id = 1;
+    update releases set genres = '{Rock}', styles = '{Punk}', songs = '[["A1","Pagi"]]' where id = 1;
     update releases set genres = '{Pop,Rock}' where id = 6;
     insert into labels values (3,'Rekaman (2)'),(4,'Not On Label (Ana Self-released)');
     insert into release_labels select id, 1, 'AK' from releases;
@@ -105,6 +105,7 @@ test('band members link both ways, once per person', async () => {
 test('release details list credits and other versions', async () => {
   const { body } = await get('/releases/1');
   assert.deepEqual(body.versions.map((v: any) => v.id), [6]);
+  assert.deepEqual(body.songs, [['A1', 'Pagi']]);
   assert.deepEqual(body.credits.map((c: any) => [c.artistId, c.name, c.creditedAs]), [[1, 'Ana', 'Ana'], [2, 'Budi Narottama', 'Budi N.']]);
   assert.deepEqual((await get('/releases/3')).body.credits.map((c: any) => c.artistId), [3, 4, null]);
   assert.equal((await get('/releases/2')).body.credits[0].artistId, null);

@@ -8,6 +8,7 @@ do $$ begin
   assert (select count(*) from source) = 1, 'data/source.json should hold one month';
   assert exists (select from artists where is_band), 'no band members found';
   assert exists (select from releases where genres <> '{}') and exists (select from releases where styles <> '{}'), 'no genres or styles found';
+  assert exists (select from releases where songs <> '[]'), 'no songs found';
   assert exists (select from name_variations) and exists (select from discogs_aliases), 'no name variations or aliases found';
 end $$;
 do $$ declare gone text; begin

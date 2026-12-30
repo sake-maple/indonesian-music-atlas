@@ -12,7 +12,8 @@ end $$;
 
 insert into releases
 select (doc->>'id')::int, (doc->>'masterId')::int, doc->>'title', (doc->>'year')::smallint, doc->>'released', doc->>'country',
-       array(select jsonb_array_elements_text(doc->'formats')), array(select jsonb_array_elements_text(doc->'genres')), array(select jsonb_array_elements_text(doc->'styles'))
+       array(select jsonb_array_elements_text(doc->'formats')), array(select jsonb_array_elements_text(doc->'genres')), array(select jsonb_array_elements_text(doc->'styles')),
+       (select coalesce(jsonb_agg(jsonb_build_array(t->>'position', t->>'title') order by n), '[]') from jsonb_array_elements(doc->'tracks') with ordinality x(t, n))
 from raw;
 
 insert into source select doc->>'month' from raw_source;

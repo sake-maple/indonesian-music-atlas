@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, reactive, ref, shallowRef, useTemplateRef, watch } from 'vue';
-import { buildGraph, get, listen, phrase, roles, type ArtistDetail, type Credit, type Graph, type Group, type Hit, type MapData, type Pairs, type ReleaseDetail, type Route, type Start, type Step } from './graph.ts';
+import { buildGraph, get, listen, phrase, roles, songs, type ArtistDetail, type Credit, type Graph, type Group, type Hit, type MapData, type Pairs, type ReleaseDetail, type Route, type Start, type Step } from './graph.ts';
 import { createMap } from './map.ts';
+import Names from './Names.vue';
 import { keys, parts, stories } from './stories.ts';
 import { createWhole } from './whole.ts';
 import type { Whole } from '../../src/whole.ts';
@@ -168,6 +169,11 @@ const people = computed(() => {
   }
   return [...grouped.values()];
 });
+const songList = computed(() => (release.value ? songs({ songs: release.value.songs ?? [], credits: release.value.credits }) : [])); // an answer cached before the update has no songs
+const songCount = computed(() => songList.value.filter((s) => !s.heading).length);
+const songsTitle = useTemplateRef('songs-title');
+const toSongs = () => { songsTitle.value?.focus({ preventScroll: true }); songsTitle.value?.scrollIntoView(); };
+const songColumns = computed(() => ([['Sings', 'sings'], ['Writes', 'writes']] as const).filter(([, list]) => songList.value.some((s) => s[list].length)));
 /** On the map because of another version of this record. */
 const elsewhere = computed(() => {
   const here = new Set(release.value?.credits.map((c) => c.artistId));
@@ -414,6 +420,7 @@ onMounted(() => {
         </p>
         <nav class="tags" aria-label="Listen">
           <a v-for="s in listening" :key="s.name" :href="s.url" target="_blank" rel="noopener">Search on {{ s.name }}</a>
+          <button v-if="songCount" @click="toSongs">See {{ songCount === 1 ? 'the song' : `${songCount} songs` }}</button>
         </nav>
         <p class="small">
           <template v-for="(l, i) in release.labels" :key="i">{{ i ? ', ' : 'Label: ' }}<a v-if="l.id" :href="`#/label/${l.id}`">{{ l.name }}</a><template v-else>{{ l.name }}</template>{{ l.catalogNumber === 'none' ? '' : ` ${l.catalogNumber}` }}</template>
@@ -441,6 +448,22 @@ onMounted(() => {
               <span class="small">{{ [e.link!.main ? 'Main artist' : '', ...e.link!.roles].filter(Boolean).join(', ') || (e.link!.track ? 'Track artist' : 'Role unknown') }}</span>
             </li>
           </ul>
+        </template>
+        <template v-if="songList.length">
+          <h2 id="songs" ref="songs-title" tabindex="-1">Songs</h2>
+          <table class="songs" aria-labelledby="songs">
+            <thead v-if="songColumns.length"><tr><th scope="col">Song</th><th v-for="[title] in songColumns" :key="title" scope="col">{{ title }}</th></tr></thead>
+            <tbody>
+              <tr v-for="(s, i) in songList" :key="i">
+                <th v-if="s.heading" class="part" scope="rowgroup" :colspan="1 + songColumns.length">{{ s.title }}</th>
+                <template v-else>
+                  <th scope="row"><small v-if="s.position">{{ s.position }}</small> {{ s.title || 'Untitled' }}<div v-if="s.by.length" class="small"><Names :list="s.by" /></div></th>
+                  <td v-for="[title, list] in songColumns" :key="title"><Names :list="s[list]" /></td>
+                </template>
+              </tr>
+            </tbody>
+          </table>
+          <p v-if="songColumns.length" class="small">An empty space means Discogs names nobody for that song.</p>
         </template>
         <details v-if="release.versions.length" class="small versions" :open="release.versions.length < 8">
           <summary>{{ release.versions.length }} other {{ release.versions.length === 1 ? 'version' : 'versions' }}</summary>

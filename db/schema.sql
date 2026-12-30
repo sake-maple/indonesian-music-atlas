@@ -75,7 +75,8 @@ create table releases (
   country   text,
   formats   text[] not null,
   genres    text[] not null default '{}',  -- broad, such as Rock
-  styles    text[] not null default '{}'   -- narrower, such as Indie Pop
+  styles    text[] not null default '{}',  -- narrower, such as Indie Pop
+  songs     jsonb not null default '[]'    -- [position, title] in order. A heading such as "Side A" has no position
 );
 create index on releases (master_id);
 

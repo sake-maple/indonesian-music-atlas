@@ -51,7 +51,7 @@ Node 22.18+ runs the TypeScript directly, so there is no build step. Use only er
     - [x] 4. Decades, genres, styles and labels: lines between acts, read from the whole map (`NEAR` in `src/api.ts`). They can come from any year, and the key says so. A phone gets the 30 biggest acts
     - [x] 5a. Maps in reading order: two columns for a record (`columns` in `web/src/map.ts`), up to 52 people, routes from left to right (`inSteps`), stories from old to new. On small screens the list replaces the map of a record or route
     - [x] 5b. An act's map is two columns too, its records from old to new. Rings were tried: they left 8 of Chrisye's 42 names out. The map no longer grows: opening something starts a clean map
-    - [ ] 5c. Track table on record pages: who sings and who writes each song
+    - [x] 5c. Songs on record pages, with who sings and who writes each one (`songs` in `web/src/graph.ts`). The titles were already in the imported files, now in `releases.songs`. A credit whose song is unclear stays in the list of people only, such as "song 2" on a cassette with A1 and B1
   - Later: cities. Discogs lacks them, so they need work by hand
 
 ## Proposed approach

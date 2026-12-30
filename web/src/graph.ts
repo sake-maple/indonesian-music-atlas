@@ -15,7 +15,7 @@ export interface Credit { artistId?: number | null; name?: string; creditedAs: s
 export interface Pair { a: { id: number; name: string }; b: { id: number; name: string }; reason: string }
 export interface Pairs { total: number; pairs: Pair[] }
 export interface ArtistDetail { id: number; name: string; otherProfiles: string[]; alsoKnownAs: { id: number | null; name: string }[]; possibleDuplicates: { id: number; name: string; reason: string }[]; members: { id: number | null; name: string }[]; memberOf: { id: number; name: string }[]; releases: { id: number; albumId: number; title: string; year: number | null; credits: Credit[] }[] }
-export interface ReleaseDetail { id: number; title: string; year: number | null; country: string | null; formats: string[]; genres: string[]; styles: string[]; labels: { id: number | null; name: string; catalogNumber: string }[]; credits: Credit[]; versions: { id: number; year: number | null; country: string | null; formats: string[] }[] }
+export interface ReleaseDetail { id: number; title: string; year: number | null; country: string | null; formats: string[]; songs: [position: string, title: string][]; genres: string[]; styles: string[]; labels: { id: number | null; name: string; catalogNumber: string }[]; credits: Credit[]; versions: { id: number; year: number | null; country: string | null; formats: string[] }[] }
 
 /** Artists and albums have separate Discogs IDs that can clash, so map keys carry the type. */
 export interface Node { key: string; type: 'record' | 'band' | 'act' | 'person'; id: number; name: string; year: number | null; links: Edge[]; degree: number; minor: boolean }
@@ -61,6 +61,28 @@ export function phrase(l: Link | null): string {
 export function listen(artist: string, title = ''): { name: string; url: string }[] {
   const words = encodeURIComponent(`${artist} ${title.split(/ [/=•] /)[0]}`.replaceAll('/', ' ').trim());
   return [{ name: 'Spotify', url: `https://open.spotify.com/search/${words}` }, { name: 'YouTube', url: `https://www.youtube.com/results?search_query=${words}` }];
+}
+
+const SINGS = /^(?!backing|harmony).*\b(vocals?|voice|vocalese|rap)$/i, WRITES = /^(composed|written|lyrics|music|words)[ -]by$|^songwriter$/i;
+/** The songs of a record, each with its own artist if it has one, who sings it and who writes it. A credit goes with a song only when it's clear which one is meant. */
+export function songs({ songs, credits }: Pick<ReleaseDetail, 'songs' | 'credits'>) {
+  const short = (s: string) => s.trim().toLowerCase().replace(/^0+(?=\d)/, ''); // "05" is 5
+  const names = songs.map(([position, title]) => short(position || title)), numbered = songs.some(([position]) => position);
+  const at = (s: string) => { const i = names.indexOf(short(s)); return i === names.lastIndexOf(short(s)) ? i : -1; }; // two discs can both have a song 1
+  const rows = songs.map(([position, title]) => ({ position, title, heading: numbered && !position, by: [] as Credit[], sings: [] as Credit[], writes: [] as Credit[] }));
+  for (const c of credits) {
+    if (!c.tracks) continue;
+    const list = c.kind === 'track' ? 'by' : SINGS.test(c.role ?? '') ? 'sings' : WRITES.test(c.role ?? '') ? 'writes' : null;
+    if (!list) continue;
+    const meant = at(c.tracks) >= 0 ? [c.tracks] : c.tracks.split(/\s*[,&]\s*/); // a title can have a comma too
+    for (const part of meant) {
+      const [from, to = from] = at(part) >= 0 ? [part] : part.split(/\s+to\s+|\s*[-–—]\s*/); // "A1 to A5"
+      const first = at(from!), last = at(to!);
+      if (first >= 0) for (const row of rows.slice(first, last + 1)) if (!row.heading && !row[list].some((o) => (o.artistId ?? o.name) === (c.artistId ?? c.name))) row[list].push(c);
+    }
+  }
+  for (const row of rows) if (row.by.length || row.sings.length || row.writes.length) row.heading = false;
+  return rows;
 }
 
 /** One line per person: their roles without repeats. */
