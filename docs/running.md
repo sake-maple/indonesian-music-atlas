@@ -56,7 +56,7 @@ Then, after each import:
 npm run db:load
 ```
 
-This rebuilds every table from `data/`, applies the hand-made fixes in `db/manual.sql`, then prepares what Connect and search read (`db/prepare.sql`). It is one transaction, so a failed load changes nothing. **Edits made directly in the database are lost on the next load.** Put them in `db/manual.sql`.
+This rebuilds every table from `data/`, applies the hand-made fixes in `db/manual.sql`, then prepares what Connect and search read (`db/prepare.sql`). It builds the new tables next to the old ones and swaps them at the very end (`db/swap.sql`), so the site keeps working during a load. It is one transaction, so a failed load changes nothing. **Edits made directly in the database are lost on the next load.** Put them in `db/manual.sql`.
 
 ## Names and duplicates
 

@@ -1,7 +1,7 @@
 // The monthly import: resuming downloads, reading artists, and reporting what changed.
 // The report test needs PostgreSQL's psql, and uses an altered copy of test/data, a small part of the real data, in its own database.
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync, symlinkSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -9,6 +9,8 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { Readable } from 'node:stream';
 import { test } from 'node:test';
+import { promisify } from 'node:util';
+import pg from 'pg';
 import { download } from '../src/download.ts';
 import { checkDrop, extract, extractArtists } from '../src/extract.ts';
 import { artist, dump, release } from './fixture.ts';
@@ -52,7 +54,7 @@ test('a sudden drop in releases stops the import', () => {
   assert.throws(() => checkDrop(400, 300), /Only 300 releases, down from 400/);
 });
 
-test('the report lists what changed, and manual fixes survive new data', () => {
+test('the report lists what changed, manual fixes survive new data, and visitors can read during a load', async () => {
   const root = resolve(import.meta.dirname, '..'), dir = mkdtempSync(join(tmpdir(), 'atlas-')), name = 'indonesian_music_atlas_report_test';
   const env = { ...process.env, PGDATABASE: name, PGOPTIONS: '-c client_min_messages=warning' };
   const run = (cmd: string, ...args: string[]) => execFileSync(cmd, args, { cwd: dir, env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
@@ -81,7 +83,15 @@ test('the report lists what changed, and manual fixes survive new data', () => {
     rows.push({ ...gone, id: 999999902, masterId: null, title: 'Brand New', artists: [{ artistId: 999999903, name: 'Unknown Visitors', creditedAs: null }], credits: [], tracks: [] });
     writeFileSync(file, rows.map((r) => `${JSON.stringify(r)}\n`).join(''));
 
-    const review = load();
+    // Somebody reads the site all through the load. Nobody may wait long, or find a table missing.
+    const visitor = new pg.Client({ database: name, statement_timeout: 2000 });
+    await visitor.connect();
+    let loading = true, visits = 0;
+    const loaded = promisify(execFile)('npm', ['run', '--silent', 'db:load'], { cwd: dir, env }).finally(() => { loading = false; });
+    const visit = (async () => { while (loading) { await visitor.query('select count(*) from credits join links using (artist_id) join albums on albums.release_id = links.release_id join releases on releases.id = credits.release_id'); visits++; } })();
+    try { await Promise.all([loaded, visit]); } finally { await loaded.catch(() => {}); await visitor.end(); }
+    assert.ok(visits > 3);
+    const review = run('npm', 'run', '--silent', 'db:report');
     assert.match(onMap(), /\|t$/); // each load works the whole map out again
     assert.match(review, /New act: Unknown Visitors, on Brand New \(ID 999999903\)/);
     assert.ok(review.includes(`Release no longer in the data: ${gone.title}`));

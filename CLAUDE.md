@@ -72,6 +72,7 @@ Node 22.18+ runs the TypeScript directly, so there is no build step. Use only er
 - Prototype credits that Discogs lacks are kept with `source = 'manual'` and `verified = false`.
 - Possible duplicates are flagged, never merged automatically. The owner doesn't want to fix data by hand, so nothing may wait for a review. Fixes belong on Discogs first.
 - Merging updates the site before the database, so new API code must also work on the old tables for a few minutes.
+- A load builds the new tables in a schema of their own (`next`) and swaps them at the end (`db/swap.sql`). Before that, the live site failed for about 90 seconds during each load. Never drop or change a table in `public` earlier in the load.
 - Each load rebuilds every table, so manual fixes belong in `db/manual.sql`, never in the database itself.
 
 - The data comes from the monthly dumps, not the Discogs API: the API terms forbid showing data more than six hours old.
