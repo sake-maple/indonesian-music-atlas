@@ -6,11 +6,10 @@ Maps how Indonesian bands, records and people connect, built on Discogs data. Th
 
 GitHub runs [`import.yml`](.github/workflows/import.yml) on the 3rd of each month, and again on the 6th, 9th and 12th in case the dump is late or a run fails. It reads the [Discogs data dumps](https://data.discogs.com/) while they download, keeps the releases on [Aksara Records](https://www.discogs.com/label/180441-Aksara-Records) or where Aksara had another role such as distributor, adds every release by the artists in `data/follow.json` from any label or country, and compares the result with last month.
 
-- **Nothing unusual:** it commits the new data to `main`.
-- **Something to check:** it opens a pull request with a report. This covers new acts, possible duplicate people, credits or releases that disappeared, and manual credits that Discogs now has. Merge it to accept the data.
-- **A failed run** changes nothing, and GitHub emails you.
+- **It needs no review.** It commits the new data to `main` and puts it online. The run's page has a report of what changed, for anyone curious.
+- **A failed run** changes nothing, and GitHub emails you. Losing more than a tenth of the releases also counts as a failure.
 
-One setting is needed: in the GitHub repo, **Settings > Actions > General > Allow GitHub Actions to create and approve pull requests**. To run it by hand, use **Actions > Monthly import > Run workflow**.
+To run it by hand, use **Actions > Monthly import > Run workflow**.
 
 On your own computer:
 
@@ -23,7 +22,7 @@ npm run db:report
 
 The import reads about 12 GB but stores almost nothing. If you already have the files, add `--releases <file> --artists <file>`. The report compares the loaded data with the last commit.
 
-The results are in Git: `data/releases.jsonl`, `data/artists.jsonl` (band members) and `data/source.json` (the month).
+The results are in Git: `data/releases.jsonl`, `data/artists.jsonl` (band members, aliases and name variations) and `data/source.json` (the month).
 
 ## Load it into PostgreSQL
 
@@ -40,6 +39,19 @@ npm run db:load
 ```
 
 This rebuilds every table from `data/`, then applies the hand-made fixes in `db/manual.sql`. It is one transaction, so a failed load changes nothing. **Edits made directly in the database are lost on the next load.** Put them in `db/manual.sql`.
+
+## Names and duplicates
+
+| On Discogs | Here |
+| --- | --- |
+| Main name (PAN) | The name shown |
+| Name variation (ANV): another spelling on the same profile | Found by search, never a duplicate |
+| Alias: the same person on separate profiles, on purpose | "Also known as", never merged |
+| Two profiles that may be one person by mistake | Flagged as a possible duplicate, never merged automatically |
+
+Each load finds possible duplicates with `db/duplicates.sql`. It compares names only, so some flags are wrong and some duplicates are missed. The site lists them under **Possible duplicates**.
+
+The best fix is on Discogs itself, because it arrives with a later import. To act sooner, add the pair to `merges` in `db/manual.sql`, or to `not_duplicates` to stop flagging it. A fix for a profile that Discogs later removes is skipped with a warning.
 
 ## Run the site
 
@@ -62,6 +74,7 @@ Then open http://localhost:5173. `npm run web:build` makes the production files 
 | `/artists/3867211` | An artist, with every release and role |
 | `/releases/5224981` | A release, with its credits and other versions |
 | `/route?from=6867973&to=7240217` | The shortest route between two artists. `steps` is empty if there is none. Add `&skipCompilations=true` to avoid compilations |
+| `/duplicates` | Every pair of profiles that may be one person |
 | `/graph` | Everything the map draws, with one entry per album |
 
 IDs are Discogs IDs. Hidden releases return 404. In a route, `nextVerified` is false when the link to the next step is an unverified credit.
@@ -89,7 +102,7 @@ After that it runs by itself. A push to `main` updates the site. When `data/` or
 3. Wait for [`test.yml`](.github/workflows/test.yml) to pass, and look at Vercel's preview link. Previews read the live database, so changes in `data/` or `db/` don't show there.
 4. Choose **Squash and merge**, then delete the branch. Merging puts it online.
 
-To undo a change, open its pull request and choose **Revert**. The monthly import is the one exception: when nothing needs checking, it commits its data straight to `main`.
+To undo a change, open its pull request and choose **Revert**. The monthly import is the one exception: it commits its data straight to `main`.
 
 ## Other labels
 

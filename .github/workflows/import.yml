@@ -1,5 +1,5 @@
 # Updates data/ from the new Discogs dump each month.
-# Nothing unusual: commits to main. Something to check: opens a pull request with a report.
+# Commits the new data to main and saves a report with the run. A sudden drop or a failed check stops it.
 name: Monthly import
 on:
   schedule:
@@ -12,7 +12,6 @@ on:
 permissions:
   actions: write # to start publish.yml
   contents: write
-  pull-requests: write
 concurrency: monthly-import
 jobs:
   import:
@@ -41,12 +40,7 @@ jobs:
           month="${MONTH:-$(date -u +%Y-%m)}"
           [[ "$month" =~ ^20[0-9]{2}-(0[1-9]|1[0-2])$ ]] || { echo "Not a month: $month"; exit 1; }
           echo "month=$month" >> "$GITHUB_OUTPUT"
-          if [ -n "$(gh pr list --head "import/$month" --state all --json number --jq '.[].number')" ]; then
-            echo "$month already has a pull request."
-            echo "skip=true" >> "$GITHUB_OUTPUT"
-          fi
       - name: Import
-        if: steps.pick.outputs.skip != 'true'
         id: import
         run: |
           npm run import -- "${{ steps.pick.outputs.month }}"
@@ -57,19 +51,12 @@ jobs:
           npm run db:load
           npm run --silent db:report > "$RUNNER_TEMP/report.md"
           cat "$RUNNER_TEMP/report.md" >> "$GITHUB_STEP_SUMMARY"
-      - name: Commit, or ask for a review
+      - name: Commit and publish
         if: steps.import.outputs.changed == 'true'
         run: |
           month="${{ steps.pick.outputs.month }}"
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          if grep -q '^## Needs a look' "$RUNNER_TEMP/report.md"; then
-            git switch -c "import/$month"
-            git commit -m "Import Discogs data for $month" -- data
-            git push --force origin "import/$month" # a failed earlier try may have left the branch
-            gh pr create --title "Discogs data for $month needs a look" --body-file "$RUNNER_TEMP/report.md"
-          else
-            git commit -m "Import Discogs data for $month" -- data
-            git push origin HEAD:main
-            gh workflow run publish.yml --ref main # a push made by a workflow doesn't start others
-          fi
+          git commit -m "Import Discogs data for $month" -- data
+          git push origin HEAD:main
+          gh workflow run publish.yml --ref main # a push made by a workflow doesn't start others

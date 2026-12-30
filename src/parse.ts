@@ -39,6 +39,10 @@ export interface Artist {
   /** Current and past. Empty for people, and for bands without a member list. */
   members: { id: number; name: string }[];
   groups: { id: number; name: string }[];
+  /** Other spellings on this same profile (ANV on Discogs). */
+  variations: string[];
+  /** The same person's other profiles, kept apart on purpose. */
+  aliases: { id: number; name: string }[];
 }
 
 interface El { name: string; attrs: Record<string, string>; kids: El[]; text: string }
@@ -96,7 +100,7 @@ const clean = (raw: Buffer, from: string) => raw.toString('utf8', raw.indexOf(fr
 export function parseArtist(raw: Buffer): Artist {
   const a = toTree(clean(raw, '<artist>'));
   const list = (name: string) => kids(a, name, 'name').map((n) => ({ id: Number(n.attrs.id), name: n.text.trim() }));
-  return { id: Number(text(a, 'id')), name: text(a, 'name') ?? '', members: list('members'), groups: list('groups') };
+  return { id: Number(text(a, 'id')), name: text(a, 'name') ?? '', members: list('members'), groups: list('groups'), variations: kids(a, 'namevariations', 'name').map((n) => n.text.trim()).filter(Boolean), aliases: list('aliases') };
 }
 
 export function parseRelease(raw: Buffer): Release {

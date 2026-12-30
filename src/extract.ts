@@ -110,6 +110,11 @@ export async function extractArtists(opts: ScanOptions & { ids: Set<number> }): 
   return artists.sort((a, b) => a.id - b.id);
 }
 
+/** Discogs loses a few releases a month. Losing many means something is wrong with the dump. */
+export function checkDrop(before: number, after: number): void {
+  if (after < before * 0.9) throw new Error(`Only ${after} releases, down from ${before}. Nothing was written. If this is right, run it again with --force.`);
+}
+
 /** Writes beside the target, then renames, so a crash never leaves half a file. */
 export async function put(target: string, body: string): Promise<void> {
   await writeFile(`${target}.tmp`, body);

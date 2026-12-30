@@ -11,7 +11,7 @@
     "import": "node src/import.ts",
     "extract": "node src/cli.ts",
     "compare": "node src/compare-cli.ts",
-    "db:load": "psql -X -q -1 -v ON_ERROR_STOP=1 -d ${PGDATABASE:-indonesian_music_atlas} -f db/schema.sql -f db/load.sql -f db/manual.sql -f db/check.sql",
+    "db:load": "psql -X -q -1 -v ON_ERROR_STOP=1 -d ${PGDATABASE:-indonesian_music_atlas} -f db/schema.sql -f db/load.sql -f db/manual.sql -f db/duplicates.sql -f db/check.sql",
     "db:report": "psql -X -q -At -v ON_ERROR_STOP=1 -d ${PGDATABASE:-indonesian_music_atlas} -f db/report.sql",
     "start": "node src/server.ts",
     "dev": "node --watch src/server.ts",

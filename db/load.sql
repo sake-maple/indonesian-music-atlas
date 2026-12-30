@@ -53,9 +53,17 @@ insert into credits (release_id, artist_id, credited_as, kind, role, role_detail
 select release_id, nullif((a->>'artistId')::int, 0), coalesce(a->>'creditedAs', regexp_replace(a->>'name', '\s\(\d+\)$', '')), kind, a->>'role', a->>'roleDetail', tracks
 from people order by release_id, part, n, m;
 
-update artists a set is_band = jsonb_array_length(doc->'members') > 0, in_band = jsonb_array_length(doc->'groups') > 0
+-- Releases can carry an old copy of a name. The profile has the current one (PAN on Discogs).
+update artists a set name = doc->>'name', is_band = jsonb_array_length(doc->'members') > 0, in_band = jsonb_array_length(doc->'groups') > 0
 from raw_artists where (doc->>'id')::int = a.id;
 
 insert into members
 select distinct on (a.id, (m->>'id')::int) a.id, (m->>'id')::int, m->>'name'
 from raw_artists join artists a on a.id = (doc->>'id')::int, jsonb_array_elements(doc->'members') m order by 1, 2;
+
+insert into name_variations
+select distinct (doc->>'id')::int, v from raw_artists join artists a on a.id = (doc->>'id')::int, jsonb_array_elements_text(doc->'variations') v;
+
+insert into discogs_aliases
+select distinct on (a.id, (x->>'id')::int) a.id, (x->>'id')::int, x->>'name'
+from raw_artists join artists a on a.id = (doc->>'id')::int, jsonb_array_elements(doc->'aliases') x order by 1, 2;

@@ -1,9 +1,10 @@
 -- Every load rebuilds these tables from data/ and db/manual.sql.
 -- Edits made directly in the database are lost: put them in db/manual.sql.
 create extension if not exists pg_trgm;
+create extension if not exists fuzzystrmatch;  -- levenshtein, for possible duplicates
 
 drop view if exists albums, links, visible_releases;
-drop table if exists source, members, release_companies, credits, artist_aliases, release_labels, releases, labels, artists;
+drop table if exists source, possible_duplicates, name_variations, discogs_aliases, members, release_companies, credits, artist_aliases, release_labels, releases, labels, artists;
 
 create table artists (
   id   integer primary key check (id > 0),  -- Discogs ID
@@ -16,11 +17,35 @@ create table artists (
 );
 create index on artists using gin (display_name gin_trgm_ops);
 
--- One person with two Discogs profiles: alias_id is shown as artist_id.
+-- Duplicate Discogs profiles, merged by hand: alias_id is shown as artist_id. Not Discogs' own aliases.
 create table artist_aliases (
   alias_id  integer primary key references artists,
   artist_id integer not null references artists,
   check (alias_id <> artist_id)
+);
+
+-- Other spellings on the same profile (ANV on Discogs). Never a duplicate by itself.
+create table name_variations (
+  artist_id integer not null references artists,
+  name      text not null,
+  primary key (artist_id, name)
+);
+
+-- The same person's other profiles, kept apart on purpose by Discogs. An alias without a credit is not in artists.
+create table discogs_aliases (
+  artist_id integer not null references artists,
+  alias_id  integer not null,
+  name      text not null,
+  primary key (artist_id, alias_id)
+);
+
+-- Flagged by db/duplicates.sql, never merged automatically. a_id < b_id.
+create table possible_duplicates (
+  a_id   integer not null references artists,
+  b_id   integer not null references artists,
+  reason text not null,
+  primary key (a_id, b_id),
+  check (a_id < b_id)
 );
 
 -- Current and past members. A member without a credit in the atlas is not in artists.

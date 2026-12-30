@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises';
 import { Readable } from 'node:stream';
 import { parseArgs } from 'node:util';
 import { download } from './download.ts';
-import { extract, extractArtists, put } from './extract.ts';
+import { checkDrop, extract, extractArtists, put } from './extract.ts';
 
 const AKSARA = 180441;
 const { values, positionals } = parseArgs({ allowPositionals: true, options: { releases: { type: 'string' }, artists: { type: 'string' }, force: { type: 'boolean' } } });
@@ -40,6 +40,8 @@ const follow: { id: number }[] = JSON.parse(await readFile('data/follow.json', '
 const { releases, summary } = await extract({ ...open('releases'), labelIds: [AKSARA], artistIds: new Set(follow.map((a) => a.id)) });
 if (summary.failed.length) throw new Error(`Could not read ${summary.failed.length} matching release(s): ${JSON.stringify(summary.failed)}`);
 if (!releases.length) throw new Error('No matching releases. Has the dump format changed?');
+const before = await readFile('data/releases.jsonl', 'utf8').then((s) => s.trim().split('\n').length, () => 0);
+if (!values.force) checkDrop(before, releases.length);
 const people = new Set(releases.flatMap((r) => [...r.artists, ...r.credits, ...r.tracks.flatMap((t) => t.artists)]).map((a) => a.artistId));
 const artists = await extractArtists({ ...open('artists'), ids: people });
 

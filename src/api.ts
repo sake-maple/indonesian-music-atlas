@@ -12,6 +12,8 @@ with names as (
   from credits c join artists a on a.id = c.artist_id
   left join artist_aliases al on al.alias_id = c.artist_id,
   lateral (values (a.display_name), (c.credited_as)) n(name)
+  union
+  select coalesce(al.artist_id, v.artist_id), v.name from name_variations v left join artist_aliases al on al.alias_id = v.artist_id
 ), scored as (
   select 'artist' as type, a.id, a.display_name as name, null::smallint as year, max(s.score) as score
   from names n join artists a on a.id = n.id, lateral (select ${score('n.name')}) s(score)
@@ -33,6 +35,13 @@ with me as (select coalesce((select artist_id from artist_aliases where alias_id
 profiles as (select id from me union select alias_id from artist_aliases where artist_id = (select id from me))
 select a.id, a.display_name as name,
   (select coalesce(json_agg(p.display_name order by p.display_name), '[]') from artists p join profiles using (id) where p.id <> a.id) as "otherProfiles",
+  (select coalesce(json_agg(json_build_object('id', case when k.id in (select artist_id from links) then k.id end, 'name', k.name) order by k.name), '[]') from (
+    select distinct on (coalesce(al.artist_id, d.alias_id)) coalesce(al.artist_id, d.alias_id) as id, coalesce(x.display_name, regexp_replace(d.name, '\\s\\(\\d+\\)$', '')) as name
+    from discogs_aliases d join profiles p on p.id = d.artist_id
+    left join artist_aliases al on al.alias_id = d.alias_id left join artists x on x.id = coalesce(al.artist_id, d.alias_id)
+    where d.alias_id not in (select id from profiles)) k) as "alsoKnownAs",
+  (select coalesce(json_agg(json_build_object('id', o.id, 'name', o.display_name, 'reason', d.reason) order by o.display_name, o.id), '[]')
+   from possible_duplicates d join artists o on o.id in (d.a_id, d.b_id) and o.id <> a.id where a.id in (d.a_id, d.b_id)) as "possibleDuplicates",
   (select json_agg(x order by x.year, x.title, x.id) from (
     select r.id, r.master_id as "masterId", r.title, r.year, json_agg(json_build_object(${CREDIT}) order by c.id) as credits
     from credits c join profiles p on p.id = c.artist_id join visible_releases r on r.id = c.release_id
@@ -91,6 +100,10 @@ select case when b.node > 0 then 'artist' else 'release' end as type, abs(b.node
 from back b left join artists a on a.id = b.node left join releases r on r.id = -b.node
 order by b.depth`;
 
+const DUPLICATES = `
+select json_build_object('id', a.id, 'name', a.display_name) as a, json_build_object('id', b.id, 'name', b.display_name) as b, d.reason
+from possible_duplicates d join artists a on a.id = d.a_id join artists b on b.id = d.b_id order by a.display_name, b.display_name, a.id, b.id`;
+
 // Everything the map draws, one entry per album.
 const GRAPH_ALBUMS = `
 select r.id, r.title, al.compilation, (select min(x.year) from albums v join releases x on x.id = v.release_id where v.album_id = r.id) as year,
@@ -124,6 +137,8 @@ export function buildApi(db: Pool, opts: FastifyServerOptions = {}) {
       return rows[0] ?? reply.code(404).send({ statusCode: 404, error: 'Not Found', message: 'Not in the atlas' });
     });
   }
+
+  app.get('/duplicates', async () => ({ pairs: (await db.query(DUPLICATES)).rows }));
 
   app.get('/graph', async () => {
     const [albums, links, bands, source] = await Promise.all([GRAPH_ALBUMS, GRAPH_LINKS, GRAPH_BANDS, 'select month from source'].map((sql) => db.query(sql)));
