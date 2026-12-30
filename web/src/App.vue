@@ -9,7 +9,8 @@ import type { Whole } from '../../src/whole.ts';
 // The address holds the page's state, so links can be shared and the back button works.
 //   #/explore (the opening page)   #/route/<from>/<to>[/all]   #/artist/<id>   #/release/<id>   #/map
 //   #/era/<decade or unknown>   #/genre/<name>   #/style/<name>   #/label/<id>   #/duplicates   #/about   #/stories   #/story/<slug>
-const START = '#/route/3675544/2544090'; // Fariz RM to Senyawa
+const START = '#/route/1457124/3609750'; // Koes Plus to Sore
+const opener = stories[0]!; // on the map until something is opened
 const parse = () => {
   const [, page = '', a, b, all] = (location.hash || '#/explore').split('/');
   let name = a ?? '';
@@ -48,6 +49,9 @@ const story = computed(() => (at.value.page === 'story' ? stories.find((s) => s.
 const telling = computed(() => ['stories', 'story'].includes(at.value.page));
 const onStoryMap = (p: { type: string; id: number }) => !!graph.value && (p.type === 'release' ? graph.value.albumOf.has(p.id) : graph.value.byKey.has(`a${p.id}`));
 
+let opening: Promise<MapData> | undefined;
+const openingMap = () => (opening ??= get<MapData>(`/map?only=${keys(opener)}`).catch((e) => { opening = undefined; throw e; }));
+
 let latest = 0;
 async function load() {
   const mine = ++latest, { page, name, id, to: end, all } = at.value;
@@ -58,7 +62,8 @@ async function load() {
   const open = !clicked ? [] : grow ? [...opened.value.filter((k) => k !== clicked), clicked].slice(-5) : [clicked]; // more than five gets crowded
   const near = () => get<MapData>(`/map?open=${open}`);
   let next: { steps?: Step[]; artist?: ArtistDetail; release?: ReleaseDetail; pairs?: Pair[]; group?: Group; map?: MapData } = {}, error = '';
-  const first = start.value ?? get<Start>('/start');
+  const first = Promise.all([start.value ?? get<Start>('/start'), openingMap()]);
+  first.catch(() => {}); // handled below, after the page's own data
   try {
     if (page === 'route' && id && end) {
       const route = await get<Route>(`/route?from=${id}&to=${end}&skipCompilations=${!all}`);
@@ -72,9 +77,10 @@ async function load() {
     if (page === 'map') whole.value ??= await get<Whole>('/whole');
     if (['era', 'genre', 'style', 'label'].includes(page)) { const group = await get<Group>(`/group?kind=${page}&name=${encodeURIComponent(name)}&id=${id || 0}`); next = { group, map: group.map }; }
   } catch (e) { error = e instanceof Error ? e.message : String(e); }
-  try { start.value = await first; failed.value = ''; } catch (e) { failed.value = e instanceof Error ? e.message : String(e); return; }
+  let home: MapData;
+  try { [start.value, home] = await first; failed.value = ''; } catch (e) { failed.value = e instanceof Error ? e.message : String(e); return; }
   if (mine !== latest) return; // a newer click has already replaced this one
-  graph.value = buildGraph(next.map ?? start.value.map);
+  graph.value = buildGraph(next.map ?? home);
   steps.value = next.steps; artist.value = next.artist; release.value = next.release; pairs.value = next.pairs; chosenGroup.value = next.group; problem.value = error;
   // The dot's own key can differ from the address: a merged profile, or another version of the album.
   const chosen = next.artist ? `a${next.artist.id}` : next.release ? key({ type: 'release', id: next.release.id }) : '';
@@ -348,6 +354,7 @@ onMounted(() => {
           <li v-if="!people.length">Discogs lists no credits for this version.</li>
         </ul>
       </section>
+      <a v-if="at.page === 'explore' && !found" class="opener" :href="`#/story/${opener.slug}`"><span class="small">On the map now</span><b>{{ opener.title }}</b>{{ opener.summary }} <u>Read the story</u></a>
       <label>Find a band, record, person, label or style<input v-model="q" type="search" autocomplete="off" maxlength="100"></label>
       <p v-if="at.page === 'map' && whole && !found"><b>{{ whole.acts.length.toLocaleString('en') }} acts</b>, and {{ whole.connected.toLocaleString('en') }} of them connect through the records and people they share. Bigger dots have more records. Zoom in for more names.</p>
       <nav v-if="!found && !artist && !release && !pairs" class="eras" aria-label="Records by decade">

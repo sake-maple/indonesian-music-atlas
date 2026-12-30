@@ -320,10 +320,7 @@ export function buildApi(db: Pool, opts: FastifyServerOptions = {}) {
     return reply.type('application/json').send(doc);
   });
 
-  app.get('/start', async () => {
-    const start = (await db.query(START)).rows[0];
-    return { ...start, map: await map(start.starts.map((a: { id: number }) => a.id), []) };
-  });
+  app.get('/start', async () => (await db.query(START)).rows[0]);
 
   app.get<{ Querystring: { kind: string; name: string; id: number } }>('/group', {
     schema: { querystring: { type: 'object', required: ['kind'], properties: {

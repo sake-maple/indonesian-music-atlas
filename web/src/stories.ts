@@ -1,5 +1,6 @@
 // Stories written by hand. A link is [text](a<artist ID>) or [text](r<release ID>), with Discogs' IDs,
 // and the map shows exactly what a story links to. A name that leaves the atlas stays as plain text.
+// The first story is the map that visitors see when they arrive.
 export interface Story { slug: string; title: string; summary: string; text: string[] }
 
 export const stories: Story[] = [

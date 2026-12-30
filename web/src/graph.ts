@@ -5,7 +5,7 @@ export interface Artist { id: number; name: string; type: 'band' | 'act' | 'pers
 export interface Link { artistId: number; albumId: number; main: boolean; track: boolean; roles: string[]; verified: boolean; edition: number | null }
 export interface MapData { albums: Album[]; artists: Artist[]; links: Link[]; members: { bandId: number; memberId: number }[] }
 export interface Named { id: number; name: string }
-export interface Start { month: string | null; decades: { decade: number | null; records: number }[]; genres: string[]; starts: (Named & { decade: number })[]; map: MapData }
+export interface Start { month: string | null; decades: { decade: number | null; records: number }[]; genres: string[]; starts: (Named & { decade: number })[] }
 /** listed: a label's records, or elsewhere the ones without a main artist. The lists can be shorter than their counts. */
 export interface Group { name: string; records: number; actCount: number; acts: (Named & { records: number })[]; listedCount: number; listed: { id: number; title: string; year: number | null }[]; styles: string[]; map: MapData }
 export interface Step { type: 'artist' | 'release'; id: number; name: string; year: number | null }
