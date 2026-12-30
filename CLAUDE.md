@@ -32,7 +32,7 @@ Node 22.18+ runs the TypeScript directly, so there is no build step. Use only er
   - [x] 1. Automatic fixes: possible-duplicate flags, aliases, search by name variation, monthly import without review
   - [x] 2. Band members on the map and in Connect
   - [x] 3. New map and opening page: start from an act and grow by clicking. The opening acts are picked by decade, not by hand. Whole map stays, to show at a glance how big and connected the scene is
-  - [ ] 4. Eras: browse by decade. 78% of Indonesian releases have a year
+  - [x] 4. Eras: browse by decade, using the earliest year of any version. 78% of Indonesian releases have a year
   - [ ] 5. Genres, styles and labels as more ways in
   - [ ] 6. Every act that looks Indonesian, about 10,200 with 22,900 albums. Starting rule: at least half of their releases came out in Indonesia, then Discogs profiles, then exceptions. Needs new data storage, since `data/releases.jsonl` would near GitHub's 100 MB file limit, and an indexed `db/duplicates.sql`
   - Later: cities, stories, listening links. Discogs lacks them, so they need work by hand

@@ -47,11 +47,36 @@ export function buildGraph(data: GraphData): Graph {
   return { nodes, edges, byKey, edgeByKey: new Map(edges.map((e) => [e.key, e])), albumOf };
 }
 
+const decadeOf = (year: number) => Math.floor(year / 10) * 10;
+
+/** decade is null for records without a year. */
+export interface Era { decade: number | null; name: string; records: Node[]; compilations: Node[]; acts: { node: Node; records: number }[] }
+
+/** Albums by the decade of their earliest known version, oldest first, with the acts that released them. */
+export function eras(graph: Graph): Era[] {
+  const found = new Map<number | null, Era>();
+  for (const r of graph.nodes) {
+    if (r.type !== 'record') continue;
+    const decade = r.year ? decadeOf(r.year) : null;
+    const era = found.get(decade) ?? { decade, name: decade ? `${decade}s` : 'Year unknown', records: [], compilations: [], acts: [] };
+    found.set(decade, era);
+    era.records.push(r);
+    const mains = r.links.filter((e) => e.link?.main);
+    if (!mains.length) era.compilations.push(r);
+    for (const { artist } of mains) {
+      const act = era.acts.find((a) => a.node === artist);
+      if (act) act.records++; else era.acts.push({ node: artist, records: 1 });
+    }
+  }
+  for (const era of found.values()) era.acts.sort((a, b) => b.records - a.records || a.node.name.localeCompare(b.node.name));
+  return [...found.values()].sort((a, b) => (a.decade ?? Infinity) - (b.decade ?? Infinity));
+}
+
 /** Acts to start from: the ones with the most records among those that began in the same decade, so no list has to be kept by hand. */
 export function starters(graph: Graph, perDecade = 3): { node: Node; decade: number }[] {
   const all = graph.nodes.filter((n) => n.type === 'band' || n.type === 'act').flatMap((node) => {
     const years = node.links.flatMap((e) => (e.link?.main && e.to.year) || []).sort((a, b) => a - b);
-    return years.length < 3 ? [] : [{ node, decade: Math.floor(years[0]! / 10) * 10, records: years.length }];
+    return years.length < 3 ? [] : [{ node, decade: decadeOf(years[0]!), records: years.length }];
   }).sort((a, b) => a.decade - b.decade || b.records - a.records);
   return all.filter((s, i) => all[i - perDecade]?.decade !== s.decade);
 }
