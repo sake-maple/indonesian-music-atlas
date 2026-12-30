@@ -51,7 +51,7 @@ const artist = shallowRef<ArtistDetail>();
 const release = shallowRef<ReleaseDetail>();
 const pairs = shallowRef<Pairs>(); // the possible duplicates read so far
 const chosenGroup = shallowRef<Group>(); // the decade, genre, style or label being looked at
-const opened = shallowRef<string[]>([]); // the last few clicked, oldest first. The map shows these and everything next to them
+const opened = computed(() => !!artist.value || !!release.value); // the map shows it and everything next to it
 const problem = ref('');
 const story = computed(() => (at.value.page === 'story' ? stories.find((s) => s.slug === at.value.name) : undefined));
 const home = computed(() => ['', 'explore'].includes(at.value.page));
@@ -97,11 +97,7 @@ async function load() {
   const mine = ++latest, { page, name, id, to: end, all } = at.value;
   if (page === 'route') { from.value = id || 0; to.value = end || 0; skip.value = !all; }
   searching.value = page === 'route' && !!id && !!end && id !== end;
-  // A dot already on the map adds to it. Anything else starts a new one.
-  const clicked = page === 'artist' ? `a${id}` : page === 'release' ? `r${graph.value?.albumOf.get(id) ?? id}` : '';
-  const grow = !!opened.value.length && !!graph.value?.byKey.has(clicked);
-  const open = !clicked ? [] : grow ? [...opened.value.filter((k) => k !== clicked), clicked].slice(-5) : [clicked]; // more than five gets crowded
-  const near = () => get<MapData>(`/map?open=${open}`);
+  const near = () => get<MapData>(`/map?open=${page === 'artist' ? 'a' : 'r'}${id}`);
   let next: { steps?: Step[]; artist?: ArtistDetail; release?: ReleaseDetail; pairs?: Pairs; group?: Group; map?: MapData } = {}, error = '';
   const first = Promise.all([start.value ?? get<Start>('/start'), openingMap()]);
   first.catch(() => {}); // handled below, after the page's own data
@@ -126,7 +122,6 @@ async function load() {
   steps.value = next.steps; artist.value = next.artist; release.value = next.release; pairs.value = next.pairs; chosenGroup.value = next.group; problem.value = error; searching.value = false;
   // The dot's own key can differ from the address: a merged profile, or another version of the album.
   const chosen = next.artist ? `a${next.artist.id}` : next.release ? key({ type: 'release', id: next.release.id }) : '';
-  opened.value = chosen ? [...open.slice(0, -1).filter((k) => k !== chosen), chosen] : [];
   highlight(chosen);
   document.title = [title(), 'Indonesian Music Atlas'].filter(Boolean).join(' · ');
   // Changing a route keeps your place, because the boxes are still there. A new page starts at the top.
@@ -155,7 +150,7 @@ function highlight(chosen: string) {
   const g = graph.value!, nodes = new Set((steps.value ?? []).map(key)), edges = new Set(sentences.value.map((e) => e.key));
   if (chosen) nodes.add(chosen);
   for (const e of g.byKey.get(chosen)?.links ?? []) { nodes.add(e.artist.key); nodes.add(e.to.key); edges.add(e.key); }
-  map?.show(g, nodes, edges, chosen, opened.value.length > 1, (steps.value ?? []).map(key));
+  map?.show(g, nodes, edges, chosen, (steps.value ?? []).map(key));
 }
 
 /** One sentence per link: an artist on a record, or a member of a band. A main artist who links two guests is there and back on the same link, which needs saying once. */
@@ -229,8 +224,6 @@ const endName = (side: 'from' | 'to') => names.get(ends.value[side]) ?? '';
 const pickLink = (id: number) => (picking.value === 'from' ? routeLink(id, to.value) : routeLink(from.value, id));
 
 const month = computed(() => start.value?.month && new Date(`${start.value.month}-01T00:00:00Z`).toLocaleDateString('en', { month: 'long', year: 'numeric', timeZone: 'UTC' }));
-const showAll = ref(false);
-watch(showAll, (all) => map?.setShowAll(all));
 
 onMounted(() => {
   map = createMap(svg.value!, (n) => { location.hash = link(n); });
@@ -266,7 +259,7 @@ onMounted(() => {
   <p v-if="home" class="pitch">See who played on whose record</p>
   <p v-else-if="chosenGroup" class="pitch">{{ chosenGroup.name }}: who links to whom</p>
 
-  <div class="map" :class="{ less: !home && !chosenGroup && at.page !== 'map', listed: connecting || release }">
+  <div class="map" :class="{ less: !home && !chosenGroup && at.page !== 'map', listed: connecting || opened }">
     <canvas v-if="at.page === 'map' && whole" ref="canvas" role="img" aria-label="Map of every act. Search above for the same acts as text."></canvas>
     <svg v-show="at.page !== 'map'" ref="svg" role="img" aria-label="Map of records, bands and people. The panel holds the same information as text."></svg>
     <div class="tools">
@@ -274,11 +267,10 @@ onMounted(() => {
         <button aria-label="Zoom out" @click="wholeMap?.zoom(1 / 1.8)">−</button>
         <button aria-label="Zoom in" @click="wholeMap?.zoom(1.8)">+</button>
       </template>
-      <button v-if="opened.length" :aria-pressed="showAll" @click="showAll = !showAll">{{ showAll ? 'Key people only' : 'Show everyone' }}</button>
-      <a v-if="opened.length" href="#/explore">Back to the start</a>
+      <a v-if="opened" href="#/explore">Back to the start</a>
     </div>
   </div>
-  <ul v-if="graph && at.page !== 'map'" class="key" :class="{ extra: opened.length || connecting }" aria-label="What the map shows">
+  <ul v-if="graph && at.page !== 'map'" class="key" :class="{ extra: opened || connecting }" aria-label="What the map shows">
     <li v-if="graph.nodes.some((n) => n.type === 'record')"><i class="disc"></i>Record</li>
     <li><i class="dot"></i>Band or act</li>
     <li v-if="graph.nodes.some((n) => n.type === 'person')"><i class="dot person"></i>Other person</li>
@@ -351,7 +343,7 @@ onMounted(() => {
       <p>Made by <a class="name" href="https://github.com/sake-maple" target="_blank" rel="me noopener">「ＲＩＣＫ」</a> as a personal project.</p>
       <h2>Ways in</h2>
       <ul class="rows">
-        <li><a href="#/explore">Explore</a><span class="small">Start from an act, decade or genre, and grow the map by clicking.</span></li>
+        <li><a href="#/explore">Explore</a><span class="small">Start from an act, decade or genre, and click your way from one to the next.</span></li>
         <li><a :href="from ? routeLink(from, to) : START">Connect</a><span class="small">Pick two names and see the records and people between them.</span></li>
         <li><a href="#/stories">Stories</a><span class="small">Short tales of who worked with whom, drawn on the map.</span></li>
         <li><a href="#/map">Whole map</a><span class="small">Every act at once.</span></li>
@@ -391,7 +383,7 @@ onMounted(() => {
           <a class="go alt" :href="routeLink(from === artist.id ? to : from, artist.id)">End route here</a>
         </div>
         <p v-if="onMap < works.length" class="small">The map shows {{ onMap }} of {{ works.length }} records. All of them are listed here.</p>
-        <ul class="rows">
+        <ul class="rows rail">
           <li v-for="w in works" :key="w.id">
             <a :href="`#/release/${w.id}`">{{ w.title }}</a>{{ yearOf(w) ? `, ${yearOf(w)}` : '' }}
             {{ ' ' }}<span v-if="unsure(w.credits)" class="unsure-tag">Unverified</span>

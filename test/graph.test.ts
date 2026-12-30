@@ -1,7 +1,7 @@
 // How the site turns one part of the atlas into dots and lines.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { fan, inSteps, layOut, type Dot } from '../web/src/map.ts';
+import { columns, inSteps, layOut, type Dot } from '../web/src/map.ts';
 import { buildGraph, listen } from '../web/src/graph.ts';
 import { keys, parts, stories } from '../web/src/stories.ts';
 
@@ -35,7 +35,7 @@ test('every story reads as text with links, and fits on one map', () => {
   }
 });
 
-test('no dot sits on a line between two others, and dots already on the map stay put', () => {
+test('no dot sits on a line between two others, and fixed dots stay put', () => {
   // Two records that share three people, each record with four more of its own.
   const dot = (r: number) => ({ r, n: { minor: false } }) as Dot;
   const records = [dot(24), dot(24)], shared = [dot(13), dot(13), dot(13)], own = records.map(() => [dot(13), dot(13), dot(7), dot(7)]);
@@ -64,14 +64,25 @@ const record = (years: (number | null)[], members: { bandId: number; memberId: n
 
 test('a record has its own credits on the left and those from later editions on the right', () => {
   const { graph, dots } = record([null, 2024, 1990]), side = (left: boolean) => dots.filter((d) => (left ? d.x < 0 : d.x > 0)).map((d) => d.n.id);
-  assert.ok(fan(dots, graph.edges, 'r1'));
+  assert.ok(columns(dots, graph.edges, 'r1'));
   assert.deepEqual([side(true), side(false)], [[1, 2], [3, 4]]);
   const all = record([null, null, null]);
-  assert.ok(fan(all.dots, all.graph.edges, 'r1'));
+  assert.ok(columns(all.dots, all.graph.edges, 'r1'));
   assert.equal(all.dots.filter((d) => d.x < 0).length, 2); // no later editions: half on each side
-  // Not for a crowd, nor for a band with its own member, whose line would run behind the others.
-  const crowd = record(Array(30).fill(null)), band = record([null], [{ bandId: 1, memberId: 2 }]);
-  assert.ok(!fan(crowd.dots, crowd.graph.edges, 'r1') && !fan(band.dots, band.graph.edges, 'r1'));
+  // Too many later credits for one side are split over both, and more than 52 people don't fit at all.
+  const many = record(Array(30).fill(2024)), crowd = record(Array(60).fill(null));
+  assert.ok(columns(many.dots, many.graph.edges, 'r1') && !columns(crowd.dots, crowd.graph.edges, 'r1'));
+  assert.equal(many.dots.filter((d) => d.x > 0).length, 15);
+});
+
+test('an act has its records from old to new, then its members', () => {
+  const graph = buildGraph({
+    albums: [[1, null], [2, 1999], [3, 1977]].map(([id, year]) => ({ id: id!, title: `Album ${id}`, year: year!, versions: [id!] })),
+    artists: [1, 2].map((id) => ({ id, name: `Orang ${id}`, type: 'act' as const, links: 2 })), members: [{ bandId: 1, memberId: 2 }],
+    links: [[1, 1], [1, 2], [1, 3], [2, 3]].map(([artistId, albumId]) => ({ artistId: artistId!, albumId: albumId!, main: true, track: false, roles: [], verified: true, edition: null })),
+  }), dots = graph.nodes.map((n) => ({ n, r: 13, x: 0, y: 0 }) as Dot);
+  assert.ok(columns(dots, graph.edges, 'a1')); // the member's own credit doesn't matter here
+  assert.deepEqual(dots.filter((d) => d.x).sort((a, b) => a.x - b.x || a.y - b.y).map((d) => d.n.key), ['r3', 'r2', 'r1', 'a2']);
 });
 
 test('a route runs from left to right, and turns back on a second row', () => {
