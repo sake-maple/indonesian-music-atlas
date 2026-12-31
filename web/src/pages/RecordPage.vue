@@ -111,7 +111,9 @@ const listening = computed(() =>
       :editions="editions(release, everyone)"
       :doubles="doubles"
     />
-    <div v-if="songList.length" class="tracks"><SongTable ref="table" :songs="songList" /></div>
+    <div v-if="songList.length" class="tracks">
+      <SongTable ref="table" :songs="songList" :pages="release.songPages" />
+    </div>
   </article>
 </template>
 

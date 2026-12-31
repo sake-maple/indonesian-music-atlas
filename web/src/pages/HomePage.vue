@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import DecadeTapes from '../components/DecadeTapes.vue';
+import SongList from '../components/SongList.vue';
 import StoryInlay from '../components/StoryInlay.vue';
 import TagLinks from '../components/TagLinks.vue';
 import { connectLink } from '../state/address.ts';
@@ -18,6 +19,11 @@ import { opener, openerGraph, start } from '../state/atlas.ts';
   <h2>Pull out a decade</h2>
   <p>The fuller the left reel, the more records.</p>
   <DecadeTapes />
+  <template v-if="start!.songs.length">
+    <h2>The most recorded songs</h2>
+    <p>The longer the tape, the more acts recorded it.</p>
+    <SongList :songs="start!.songs" />
+  </template>
   <div class="ways">
     <section>
       <h2>Browse by genre</h2>

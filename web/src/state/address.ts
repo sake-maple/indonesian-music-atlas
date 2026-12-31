@@ -1,6 +1,6 @@
 // The address holds the page's state, so links can be shared and the back button works.
 //   #/explore (the opening page)   #/route/<from>/<to>[/all]   #/artist/<id>   #/release/<id>   #/map[/<act>]
-//   #/era/<decade or unknown>   #/genre/<name>   #/style/<name>   #/label/<id>   #/duplicates   #/about   #/how-it-was-built   #/stories   #/story/<slug>
+//   #/song/<title and writer>   #/era/<decade or unknown>   #/genre/<name>   #/style/<name>   #/label/<id>   #/duplicates   #/about   #/how-it-was-built   #/stories   #/story/<slug>
 import { computed, ref } from 'vue';
 
 export const PAGES = [
@@ -9,6 +9,7 @@ export const PAGES = [
   'route',
   'artist',
   'release',
+  'song',
   'map',
   'era',
   'genre',
@@ -54,8 +55,8 @@ export const telling = computed(() => ['stories', 'story'].includes(at.value.pag
 export const open = (hash: string) => {
   location.hash = hash;
 };
-export const link = (n: { type: string; id: number }) =>
-  `#/${n.type === 'record' || n.type === 'release' ? 'release' : n.type === 'label' ? 'label' : 'artist'}/${n.id}`;
+export const link = (n: { type: string; id: number | string }) =>
+  `#/${n.type === 'record' ? 'release' : ['release', 'label', 'song'].includes(n.type) ? n.type : 'artist'}/${n.id}`;
 export const tagLink = (kind: 'genre' | 'style', name: string) => `#/${kind}/${encodeURIComponent(name)}`;
 export const routeLink = (a: number, b: number, skipping = skip.value) => `#/route/${a}/${b}${skipping ? '' : '/all'}`;
 /** The last route, or God Bless to White Shoes And The Couples Company. */

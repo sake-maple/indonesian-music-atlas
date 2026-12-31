@@ -90,6 +90,22 @@ test('a record shows who came in with each later edition', async ({ page }) => {
   await expect(edition('2024')).toContainText('Bill Skibbe');
 });
 
+test('a record leads to a song, with everyone who recorded it', async ({ page }) => {
+  await page.goto('/#/release/17374660'); // Badai Pasti Berlalu
+  await page.getByRole('link', { name: /5 acts recorded it.*Angin Malam/ }).click();
+  await expect(page.getByRole('heading', { level: 2, name: 'Angin Malam' })).toBeVisible();
+  await expect(page).toHaveTitle(/Angin Malam/);
+  const acts = page.locator('.takes li');
+  await expect(acts).toHaveCount(5);
+  await expect(page.locator('.heap i')).toHaveCount(5);
+  await page.getByRole('button', { name: 'Writer named, 4' }).click();
+  await expect(acts).toHaveCount(4);
+  await acts.first().getByRole('link').first().click();
+  await expect(acts).toHaveCount(0);
+  await page.goBack();
+  await expect(acts).toHaveCount(4); // the filter is still on
+});
+
 for (const story of stories) {
   test(`the story "${story.title}" has every record and name it links to`, async ({ page }) => {
     await page.goto(`/#/story/${story.slug}`);
@@ -192,6 +208,7 @@ test('no page scrolls sideways on a phone', async ({ page }) => {
     '',
     `#/artist/${SORE}`,
     '#/release/17374660',
+    '#/song/anginmalam-2813313',
     `#/route/${SORE}/${SARI}`,
     '#/era/1970',
     '#/genre/Jazz',

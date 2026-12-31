@@ -1,10 +1,10 @@
 # Loads the newest data release into the live database on Neon. One transaction: if a check fails, the old data stays.
-# Then works out the whole map. If that fails, the site keeps the previous one.
+# Then works out the whole map and the songs. If that fails, the site keeps the previous ones.
 name: Publish data
 on:
   push:
     branches: [main]
-    paths: ['db/**', 'src/whole.ts', 'src/load-map.ts']
+    paths: ['db/**', 'src/whole.ts', 'src/songs.ts', 'src/load-*.ts']
   workflow_dispatch: # npm run update starts it this way
 permissions:
   contents: read

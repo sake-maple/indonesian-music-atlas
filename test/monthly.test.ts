@@ -103,7 +103,8 @@ test('the report lists what changed, manual fixes survive new data, and visitors
     return run('npm', 'run', '--silent', 'db:report');
   };
   try {
-    for (const path of ['db', 'src', 'package.json']) cpSync(join(root, path), join(dir, path), { recursive: true });
+    for (const path of ['db', 'src', 'web/src/lib', 'package.json'])
+      cpSync(join(root, path), join(dir, path), { recursive: true });
     cpSync(join(root, 'test/data'), join(dir, 'data'), { recursive: true });
     cpSync(join(dir, 'data/releases.jsonl'), join(dir, 'data/previous.jsonl'));
     symlinkSync(join(root, 'node_modules'), join(dir, 'node_modules'));

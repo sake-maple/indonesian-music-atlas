@@ -28,6 +28,12 @@ A cassette, its CD and its reissue share one disc. A credit that only a later ed
 
 **The cost:** a credit can be original even though Discogs only lists it on the reissue. The atlas can't tell.
 
+### A song is a title and a writer
+
+Discogs has records and tracks, but no songs. A title alone doesn't tell: of two acts with the same title that both name a writer, only one pair in six names the same one. So [`src/songs.ts`](../src/songs.ts) looks for the same title and the same writer. A record that names no writer joins only when the title is clearly one song, and the page marks it with an open dot. Hiding the writers that are known and guessing them back was right 86% of the time.
+
+**The cost:** some open dots are another song, and songs whose writer is hardly ever named have no page.
+
 ## Database and API
 
 ### PostgreSQL, not a graph database

@@ -38,8 +38,8 @@ const lists = computed(() =>
       :key="chosen?.[0]"
       :name="chosen?.[1]"
       artists-only
-      :only="(h) => ids.has(h.id)"
-      :to="(h) => `#/map/${h.id}`"
+      :only="(h) => ids.has(Number(h.id))"
+      :to="(h) => `#/map/${Number(h.id)}`"
       none="No act by that name."
       note="Only acts with a record of their own are on the map. Find everyone else in the search at the top."
       placeholder="For example God Bless"

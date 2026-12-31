@@ -7,7 +7,7 @@ const inView = (el: Element | null | undefined): el is HTMLElement => {
 function picture(panel: HTMLElement, hash: string): HTMLElement | undefined {
   for (const a of panel.querySelectorAll('a')) {
     if (a.getAttribute('href') !== hash) continue;
-    const el = a.matches('.tales a, .rack a, .chart thead a')
+    const el = a.matches('.tales a, .rack a, .chart thead a, .sung a')
       ? a
       : a.matches('.cover .go')
         ? a.closest('.cover')

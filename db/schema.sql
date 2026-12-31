@@ -86,6 +86,24 @@ create table if not exists public.whole_map (
   doc json not null
 );
 
+-- Songs that several acts recorded, worked out by src/load-songs.ts after each load. Kept until then, like the whole map.
+create table if not exists public.songs (
+  id        text primary key,      -- the title in plain letters and the writer's Discogs ID: "bengawansolo-2113287"
+  title     text not null,
+  writers   jsonb not null,        -- [{id, name}]
+  either    boolean not null,      -- records disagree about the writer
+  act_count integer not null,
+  named     integer not null,      -- acts with a record that names the writer
+  acts      json not null          -- everybody who recorded it, with their records. See SongAct in src/songs.ts
+);
+-- Which song a line of a release's list is, counted from 0.
+create table if not exists public.song_places (
+  release_id integer not null,
+  line       integer not null,
+  song_id    text not null,
+  primary key (release_id, line)
+);
+
 create table source (month text not null);  -- the dump in use, such as 2026-12
 
 create table credits (
