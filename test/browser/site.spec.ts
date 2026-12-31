@@ -192,6 +192,12 @@ test('a story finds a credit under another name, and says which', async ({ page 
   await expect(row.locator('td').nth(1)).not.toContainText('edition');
 });
 
+test('a story about a song leads to everyone who recorded it', async ({ page }) => {
+  await page.goto('/story/not-a-traditional-song');
+  await page.getByRole('link', { name: 'Everyone who recorded it' }).click();
+  await expect(page.getByRole('heading', { level: 2, name: 'Bengawan Solo' })).toBeVisible();
+});
+
 test('a page that fails to load says so, and Try again loads it', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 2 }).first()).toBeVisible();

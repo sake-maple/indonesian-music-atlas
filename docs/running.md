@@ -119,7 +119,7 @@ The letters in the pictures come from `src/fonts/`: Sofia Sans Extra Condensed a
 
 ## Add a story
 
-1. Write it in `web/src/lib/stories.ts`, like the ones that are there.
+1. Write it in `web/src/lib/stories.ts`, like the ones that are there. A story about one song can have its ID as `song`, for a link to everyone who recorded it.
 2. Run `node test/browser/story-data.ts`. It copies the story's records from `data/` to `test/data/`, so the browser tests can check it.
 3. Run `npm run test:browser`. It fails if a link in the story doesn't work.
 
