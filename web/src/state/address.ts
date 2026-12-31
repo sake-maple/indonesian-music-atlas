@@ -16,7 +16,6 @@ const remember = () => { const { page, id, to: end, all } = at.value; if (page =
 remember();
 addEventListener('hashchange', () => { at.value = parse(); remember(); });
 
-export const home = computed(() => ['', 'explore'].includes(at.value.page));
 export const connecting = computed(() => at.value.page === 'route');
 export const telling = computed(() => ['stories', 'story'].includes(at.value.page));
 

@@ -1,10 +1,10 @@
 // What is open now. load() reads a page's data and changes everything at once, so the map and the panel always agree.
 import { computed, reactive, ref, shallowRef } from 'vue';
 import type { Whole } from '../../../src/whole.ts';
-import { get, type ArtistDetail, type Group, type MapData, type Pairs, type ReleaseDetail, type Route, type Start, type Step } from '../lib/api.ts';
+import { get, MISSING, type ArtistDetail, type Group, type MapData, type Pairs, type ReleaseDetail, type Route, type Start, type Step } from '../lib/api.ts';
 import { keys, stories } from '../lib/stories.ts';
 import { buildGraph, type Edge, type Graph } from '../map/graph.ts';
-import { at, connecting, home, PAGES, telling } from './address.ts';
+import { at, connecting, PAGES, telling } from './address.ts';
 
 export const opener = stories[0]!; // the chart on the opening page
 export const openerGraph = shallowRef<Graph>();
@@ -19,17 +19,20 @@ export const group = shallowRef<Group>(); // the decade, genre, style or label b
 export const failed = ref(''); // the site can't start
 export const problem = ref(''); // this page can't open
 export const searching = ref(false); // for a route
+export const loading = ref(false); // the next page takes a while
+export const tries = ref(0); // goes up to load the same page again
 export const names = reactive(new Map([[2305947, 'God Bless'], [1175876, 'White Shoes And The Couples Company']])); // for the two ends of a route
 
-/** The opening page, which is also what shows when a page can't open. */
-const front = computed(() => (graph.value ? !(artist.value || release.value || pairs.value || group.value || telling.value || at.value.page === 'about' || (at.value.page === 'map' && whole.value)) : home.value));
+/** The opening page, or a page that can't open. Before anything is here, the address tells which pages will need the full width. */
+const WIDE = ['', 'explore', 'artist', 'release', 'era', 'genre', 'style', 'label'];
+const front = computed(() => (graph.value ? !(artist.value || release.value || pairs.value || group.value || telling.value || at.value.page === 'about' || (at.value.page === 'map' && whole.value)) : WIDE.includes(at.value.page)));
 /** These pages have no map and take the full width. */
 export const full = computed(() => connecting.value || !!artist.value || !!release.value || !!group.value || front.value);
 export const story = computed(() => (at.value.page === 'story' ? stories.find((s) => s.slug === at.value.name) : undefined));
 export const title = computed(() => {
   const ends = steps.value?.length ? `${steps.value[0]!.name} to ${steps.value.at(-1)!.name}` : 'Connect';
   const fixed: Record<string, string> = { route: ends, map: 'Whole map', duplicates: 'Possible duplicates', about: 'About', stories: 'Stories' };
-  return artist.value?.name ?? release.value?.title ?? group.value?.name ?? story.value?.title ?? fixed[at.value.page];
+  return artist.value?.name ?? release.value?.title ?? group.value?.name ?? story.value?.title ?? (problem.value ? undefined : Object.hasOwn(fixed, at.value.page) ? fixed[at.value.page] : undefined);
 });
 
 export const key = (s: { type: string; id: number }) => (s.type === 'release' ? `r${graph.value!.albumOf.get(s.id)}` : `a${s.id}`);
@@ -49,9 +52,10 @@ let opening: Promise<MapData> | undefined;
 const openingMap = () => (opening ??= get<MapData>(`/map?only=${keys(opener)}`).catch((e) => { opening = undefined; throw e; }));
 export const getPairs = (name = '', skip = 0) => get<Pairs>(`/duplicates?q=${encodeURIComponent(name.trim())}&skip=${skip}`);
 
+const GROUPS = ['era', 'genre', 'style', 'label'];
 interface Data { steps?: Step[]; artist?: ArtistDetail; release?: ReleaseDetail; pairs?: Pairs; group?: Group; map?: MapData }
 async function read({ page, name, id, to: end, all }: typeof at.value): Promise<Data> {
-  if (!PAGES.includes(page) || (page === 'story' && !story.value)) throw new Error('That is not in the atlas.');
+  if (!PAGES.includes(page) || (page === 'story' && !story.value) || (GROUPS.includes(page) && !name)) throw new Error(MISSING);
   const near = () => get<MapData>(`/map?open=${page === 'artist' ? 'a' : 'r'}${id}`);
   if (page === 'route' && id && end) {
     const route = await get<Route>(`/route?from=${id}&to=${end}&skipCompilations=${!all}`);
@@ -63,7 +67,7 @@ async function read({ page, name, id, to: end, all }: typeof at.value): Promise<
   if (page === 'duplicates') return { pairs: await getPairs() };
   if (page === 'story') return { map: await get<MapData>(`/map?only=${keys(story.value!)}`) };
   if (page === 'map') whole.value ??= await get<Whole>('/whole');
-  if (['era', 'genre', 'style', 'label'].includes(page)) { const group = await get<Group>(`/group?kind=${page}&name=${encodeURIComponent(name)}&id=${id || 0}`); return { group, map: group.map }; }
+  if (GROUPS.includes(page)) { const group = await get<Group>(`/group?kind=${page}&name=${encodeURIComponent(name)}&id=${id || 0}`); return { group, map: group.map }; }
   return {};
 }
 
@@ -73,11 +77,14 @@ let latest = 0;
 export async function load(): Promise<boolean> {
   const mine = ++latest, { page, id, to: end } = at.value;
   searching.value = page === 'route' && !!id && !!end && id !== end;
+  const slow = setTimeout(() => { loading.value = !!graph.value && !searching.value; }, 300); // a quick page needs no sign
+  const done = () => { clearTimeout(slow); if (mine === latest) loading.value = false; };
   const first = Promise.all([start.value ?? get<Start>('/start'), openingMap()]);
   first.catch(() => {}); // handled below, after the page's own data
   let next: Data = {}, error = '', openingData: MapData;
   try { next = await read(at.value); } catch (e) { error = reason(e); }
-  try { [start.value, openingData] = await first; failed.value = ''; } catch (e) { failed.value = reason(e); return false; }
+  try { [start.value, openingData] = await first; failed.value = ''; } catch (e) { done(); if (mine === latest) failed.value = reason(e); return false; }
+  done();
   if (mine !== latest) return false;
   openerGraph.value ??= buildGraph(openingData);
   graph.value = next.map ? buildGraph(next.map) : openerGraph.value;

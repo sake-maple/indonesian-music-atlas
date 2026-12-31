@@ -66,4 +66,4 @@ Open http://localhost:5173. [docs/running.md](docs/running.md) covers the monthl
 
 ## Licence
 
-The code is under the [MIT licence](LICENSE). The data comes from the [Discogs data dumps](https://data.discogs.com/), which Discogs releases under [CC0](https://creativecommons.org/publicdomain/zero/1.0/). This project uses Discogs data but is not affiliated with, sponsored or endorsed by Discogs.
+The code is under the [MIT licence](LICENSE), and the Sofia Sans fonts are under the [SIL Open Font License](web/src/fonts/OFL.txt). The data comes from the [Discogs data dumps](https://data.discogs.com/), which Discogs releases under [CC0](https://creativecommons.org/publicdomain/zero/1.0/). This project uses Discogs data but is not affiliated with, sponsored or endorsed by Discogs.

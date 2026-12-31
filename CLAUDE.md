@@ -63,7 +63,7 @@ Node 22.18+ runs the TypeScript directly, so there is no build step. Use only er
   - [ ] After the reviews of 31 December 2026, one branch each:
     - [x] 1. API: refuse unknown parameters, keep the whole map in memory, plain error messages, basic security headers
     - [x] 2. Search: the biggest act with exactly that name first, then how well a name fits plus how many records it has (`SEARCH` in `src/api.ts`). Rows show counts, years, whose record it is, and the other spelling that matched. One or two letters only find names that start with them
-    - [ ] 3. Loading and moving around: no page jump, a loading sign, Try again, Back keeps your place, own font files, the introduction on phones
+    - [x] 3. Loading and moving around: no page jump, a loading sign after 300 ms, `TroubleNote.vue` with Try again, own font files in `web/src/fonts/`, the introduction on phones. `state/place.ts` keeps the scroll position and the filter (`kept`) of every page in the browser's history
     - [ ] 4. Stories: the chart from the opening page, with who was in which band under it
     - [ ] 5. Whole map: find any act, and move around without dragging
     - [ ] 6. Wording and small fixes: roles as sentences, two names for one person, 320 px, contrast
@@ -77,7 +77,7 @@ Node 22.18+ runs the TypeScript directly, so there is no build step. Use only er
 - `layout/`: header, map, key and footer, on every page
 - `pages/`: one file per page, shown in the panel
 - `components/`: parts that pages share
-- `state/`: `address.ts` reads the address and makes links, `atlas.ts` loads a page's data and holds it, `search.ts` is one search box
+- `state/`: `address.ts` reads the address and makes links, `atlas.ts` loads a page's data and holds it, `search.ts` is one search box, `place.ts` remembers where you were for Back
 - `map/`: the drawing, without Vue
 - `lib/`: the API's types, and turning credits into words
 
