@@ -310,6 +310,17 @@ const lines = computed(() => chart(props.graph));
   }
 }
 
+/* A long title ends in dots instead of half a line. */
+@media (min-width: 860px) {
+  .chart thead a span {
+    display: -webkit-box;
+    margin-right: -8px; /* room for one long word, such as Keronchong */
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+  }
+}
+
 @media (min-width: 860px) and (max-width: 1179.9px) {
   .chart thead a {
     height: 150px;
@@ -346,7 +357,9 @@ const lines = computed(() => chart(props.graph));
   }
 
   .chart thead a span {
+    max-width: 1.95em; /* two lines, side by side */
     max-height: 150px;
+    overflow: hidden;
   }
 
   .chart tbody th {

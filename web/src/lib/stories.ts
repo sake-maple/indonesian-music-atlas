@@ -56,6 +56,17 @@ export const stories: Story[] = [
     ],
     song: 'bengawansolo-2279221',
   },
+  {
+    slug: 'thirty-seven-years-later',
+    title: 'Thirty-seven years later',
+    summary: 'In 1981, Candra Darusman and Fariz RM made a song together. In 2018 they did it again.',
+    text: [
+      'In 1980, [Candra Darusman](a4389610) was in the band [Chaseiro](a2476980). He sang and played keyboards on their album [Pemuda](r6725224), “youth”. [Benny Likumahuwa](a2588386) is credited with the drums on one track.',
+      'In 1981, Candra made an album of his own, [Indahnya Sepi](r9806146). [Tito Soemarsono](a4143687) played bass, and together they wrote “Kau”. That year Candra was also on [Panggung Perak](r9223395), by [Fariz RM](a3675544). He sang and played electric piano on one song, “Dunia Di Batas Senja”, and [Erwin Gutawa](a3540903) played bass on it.',
+      'Candra and Erwin were both in [Karimata](a5244054) too, and on [Pasti](r13324419), from 1987.',
+      'In 2018 came [Detik Waktu](r11716555), an album of Candra’s songs with many other musicians. [Glenn Fredly](a3702042) sang “Kau”, [White Shoes And The Couples Company](a1175876) were on “Indahnya Sepi”, and Erwin directed two songs with an orchestra. For “Dunia Di Batas Senja”, Candra and Fariz were together again. This time the bass player was [Barry Likumahuwa](a3069278), Benny’s son.',
+    ],
+  },
 ];
 
 /** A paragraph as plain text and links, in order. */
