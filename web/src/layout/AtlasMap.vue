@@ -2,24 +2,34 @@
 import { useTemplateRef, watch } from 'vue';
 import { createWhole } from '../map/whole.ts';
 import { open } from '../state/address.ts';
-import { full, pointed, whole } from '../state/atlas.ts';
+import { chosen, full, pointed, whole } from '../state/atlas.ts';
 
 const canvas = useTemplateRef('canvas');
 let map: ReturnType<typeof createWhole> | undefined;
 watch(pointed, (id) => map?.point(id));
+watch(chosen, (act) => map?.choose(act?.[0] ?? 0));
 watch(canvas, (el) => {
   map?.stop();
-  map = el && whole.value ? createWhole(el, whole.value, (id) => open(`#/artist/${id}`)) : undefined;
+  map = el && whole.value ? createWhole(el, whole.value, (id) => open(`#/map/${id}`), chosen.value?.[0]) : undefined;
 });
+const MOVES = [['Move up', '↑', 0, -1], ['Move left', '←', -1, 0], ['Move down', '↓', 0, 1], ['Move right', '→', 1, 0]] as const;
+/** The arrow keys work after a click on the map, and on its buttons. */
+function key(e: KeyboardEvent) {
+  const move = MOVES.find((m) => `Arrow${m[0].slice(5)}`.toLowerCase() === e.key.toLowerCase());
+  if (!move || e.ctrlKey || e.metaKey || e.altKey) return;
+  e.preventDefault();
+  map?.move(move[2], move[3]);
+}
 </script>
 
 <template>
-  <div v-if="!full" class="map">
+  <div v-if="!full" class="map" @keydown="key">
     <template v-if="whole">
-      <canvas ref="canvas" role="img" aria-label="Map of every act. Search above for the same acts as text."></canvas>
-      <div class="tools">
+      <canvas ref="canvas" role="img" tabindex="-1" aria-label="Map of every act. Find an act by name to read where it is and who it is linked to."></canvas>
+      <div class="tools" role="group" aria-label="Move and zoom the map">
         <button aria-label="Zoom out" @click="map?.zoom(1 / 1.8)">−</button>
         <button aria-label="Zoom in" @click="map?.zoom(1.8)">+</button>
+        <button v-for="[name, sign, x, y] in MOVES" :key="name" :aria-label="name" :class="name.slice(5)" @click="map?.move(x, y)">{{ sign }}</button>
       </div>
     </template>
   </div>
@@ -30,7 +40,7 @@ watch(canvas, (el) => {
   position: relative;
   overflow: hidden;
   flex: none;
-  height: max(180px, 42svh);
+  height: max(300px, 42svh);
   background: var(--night);
 }
 
@@ -49,26 +59,56 @@ watch(canvas, (el) => {
   position: absolute;
   right: 12px;
   bottom: 12px;
-  display: flex;
-  gap: 6px;
+  display: grid;
+  grid-template: "out up in" 44px "left down right" 44px / 44px 44px 44px;
+  gap: 4px;
 }
 
 .tools > * {
-  min-width: 48px;
-  min-height: 48px;
   border: 0;
   border-radius: 5px;
-  padding: 0 16px;
+  padding: 0;
+  font-size: 19px;
   background: #fff;
   color: #1c1358;
   font-weight: 800;
   display: grid;
   place-items: center;
-  text-decoration: none;
+}
+
+.tools > :nth-child(2) {
+  grid-area: in;
+}
+
+.tools .up {
+  grid-area: up;
+}
+
+.tools > :active {
+  background: var(--hot);
 }
 
 .map :focus-visible {
   outline-color: #fff;
+}
+
+/* On a phone the buttons are in a row under the map, not on it. */
+@media (max-width: 559.9px) {
+  .map {
+    height: calc(max(300px, 42svh) + 60px);
+  }
+
+  .map canvas {
+    height: calc(100% - 60px);
+  }
+
+  .tools {
+    left: 0;
+    right: 0;
+    bottom: 10px;
+    justify-content: center;
+    grid-template: "out in left up down right" 44px / 44px 44px 44px 44px 44px 44px;
+  }
 }
 
 @media (min-width: 860px) {

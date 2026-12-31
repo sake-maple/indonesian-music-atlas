@@ -65,7 +65,7 @@ Node 22.18+ runs the TypeScript directly, so there is no build step. Use only er
     - [x] 2. Search: the biggest act with exactly that name first, then how well a name fits plus how many records it has (`SEARCH` in `src/api.ts`). Rows show counts, years, whose record it is, and the other spelling that matched. One or two letters only find names that start with them
     - [x] 3. Loading and moving around: no page jump, a loading sign after 300 ms, `TroubleNote.vue` with Try again, own font files in `web/src/fonts/`, the introduction on phones. `state/place.ts` keeps the scroll position and the filter (`kept`) of every page in the browser's history
     - [x] 4. Stories: the opening page's card on every story (`StoryInlay.vue`), with who was in which band under the chart. Pages change only when their data is there (`opened` in `state/atlas.ts`). Every page but the whole map has the full width, and the small map is gone
-    - [ ] 5. Whole map: find any act, and move around without dragging
+    - [x] 5. Whole map: find any act by name, from its own page or by clicking a dot (`#/map/<id>`, `chosen` in `state/atlas.ts`), and see who it is linked to. Buttons and arrow keys move the map. It counts every record an act is on, like search and act pages, where it used to count only the act's own: 51 instead of 178 for Chrisye
     - [ ] 6. Wording and small fixes: roles as sentences and visible on phones, two names for one person, 320 px, contrast
     - [ ] 7. Browser tests with Playwright, about six, on `test/data/`: search, Back with the filter, a route, every story's chart, Try again, no sideways scrolling on a phone. What a page looks like and real Safari stay checks by hand
   - Later: cities. Discogs lacks them, so they need work by hand
