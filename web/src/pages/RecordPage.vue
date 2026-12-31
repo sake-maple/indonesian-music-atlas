@@ -78,42 +78,204 @@ const listening = computed(() => listen(props.release.credits.find((c) => c.kind
 </template>
 
 <style>
-.card{display:grid}
-.spine{display:none}
-.front{padding:18px 16px;background:var(--night);color:#fff}
-.front .year{font:900 40px/1 var(--big);color:#ffb3cf}
-.front h2{font-size:calc(var(--size)*.62);line-height:.9;margin:8px 0 14px}
-.front p{margin:0 0 12px;font-size:17px;overflow-wrap:break-word}
-.front p a{font-weight:700}
-.front .go~.go{background:#fff}
-.front .tags{margin:16px 0}
-.front .tags a:hover{background:#fff;border-color:#fff;color:#1c1358}
-.front :focus-visible{outline-color:#fff}
-.credited{padding:18px 16px 24px;background:var(--card);border-radius:0 0 6px 6px}
-.panel :is(.credited,.tracks) h2{font-size:34px;margin:0 0 10px}
-.credited ul{list-style:none;margin:0 0 24px;padding:0;columns:300px 2;column-gap:32px}
-.credited li{break-inside:avoid;padding:9px 0;border-bottom:2px solid var(--line);overflow-wrap:break-word}
-.credited :is(li>a,li>b){font-size:19px;font-weight:800;text-decoration-thickness:1.5px}
-.credited li .small{display:block}
-.tracks{margin-top:28px;padding:16px 16px 12px;background:var(--card);border-radius:6px}
-.front,.credited{transform-origin:top;animation:unfold .4s ease-out backwards}
-.credited{animation-delay:.18s}
-@keyframes unfold{from{transform:perspective(1400px) rotateX(-88deg)}}
-@media(min-width:860px){
-.card{grid-template-columns:340px minmax(0,1fr)}
-.front{padding:26px 28px}
-.front .year{font-size:60px}
-.front h2{font-size:calc(var(--size)*.8)}
-.front{border-radius:6px 0 0 6px}
-.credited{padding:26px 30px;border-radius:0 0 6px 0}
-.tracks{padding:22px 28px}
-.front,.credited{transform-origin:left;animation-name:unfold-side}
-@keyframes unfold-side{from{transform:perspective(1600px) rotateY(88deg)}}}
-@media(min-width:1180px){
-.card{grid-template-columns:76px 420px minmax(0,1fr);min-height:520px}
-.spine{display:flex;align-items:center;justify-content:space-between;gap:24px;box-sizing:border-box;height:0;min-height:100%;padding:22px 0;writing-mode:vertical-rl;background:var(--hot);color:#1c1358;font-weight:800;border-radius:6px 0 0 6px;white-space:nowrap;overflow:hidden}
-.spine b{font:900 46px/1 var(--big);overflow:hidden;text-overflow:ellipsis}
-.spine span{flex:none;max-width:40%;overflow:hidden;text-overflow:ellipsis}
-.front{border-radius:0}
-.front h2{font-size:var(--size)}}
+.card {
+  display: grid;
+}
+
+.spine {
+  display: none;
+}
+
+.front {
+  padding: 18px 16px;
+  background: var(--night);
+  color: #fff;
+}
+
+.front .year {
+  font: 900 40px/1 var(--big);
+  color: #ffb3cf;
+}
+
+.front h2 {
+  font-size: calc(var(--size) * 0.62);
+  line-height: 0.9;
+  margin: 8px 0 14px;
+}
+
+.front p {
+  margin: 0 0 12px;
+  font-size: 17px;
+  overflow-wrap: break-word;
+}
+
+.front p a {
+  font-weight: 700;
+}
+
+.front .go ~ .go {
+  background: #fff;
+}
+
+.front .tags {
+  margin: 16px 0;
+}
+
+.front .tags a:hover {
+  background: #fff;
+  border-color: #fff;
+  color: #1c1358;
+}
+
+.front :focus-visible {
+  outline-color: #fff;
+}
+
+.credited {
+  padding: 18px 16px 24px;
+  background: var(--card);
+  border-radius: 0 0 6px 6px;
+}
+
+.panel :is(.credited, .tracks) h2 {
+  font-size: 34px;
+  margin: 0 0 10px;
+}
+
+.credited ul {
+  list-style: none;
+  margin: 0 0 24px;
+  padding: 0;
+  columns: 300px 2;
+  column-gap: 32px;
+}
+
+.credited li {
+  break-inside: avoid;
+  padding: 9px 0;
+  border-bottom: 2px solid var(--line);
+  overflow-wrap: break-word;
+}
+
+.credited :is(li > a, li > b) {
+  font-size: 19px;
+  font-weight: 800;
+  text-decoration-thickness: 1.5px;
+}
+
+.credited li .small {
+  display: block;
+}
+
+.tracks {
+  margin-top: 28px;
+  padding: 16px 16px 12px;
+  background: var(--card);
+  border-radius: 6px;
+}
+
+.front,
+.credited {
+  transform-origin: top;
+  animation: unfold 0.4s ease-out backwards;
+}
+
+.credited {
+  animation-delay: 0.18s;
+}
+
+@keyframes unfold {
+  from {
+    transform: perspective(1400px) rotateX(-88deg);
+  }
+}
+
+@media (min-width: 860px) {
+  .card {
+    grid-template-columns: 340px minmax(0, 1fr);
+  }
+
+  .front {
+    padding: 26px 28px;
+  }
+
+  .front .year {
+    font-size: 60px;
+  }
+
+  .front h2 {
+    font-size: calc(var(--size) * 0.8);
+  }
+
+  .front {
+    border-radius: 6px 0 0 6px;
+  }
+
+  .credited {
+    padding: 26px 30px;
+    border-radius: 0 0 6px 0;
+  }
+
+  .tracks {
+    padding: 22px 28px;
+  }
+
+  .front,
+  .credited {
+    transform-origin: left;
+    animation-name: unfold-side;
+  }
+
+  @keyframes unfold-side {
+    from {
+      transform: perspective(1600px) rotateY(88deg);
+    }
+  }
+}
+
+@media (min-width: 1180px) {
+  .card {
+    grid-template-columns: 76px 420px minmax(0, 1fr);
+    min-height: 520px;
+  }
+
+  .spine {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    box-sizing: border-box;
+    height: 0;
+    min-height: 100%;
+    padding: 22px 0;
+    writing-mode: vertical-rl;
+    background: var(--hot);
+    color: #1c1358;
+    font-weight: 800;
+    border-radius: 6px 0 0 6px;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+
+  .spine b {
+    font: 900 46px/1 var(--big);
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .spine span {
+    flex: none;
+    max-width: 40%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .front {
+    border-radius: 0;
+  }
+
+  .front h2 {
+    font-size: var(--size);
+  }
+}
 </style>

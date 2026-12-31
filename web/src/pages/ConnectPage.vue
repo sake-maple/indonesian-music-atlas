@@ -42,29 +42,156 @@ const stops = computed<Step[]>(() => (found.value ? steps.value! : boxes.value.m
 </template>
 
 <style>
-.deck{position:relative;padding:12px 12px 8px;background:var(--night);border-radius:0 0 22px 22px}
-.pick{position:relative;z-index:3;display:grid;gap:8px;padding:8px 12px 12px;border-radius:6px;background:var(--card)}
-.pick label{display:block;padding-bottom:2px;font-size:15px;font-weight:800}
-.pick .from label{padding-right:60px}
-.swap{position:absolute;right:12px;top:calc(50% - 11px);display:grid;place-items:center;width:48px;height:44px;border:0;border-radius:5px;background:var(--night);color:#fff}
-.pick .to{margin-top:14px}
-.swap svg{transform:rotate(90deg);transition:transform .3s var(--spring)}
-.swap:hover svg{transform:rotate(270deg)}
-.total{display:none;font:900 50px/48px var(--big);white-space:nowrap}
-.say{color:#fff}
-.say>:not(.unseen){margin:18px 4px 0;text-align:center}
-.say>p{font-size:19px;text-wrap:balance}
-.check{display:flex;align-items:center;gap:10px;min-height:52px;font-weight:700}
-.check input{flex:none;width:24px;height:24px;margin:0;accent-color:var(--hott)}
-@media(min-width:860px){
-.deck{padding:24px 28px 10px;border-radius:6px 0 26px 26px}
-.pick{grid-template-columns:minmax(0,1fr) 48px minmax(0,1fr) auto;gap:14px;align-items:end;padding:12px 18px 16px}
-.pick .from label{padding-right:0}
-.pick .to{grid-area:1/3;margin:0}
-.swap{position:static;grid-area:1/2;height:48px}
-.swap svg{transform:none}
-.swap:hover svg{transform:rotate(180deg)}
-.total{display:block;min-width:130px;text-align:right}
-.deck .route.short{margin:0 -28px}}
-@media(min-width:1180px){.say>:not(.unseen){position:absolute;left:0;right:0;top:265px;margin:0 auto;max-width:310px}.say>h2+p:not(.unseen){top:310px}}
+.deck {
+  position: relative;
+  padding: 12px 12px 8px;
+  background: var(--night);
+  border-radius: 0 0 22px 22px;
+}
+
+.pick {
+  position: relative;
+  z-index: 3;
+  display: grid;
+  gap: 8px;
+  padding: 8px 12px 12px;
+  border-radius: 6px;
+  background: var(--card);
+}
+
+.pick label {
+  display: block;
+  padding-bottom: 2px;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.pick .from label {
+  padding-right: 60px;
+}
+
+.swap {
+  position: absolute;
+  right: 12px;
+  top: calc(50% - 11px);
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 44px;
+  border: 0;
+  border-radius: 5px;
+  background: var(--night);
+  color: #fff;
+}
+
+.pick .to {
+  margin-top: 14px;
+}
+
+.swap svg {
+  transform: rotate(90deg);
+  transition: transform 0.3s var(--spring);
+}
+
+.swap:hover svg {
+  transform: rotate(270deg);
+}
+
+.total {
+  display: none;
+  font: 900 50px/48px var(--big);
+  white-space: nowrap;
+}
+
+.say {
+  color: #fff;
+}
+
+.say > :not(.unseen) {
+  margin: 18px 4px 0;
+  text-align: center;
+}
+
+.say > p {
+  font-size: 19px;
+  text-wrap: balance;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  font-weight: 700;
+}
+
+.check input {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  accent-color: var(--hott);
+}
+
+@media (min-width: 860px) {
+  .deck {
+    padding: 24px 28px 10px;
+    border-radius: 6px 0 26px 26px;
+  }
+
+  .pick {
+    grid-template-columns: minmax(0, 1fr) 48px minmax(0, 1fr) auto;
+    gap: 14px;
+    align-items: end;
+    padding: 12px 18px 16px;
+  }
+
+  .pick .from label {
+    padding-right: 0;
+  }
+
+  .pick .to {
+    grid-area: 1/3;
+    margin: 0;
+  }
+
+  .swap {
+    position: static;
+    grid-area: 1/2;
+    height: 48px;
+  }
+
+  .swap svg {
+    transform: none;
+  }
+
+  .swap:hover svg {
+    transform: rotate(180deg);
+  }
+
+  .total {
+    display: block;
+    min-width: 130px;
+    text-align: right;
+  }
+
+  .deck .route.short {
+    margin: 0 -28px;
+  }
+}
+
+@media (min-width: 1180px) {
+  .say > :not(.unseen) {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 265px;
+    margin: 0 auto;
+    max-width: 310px;
+  }
+
+  .say > h2 + p:not(.unseen) {
+    top: 310px;
+  }
+}
 </style>

@@ -74,31 +74,184 @@ const listening = computed(() => (props.artist.releases.some((r) => r.credits.so
 </template>
 
 <style>
-.wall h3{font:900 30px/1 var(--big);margin:22px 0 10px}
-.wall .main{--c:var(--hot)}
-.wall .track{--c:#00735c}
-.wall .credit{--c:light-dark(#1c1358,#4a3d9c)}
-.kinds{display:flex;flex-wrap:wrap;gap:6px}
-.kinds button{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 13px;border:2px solid var(--ink);border-radius:5px;background:none;font-size:15px;font-weight:700}
-.kinds i{width:20px;height:14px;border-radius:3px;background:var(--c);outline:1.5px solid var(--card)}
-.kinds :is(button:hover,[aria-pressed=true]){background:var(--ink);color:var(--card)}
-.wall ol{list-style:none;margin:0;padding:0}
-.credited.wall li{position:relative;min-height:64px;padding:0 0 14px 88px;border:0;animation:pop .3s var(--spring) backwards;animation-delay:calc(.3s + var(--i)*14ms)}
-.credited.wall li>a{font-size:17px;line-height:1.25}
+.wall h3 {
+  font: 900 30px/1 var(--big);
+  margin: 22px 0 10px;
+}
+
+.wall .main {
+  --c: var(--hot);
+}
+
+.wall .track {
+  --c: #00735c;
+}
+
+.wall .credit {
+  --c: light-dark(#1c1358, #4a3d9c);
+}
+
+.kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.kinds button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 13px;
+  border: 2px solid var(--ink);
+  border-radius: 5px;
+  background: none;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.kinds i {
+  width: 20px;
+  height: 14px;
+  border-radius: 3px;
+  background: var(--c);
+  outline: 1.5px solid var(--card);
+}
+
+.kinds :is(button:hover, [aria-pressed="true"]) {
+  background: var(--ink);
+  color: var(--card);
+}
+
+.wall ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.credited.wall li {
+  position: relative;
+  min-height: 64px;
+  padding: 0 0 14px 88px;
+  border: 0;
+  animation: pop 0.3s var(--spring) backwards;
+  animation-delay: calc(0.3s + var(--i) * 14ms);
+}
+
+.credited.wall li > a {
+  font-size: 17px;
+  line-height: 1.25;
+}
+
 /* A cassette: the year on its label, and two hubs that turn when you point at it. */
-.wall .tape{position:absolute;left:0;top:0;width:74px;aspect-ratio:1.48;padding-top:5px;border-radius:5px;text-align:center;font:900 19px/20px var(--big);color:#1c1358;background:linear-gradient(#fff,#fff) 50% 13%/84% 40% no-repeat var(--c);transition:transform .22s var(--spring)}
-.wall .tape::before,.wall .tape::after{content:"";position:absolute;left:18%;bottom:10%;width:20%;aspect-ratio:1;border-radius:50%;border:2px solid #0d0830;background:repeating-conic-gradient(#fff 0 30deg,#1c1358 0 60deg);outline:1px solid #ffffff59}
-.wall .tape::after{left:62%}
-.wall a:focus-visible .tape::before,.wall a:focus-visible .tape::after{animation:wind 1.2s linear infinite}
-@media(hover:hover){.wall a:hover .tape{transform:translateY(-6px) rotate(-1.5deg)}.wall a:hover .tape::before,.wall a:hover .tape::after{animation:wind 1.2s linear infinite}}
-@media(min-width:860px){
-.card.act{grid-template-columns:340px minmax(0,1fr);align-items:start}
-.act .front{border-radius:6px 0 0 6px}
-.wall ol{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:20px 16px}
-.credited.wall li{padding:0}
-.wall .tape{position:relative;display:inline-block;width:100%;margin-bottom:8px;padding-top:9%;border-radius:7px;font-size:30px;line-height:1.05}
-.credited.wall li .small{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3;overflow:hidden}
-.wall li>a{display:block}}
-@media(min-width:860px) and (min-height:640px){.act .front{position:sticky;top:0}} /* the name stays beside its records */
-@media(min-width:1180px){.card.act{grid-template-columns:420px minmax(0,1fr)}.act .front{padding-bottom:40px}}
+.wall .tape {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 74px;
+  aspect-ratio: 1.48;
+  padding-top: 5px;
+  border-radius: 5px;
+  text-align: center;
+  font: 900 19px/20px var(--big);
+  color: #1c1358;
+  background: linear-gradient(#fff, #fff) 50% 13%/84% 40% no-repeat var(--c);
+  transition: transform 0.22s var(--spring);
+}
+
+.wall .tape::before,
+.wall .tape::after {
+  content: "";
+  position: absolute;
+  left: 18%;
+  bottom: 10%;
+  width: 20%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 2px solid #0d0830;
+  background: repeating-conic-gradient(#fff 0 30deg, #1c1358 0 60deg);
+  outline: 1px solid #ffffff59;
+}
+
+.wall .tape::after {
+  left: 62%;
+}
+
+.wall a:focus-visible .tape::before,
+.wall a:focus-visible .tape::after {
+  animation: wind 1.2s linear infinite;
+}
+
+@media (hover: hover) {
+  .wall a:hover .tape {
+    transform: translateY(-6px) rotate(-1.5deg);
+  }
+
+  .wall a:hover .tape::before,
+  .wall a:hover .tape::after {
+    animation: wind 1.2s linear infinite;
+  }
+}
+
+@media (min-width: 860px) {
+  .card.act {
+    grid-template-columns: 340px minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .act .front {
+    border-radius: 6px 0 0 6px;
+  }
+
+  .wall ol {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+    gap: 20px 16px;
+  }
+
+  .credited.wall li {
+    padding: 0;
+  }
+
+  .wall .tape {
+    position: relative;
+    display: inline-block;
+    width: 100%;
+    margin-bottom: 8px;
+    padding-top: 9%;
+    border-radius: 7px;
+    font-size: 30px;
+    line-height: 1.05;
+  }
+
+  .credited.wall li .small {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    overflow: hidden;
+  }
+
+  .wall li > a {
+    display: block;
+  }
+}
+
+/* The name stays beside its records. */
+@media (min-width: 860px) and (min-height: 640px) {
+  .act .front {
+    position: sticky;
+    top: 0;
+  }
+}
+
+@media (min-width: 1180px) {
+  .card.act {
+    grid-template-columns: 420px minmax(0, 1fr);
+  }
+
+  .act .front {
+    padding-bottom: 40px;
+  }
+}
 </style>
