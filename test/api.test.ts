@@ -280,7 +280,6 @@ test('opened dots bring their neighbours, with the links between them', async ()
   assert.deepEqual(await open('a1'), [[1, 3], [1], 1, 1]); // Ana, her band member and her record
   assert.deepEqual(await open('a6'), await open('a3')); // a merged profile
   assert.deepEqual(await open('r6'), [[1, 2], [1], 2, 0]); // another version of 1
-  assert.deepEqual(await open('a1,r2'), [[1, 2, 3], [1, 2], 4, 1]);
   const { body } = await get('/map?only=a1,r1'); // a story: only what it names
   assert.deepEqual(
     [body.artists.map((a: any) => a.id), body.albums.map((a: any) => a.id), body.links.length],
@@ -362,6 +361,9 @@ test('search puts the exact name first, then the ones with most records, and tel
     const [record] = (await get('/search?q=lagu%20satu')).body.results;
     assert.deepEqual([record.id, record.records, record.year, record.by], [301, null, 1970, ['Nada']]);
     assert.deepEqual((await get('/search?q=na')).body.results.map((r: any) => r.id).sort(), [201, 202, 203, 204]); // two letters: only the start of a name
+    await db.query(`insert into releases (id, title, formats) select 400 + n, 'Lain ' || n, '{}' from generate_series(1, 20) n;
+      insert into links select 204, id, true from releases where id > 400; insert into albums select id, id, false from releases where id > 400`);
+    assert.equal((await get('/search?q=nada')).body.results[0].id, 204); // far better known by this spelling than the acts with this name
   } finally {
     await db.query(
       'delete from names where id > 200; delete from links where release_id > 300; delete from albums where release_id > 300; delete from credits where release_id > 300; delete from releases where id > 300; delete from artists where id > 200',
@@ -460,8 +462,19 @@ test('bad input is 400 and hidden or unknown IDs are 404', async () => {
     '/map?open=x1',
     '/map?only=x1',
     '/map?open=a1&only=a1',
-    '/map?open=a1,a2,a3,a4,a5,a6',
+    '/map?open=a1,r2',
     '/group?kind=mood',
+    // Another spelling of a good address
+    '/artists/01',
+    '/artists/1.0',
+    '/artists/1e0',
+    '/artists/%31',
+    '/artists/1?&',
+    '/start?=',
+    '/start?&&',
+    '/route?from=1&&to=2',
+    '/route?from=1&to=+2',
+    '/duplicates?skip=00',
   ])
     assert.equal((await get(u)).status, 400, u);
   for (const u of ['/artists/999', '/artists/7', '/artists/8', '/artists/9', '/releases/5', '/route?from=1&to=7'])

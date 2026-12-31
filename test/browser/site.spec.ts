@@ -8,6 +8,7 @@ const errors: string[] = [];
 test.beforeEach(({ page }) => {
   errors.length = 0;
   page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => m.type() === 'error' && /content security policy/i.test(m.text()) && errors.push(m.text()));
 });
 test.afterEach(() => expect(errors, 'errors in the page').toEqual([]));
 

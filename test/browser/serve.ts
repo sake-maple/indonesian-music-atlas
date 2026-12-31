@@ -1,6 +1,6 @@
 // The whole site on test/data, for the browser tests: its own database, the API, and the built pages.
 import { execFileSync } from 'node:child_process';
-import { cpSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import pg from 'pg';
@@ -38,11 +38,17 @@ const db = new pg.Pool({ connectionString: `postgres://localhost/${NAME}` });
 db.on('error', () => {}); // the forced drop below cuts the connections off
 const app = buildApi(db);
 process.env.API_URL = await app.listen({ host: '127.0.0.1', port: 0 });
+const { headers } = JSON.parse(readFileSync(join(root, 'vercel.json'), 'utf8')).headers[0]; // as on the live site
 await build({ root: join(root, 'web'), logLevel: 'warn' });
 await preview({
   root: join(root, 'web'),
   logLevel: 'warn',
-  preview: { port: Number(process.env.PORT), strictPort: true, host: '127.0.0.1' },
+  preview: {
+    port: Number(process.env.PORT),
+    strictPort: true,
+    host: '127.0.0.1',
+    headers: Object.fromEntries(headers.map((h: { key: string; value: string }) => [h.key, h.value])),
+  },
 });
 
 process.removeAllListeners('SIGTERM'); // Vite's own would exit before the database is gone
