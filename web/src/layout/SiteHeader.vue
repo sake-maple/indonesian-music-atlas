@@ -152,8 +152,9 @@ h1 {
 }
 
 @media (min-width: 1320px) {
+  /* The first column is as wide as the title. With "auto", Safari keeps the width from before the font loaded. */
   header {
-    grid-template-columns: auto minmax(0, 1fr) var(--side);
+    grid-template-columns: 430px minmax(0, 1fr) var(--side);
     align-items: end;
   }
 
