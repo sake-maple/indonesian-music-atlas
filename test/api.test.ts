@@ -221,18 +221,6 @@ test('route goes through band members, also when compilations are skipped', asyn
   ]);
 });
 
-test('bands still count while the database is older than the site', async () => {
-  const urls = ['/route?from=1&to=4', '/route?from=6&to=1&skipCompilations=true', '/map?open=a1'];
-  const answers = () => Promise.all(urls.map(async (u) => (await get(u)).body));
-  const now = await answers();
-  await db.query('alter table memberships rename to gone');
-  try {
-    assert.deepEqual(await answers(), now);
-  } finally {
-    await db.query('alter table gone rename to memberships');
-  }
-});
-
 const names = (list: any[]) => list.map((x) => x.name ?? x.title);
 
 test('the whole map has one entry per album, merges aliases and leaves out hidden releases', async () => {

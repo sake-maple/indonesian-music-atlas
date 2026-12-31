@@ -1,5 +1,5 @@
 import Fastify, { type FastifyError, type FastifyServerOptions } from 'fastify';
-import type { Pool, QueryResultRow } from 'pg';
+import type { Pool } from 'pg';
 
 const id = { type: 'integer', minimum: 1, maximum: 2147483647 } as const;
 const idParams = { type: 'object', required: ['id'], properties: { id } } as const;
@@ -105,7 +105,7 @@ from artists a join me using (id) where a.id in (select artist_id from links)`;
 
 const RELEASE = `
 select r.id, r.master_id as "masterId", r.title, r.year, r.released, r.country, r.formats,
-  coalesce(to_jsonb(r)->'songs', '[]') as songs, -- read this way, it also works until the database has the column
+  r.songs,
   (select coalesce(json_agg(distinct g), '[]') from releases v, unnest(v.genres) g where v.id = r.id or v.master_id = r.master_id) as genres,
   (select coalesce(json_agg(distinct s), '[]') from releases v, unnest(v.styles) s where v.id = r.id or v.master_id = r.master_id) as styles,
   (select json_agg(json_build_object('id', case when ${REAL_LABEL} then l.id end, 'name', case when ${REAL_LABEL} then ${LABEL_NAME} else l.name end, 'catalogNumber', rl.catalog_number) order by l.id, rl.catalog_number)
@@ -127,19 +127,6 @@ const CANONICAL = `
 select a.id, a.display_name as name from unnest($1::int[]) with ordinality x(id, n)
 left join artist_aliases al on al.alias_id = x.id join artists a on a.id = coalesce(al.artist_id, x.id)
 where a.id in (select artist_id from links) order by x.n`;
-
-// The site is updated a few minutes before the database, so until memberships from db/prepare.sql is there, this works it out.
-// It can go once the live database has the table.
-const MEMBERSHIPS = `(
-  select distinct b.id as band_id, p.id as member_id from members m
-  left join artist_aliases x on x.alias_id = m.band_id left join artist_aliases y on y.alias_id = m.member_id,
-  lateral (select coalesce(x.artist_id, m.band_id) as id) b, lateral (select coalesce(y.artist_id, m.member_id) as id) p
-  where b.id <> p.id and b.id in (select artist_id from links) and p.id in (select artist_id from links))`;
-const withMemberships = <T extends QueryResultRow>(db: Pool, sql: string, values: unknown[]) =>
-  db.query<T>(sql, values).catch((err) => {
-    if (err.code !== '42P01') throw err; // no such table
-    return db.query<T>(sql.replaceAll('from memberships', `from ${MEMBERSHIPS}`), values);
-  });
 
 // Every link of the artists in $1 and the releases in $2, and the bands and members of those artists.
 // $3: leave out compilations, and say which songs an artist is on, unless one of their credits is for the whole record.
@@ -256,14 +243,14 @@ async function findRoute(
     const reach = (stop: string, way: Way) => {
       if (!near.seen.has(stop)) next.set(stop, [...(next.get(stop) ?? []), way]);
     };
-    const { rows } = await withMemberships<{
+    const { rows } = await db.query<{
       artist: number;
       release: number | null;
       member: number | null;
       verified: boolean;
       main: boolean;
       songs: string | null;
-    }>(db, NEXT, [[...artists], [...releases.keys()], skipCompilations, originals]);
+    }>(NEXT, [[...artists], [...releases.keys()], skipCompilations, originals]);
     for (const { artist, release, member, verified, main, songs } of rows) {
       const stop = `a${artist}`;
       if (!release) {
@@ -455,7 +442,7 @@ export const readMap = async (
   releases: Ids = null,
   neighbours = false,
   aliases = false,
-): Promise<MapRow> => (await withMemberships<MapRow>(db, MAP, [artists, releases, neighbours, aliases])).rows[0]!;
+): Promise<MapRow> => (await db.query<MapRow>(MAP, [artists, releases, neighbours, aliases])).rows[0]!;
 
 async function findNames(db: Pool, short: boolean, values: [string, boolean]) {
   const client = await db.connect();
