@@ -73,7 +73,7 @@ Node 22.18+ runs the TypeScript directly, so there is no build step. Use only er
   - [x] After the follow-up reviews of 31 December 2026, one branch each:
     - [x] 1. Search and cache: a small act no longer beats a far better known one with that spelling ("Dewa 19" and Dewa). One spelling per address, one act or record in `/map?open=`, and a full security policy in `vercel.json`, which the browser tests use too
     - [x] 2. Map and wording: the 36 biggest acts keep their names when zooming in, and a dot that is large enough has its name on it. More roles are in plain words, and the map's search says that only acts are on it. Browser tests for the words of a route, later editions, a wrong address and clicking a dot. Stories count what somebody did under a Discogs alias and say so (`creditedAs`): the 1977 Guruh Gipsy credits Chrisye as Christian Rahadi
-    - [x] 3. Faster Connect: who was in which band is a table, `memberships` in `db/prepare.sql`. A typical route takes about 65 ms instead of 510, and an act's or record's part of the map 15 instead of 70. `withMemberships` in `src/api.ts` works it out the old way until the live database has the table, and can go after that
+    - [x] 3. Faster Connect: who was in which band is a table, `memberships` in `db/prepare.sql`. A typical route takes about 65 ms instead of 510, and an act's or record's part of the map 15 instead of 70.
     - Left alone on purpose: routes through a designer, colours that take turns on the shelves, decade links on long act pages, and cassettes with one artist on each side in "Skip compilations"
   - Later: cities. Discogs lacks them, so they need work by hand
 
