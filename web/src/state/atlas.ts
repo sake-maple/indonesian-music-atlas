@@ -57,6 +57,7 @@ export const title = computed(() => {
     map: chosen.value ? `${chosen.value[1]} on the map` : 'Whole map',
     duplicates: 'Possible duplicates',
     about: 'About',
+    'how-it-was-built': 'How it was built',
     stories: 'Stories',
   };
   return (

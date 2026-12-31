@@ -161,6 +161,32 @@ test('the whole map is drawn, and clicking a dot opens that act', async ({ page 
   await expect(page.getByRole('link', { name: /^Open / })).toBeVisible();
 });
 
+test('"How it was built" is linked where people look for it, and plays back a search', async ({ page }) => {
+  const heading = page.getByRole('heading', { level: 2, name: 'How it was built' });
+  for (const [path, name] of [
+    ['', 'How it was built'],
+    [`#/route/${SORE}/${SARI}`, 'How does this search work?'],
+    ['#/about', 'How it was built'],
+  ] as const) {
+    await page.goto('about:blank');
+    await page.goto(`/${path}`);
+    await page.locator('main').getByRole('link', { name }).first().click();
+    await expect(heading, path || 'opening page').toBeVisible();
+  }
+  await expect(page).toHaveTitle(/How it was built/);
+  // With reduced motion, the search is already done.
+  const told = page.locator('.told'),
+    route = page.locator('.stage polyline');
+  await expect(told).toContainText('Round 5');
+  await expect(route).toHaveCSS('opacity', '1');
+  await page.getByRole('button', { name: 'Start again' }).click();
+  await expect(told).toContainText('nothing read yet');
+  await expect(route).toHaveCSS('opacity', '0');
+  await page.getByRole('button', { name: 'Next round' }).click();
+  await expect(told).toContainText('Round 1');
+  await expect(page.locator('.found:not(.off) circle')).toHaveCount(59);
+});
+
 test('no page scrolls sideways on a phone', async ({ page }) => {
   const pages = [
     '',
@@ -172,6 +198,7 @@ test('no page scrolls sideways on a phone', async ({ page }) => {
     '#/stories',
     `#/story/${stories[0]!.slug}`,
     '#/about',
+    '#/how-it-was-built',
     '#/duplicates',
     '#/map',
     `#/map/${SORE}`,

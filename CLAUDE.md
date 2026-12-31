@@ -76,6 +76,7 @@ Node 22.18+ runs the TypeScript directly, so there is no build step. Use only er
     - [x] 3. Faster Connect: who was in which band is a table, `memberships` in `db/prepare.sql`. A typical route takes about 65 ms instead of 510, and an act's or record's part of the map 15 instead of 70.
     - Left alone on purpose: routes through a designer, colours that take turns on the shelves, decade links on long act pages, and cassettes with one artist on each side in "Skip compilations"
   - [x] Page transitions (`web/src/state/turn.ts`), with the browser's own view transitions, so no library. The cassette, spine, story card or decade label you click on becomes the top of the new page, and Back returns it. A new kind of link with a picture goes in `picture()`. On Back nothing pops in again (`settle`). Older browsers and reduced motion change pages at once
+  - [x] "How it was built" (`#/how-it-was-built`, `BuiltPage.vue`): the engineering stories, for people who may hire the owner. `RouteSearch.vue` plays back one real search, written down in `web/src/map/rounds.ts`. Its numbers are from December 2026 on purpose, and the page says so, so it needs no monthly update. Linked from the footer, About and under a route, not from the tabs, which are for music
   - Later: cities. Discogs lacks them, so they need work by hand
 
 ## Front end

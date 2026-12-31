@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { chart } from '../web/src/map/chart.ts';
+import { dots, placer, ROUNDS } from '../web/src/map/rounds.ts';
 import { square } from '../web/src/map/whole.ts';
 import { shelf } from '../web/src/map/shelf.ts';
 import { buildGraph } from '../web/src/map/graph.ts';
@@ -335,4 +336,18 @@ test('linked acts stand close together on the shelf, and the rest at the end', (
   );
   assert.ok(Math.abs(tapes.at(-1)!.at + tapes.at(-1)!.size / 2 - total) < 1e-9);
   assert.deepEqual(shelf(acts.slice(1, 2), graph.edges).arcs, []);
+});
+
+test('the search that is played back has a dot for everything it found, inside the picture', () => {
+  for (const [width, height, wide] of [
+    [268, 600, false],
+    [1256, 400, true],
+  ] as const) {
+    const found = dots(placer(width, height, wide));
+    assert.deepEqual(
+      found.map((f) => f.length),
+      ROUNDS.map((r) => r.people + r.records),
+    );
+    assert.ok(found.flat().every(({ x, y }) => x > 0 && x < width && y > 0 && y < height));
+  }
 });
