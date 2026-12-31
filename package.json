@@ -21,6 +21,7 @@
     "web": "vite web",
     "web:build": "vite build web",
     "test": "node --test 'test/*.test.ts'",
+    "test:browser": "playwright test -c test/browser",
     "typecheck": "node -e \"require('vue-tsc').run(require.resolve('typescript-for-vue/lib/tsc'))\"",
     "bench": "node test/bench.ts"
   },
@@ -31,6 +32,7 @@
     "saxes": "^6.0.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@types/d3-force": "^3.0.10",
     "@types/d3-selection": "^3.0.14",
     "@types/d3-transition": "^3.0.9",

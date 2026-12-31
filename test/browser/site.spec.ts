@@ -1,0 +1,91 @@
+// What a visitor does, in a real browser, on test/data. How a page looks, and Safari, are checked by hand.
+import { expect, test } from '@playwright/test';
+import { keys, stories } from '../../web/src/lib/stories.ts';
+
+const SORE = 3609750, SARI = 1175876; // Sari: White Shoes And The Couples Company
+const errors: string[] = [];
+test.beforeEach(({ page }) => {
+  errors.length = 0;
+  page.on('pageerror', (e) => errors.push(e.message));
+});
+test.afterEach(() => expect(errors, 'errors in the page').toEqual([]));
+
+test('search finds an act despite a typing mistake, and Enter works before the results are there', async ({ page }) => {
+  await page.goto('/');
+  const box = page.getByPlaceholder('Find a band, record or person');
+  await box.fill('chrisey');
+  await expect(page.getByRole('option').first()).toContainText('Chrisye');
+  await box.press('Enter');
+  await expect(page.getByRole('heading', { level: 2, name: 'Chrisye' })).toBeVisible();
+  await expect(page).toHaveTitle(/Chrisye/);
+  await box.fill('Sore');
+  await box.press('Enter');
+  await expect(page.getByRole('heading', { level: 2, name: 'Sore' })).toBeVisible();
+});
+
+test('Back returns to the same place, with the filter still on', async ({ page }) => {
+  await page.goto(`/#/artist/${SORE}`);
+  const filter = page.getByRole('group', { name: 'Show only' }).getByRole('button').first();
+  await filter.click();
+  const total = await page.getByRole('heading', { name: /of \d+ records/ }).innerText();
+  const last = page.locator('.wall li a').last();
+  await last.scrollIntoViewIfNeeded();
+  const place = await page.evaluate(() => scrollY);
+  expect(place).toBeGreaterThan(0);
+  await last.click();
+  await expect(page.getByRole('heading', { name: /^On this/ })).toBeVisible();
+  await page.goBack();
+  await expect(filter).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('heading', { name: total })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeCloseTo(place, -1);
+});
+
+test('Connect finds a route between two acts', async ({ page }) => {
+  await page.goto('/#/route');
+  for (const [label, name] of [['From', 'Sore'], ['To', 'White Shoes And The Couples Company']] as const) {
+    await page.getByLabel(label, { exact: true }).fill(name);
+    await page.getByRole('option', { name }).first().click();
+    await expect(page.getByLabel(label, { exact: true })).toHaveValue(name); // both boxes are cleared until the address has changed
+  }
+  await expect(page).toHaveURL(new RegExp(`#/route/${SORE}/${SARI}`));
+  const stops = page.locator('.route .stop');
+  await expect(stops.first()).toHaveText('Sore');
+  await expect(stops.last()).toHaveText('White Shoes And The Couples Company');
+  await expect(page.locator('.route .how').first()).not.toBeEmpty();
+});
+
+for (const story of stories) {
+  test(`the story "${story.title}" has every record and name it links to`, async ({ page }) => {
+    await page.goto(`/#/story/${story.slug}`);
+    await expect(page.getByRole('heading', { level: 2, name: story.title })).toBeVisible();
+    const missing = 'Not in test/data? Run: node test/browser/story-data.ts';
+    for (const key of keys(story)) await expect(page.locator(`.tale .cover a[href="#/${key[0] === 'r' ? 'release' : 'artist'}/${key.slice(1)}"]`).first(), `${key}. ${missing}`).toBeVisible();
+    await expect(page.locator('.chart thead th')).toHaveCount(keys(story).filter((k) => k[0] === 'r').length);
+    for (const row of await page.locator('.chart tbody tr').all()) await expect(row.locator('td i')).not.toHaveCount(0);
+  });
+}
+
+test('a page that fails to load says so, and Try again loads it', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { level: 2 }).first()).toBeVisible();
+  await page.route(`**/api/artists/${SORE}`, (route) => route.abort());
+  await page.goto(`/#/artist/${SORE}`);
+  await expect(page.getByRole('alert')).toContainText("This side won't play");
+  await page.unroute(`**/api/artists/${SORE}`);
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByRole('heading', { level: 2, name: 'Sore' })).toBeVisible();
+});
+
+test('no page scrolls sideways on a phone', async ({ page }) => {
+  const pages = ['', `#/artist/${SORE}`, '#/release/17374660', `#/route/${SORE}/${SARI}`, '#/era/1970', '#/genre/Jazz', '#/stories', `#/story/${stories[0]!.slug}`, '#/about', '#/duplicates', '#/map', `#/map/${SORE}`];
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    for (const path of pages) {
+      await page.goto('about:blank');
+      await page.goto(`/${path}`);
+      await expect(page.locator('main h2').first()).toBeVisible();
+      await expect(page.locator('main'), path).toHaveAttribute('aria-busy', 'false');
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${path || 'opening page'} at ${width} px`).toBeLessThanOrEqual(0);
+    }
+  }
+});
