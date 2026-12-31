@@ -42,6 +42,28 @@ test('Back returns to the same place, with the filter still on', async ({ page }
   await expect.poll(() => page.evaluate(() => scrollY)).toBeCloseTo(place, -1);
 });
 
+test('a cassette turns into its record page, and Back into the cassette again', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.addInitScript(() => {
+    const start = document.startViewTransition.bind(document);
+    (window as any).turns = [];
+    document.startViewTransition = ((change: () => Promise<void>) => {
+      const turn = start(change);
+      const card = () =>
+        [...document.querySelectorAll<HTMLElement>('main *')].find((el) => el.style.viewTransitionName === 'card');
+      void turn.updateCallbackDone.then(() => (window as any).turns.push(card()?.className));
+      return turn;
+    }) as typeof document.startViewTransition;
+  });
+  const turns = () => page.evaluate(() => (window as any).turns);
+  await page.goto(`/#/artist/${SORE}`);
+  await page.locator('.wall li a').first().click();
+  await expect.poll(turns).toEqual(['front']);
+  await expect(page.locator('main [style*="view-transition-name"]')).toHaveCount(0); // nothing left behind
+  await page.goBack();
+  await expect.poll(turns).toEqual(['front', 'tape']);
+});
+
 test('Connect finds a route between two acts', async ({ page }) => {
   await page.goto('/#/route');
   for (const [label, name] of [

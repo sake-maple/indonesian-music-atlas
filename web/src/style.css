@@ -432,6 +432,80 @@ a.name {
   }
 }
 
+/* From page to page, see state/turn.ts. The header stays still, what you clicked on becomes the new page, and the rest fades. */
+header:has(.brand) {
+  view-transition-name: top;
+}
+
+::view-transition {
+  pointer-events: none; /* a click goes to the new page */
+  background: var(--ground);
+}
+
+::view-transition-group(top),
+::view-transition-new(top) {
+  animation: none;
+  background: var(--ground); /* or the old page shines through */
+}
+
+::view-transition-old(top) {
+  display: none;
+}
+
+::view-transition-old(root) {
+  animation: page-out 0.12s ease-in both;
+}
+
+::view-transition-new(root) {
+  animation: page-in 0.3s 0.06s cubic-bezier(0.2, 0.8, 0.3, 1) both;
+}
+
+.back::view-transition-new(root) {
+  --push: -22px;
+}
+
+::view-transition-group(card) {
+  animation-duration: 0.38s;
+  animation-timing-function: cubic-bezier(0.25, 1, 0.35, 1);
+}
+
+::view-transition-old(card),
+::view-transition-new(card) {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 0 0;
+  overflow: clip;
+}
+
+/* The old picture goes when the new one covers it, so the card is never see-through. The browser's own fade would add up their colours. */
+::view-transition-old(card) {
+  animation: page-out 0.12s 0.12s both;
+}
+
+::view-transition-new(card) {
+  animation: card-in 0.16s both;
+}
+
+@keyframes page-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes card-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateX(var(--push, 22px));
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

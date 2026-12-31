@@ -140,12 +140,18 @@ async function read(address: typeof at.value): Promise<Data> {
 
 const reason = (e: unknown) => (e instanceof Error ? e.message : String(e));
 let latest = 0;
-/** Opens the page in the address. False if a newer click has already replaced it, or the site can't start. */
-export async function load(): Promise<boolean> {
+/** Shows Connect while it looks for a route. False if it isn't any more. */
+export function search(): boolean {
+  if (searching.value) opened.value = at.value;
+  return searching.value;
+}
+/** Reads the page in the address. Returns what puts it on the screen, or nothing if a newer click has already replaced it or the site can't start. */
+export async function load(): Promise<(() => boolean) | undefined> {
   const mine = ++latest,
-    { page, id, to: end } = at.value;
+    address = at.value,
+    { page, id, to: end } = address;
   searching.value = page === 'route' && !!id && !!end && id !== end;
-  if (!graph.value || page === 'route') opened.value = at.value; // the first page has no old one, and Connect shows that it is searching
+  if (!graph.value || (page === 'route' && opened.value.page === page)) opened.value = address; // the first page has no old one, and Connect stays
   const slow = setTimeout(() => {
     loading.value = !!graph.value && !searching.value;
   }, 300); // a quick page needs no sign
@@ -159,7 +165,7 @@ export async function load(): Promise<boolean> {
     error = '',
     openingData: MapData;
   try {
-    next = await read(at.value);
+    next = await read(address);
   } catch (e) {
     error = reason(e);
   }
@@ -169,20 +175,22 @@ export async function load(): Promise<boolean> {
   } catch (e) {
     done();
     if (mine === latest) failed.value = reason(e);
-    return false;
+    return undefined;
   }
   done();
-  if (mine !== latest) return false;
-  openerGraph.value ??= buildGraph(openingData);
-  graph.value = next.map ? buildGraph(next.map) : openerGraph.value;
-  steps.value = next.steps;
-  artist.value = next.artist;
-  release.value = next.release;
-  pairs.value = next.pairs;
-  group.value = next.group;
-  problem.value = error;
-  searching.value = false;
-  opened.value = at.value;
-  pointed.value = 0;
-  return true;
+  return () => {
+    if (mine !== latest) return false;
+    openerGraph.value ??= buildGraph(openingData);
+    graph.value = next.map ? buildGraph(next.map) : openerGraph.value;
+    steps.value = next.steps;
+    artist.value = next.artist;
+    release.value = next.release;
+    pairs.value = next.pairs;
+    group.value = next.group;
+    problem.value = error;
+    searching.value = false;
+    opened.value = address;
+    pointed.value = 0;
+    return true;
+  };
 }
