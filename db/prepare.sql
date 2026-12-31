@@ -14,6 +14,15 @@ alter table prepared rename to albums;
 alter table albums add primary key (release_id);
 create index on albums (album_id);
 
+-- Who is or was in which band, when both are in links, with duplicate profiles merged.
+create table memberships as
+select distinct b.id as band_id, p.id as member_id from members m
+left join artist_aliases x on x.alias_id = m.band_id left join artist_aliases y on y.alias_id = m.member_id,
+lateral (select coalesce(x.artist_id, m.band_id) as id) b, lateral (select coalesce(y.artist_id, m.member_id) as id) p
+where b.id <> p.id and b.id in (select artist_id from links) and p.id in (select artist_id from links);
+alter table memberships add primary key (band_id, member_id);
+create index on memberships (member_id);
+
 -- Every name and spelling of everyone in links, for search.
 create table names as
 select distinct coalesce(al.artist_id, c.artist_id) as id, n.name

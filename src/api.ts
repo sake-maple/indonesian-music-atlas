@@ -1,5 +1,5 @@
 import Fastify, { type FastifyError, type FastifyServerOptions } from 'fastify';
-import type { Pool } from 'pg';
+import type { Pool, QueryResultRow } from 'pg';
 
 const id = { type: 'integer', minimum: 1, maximum: 2147483647 } as const;
 const idParams = { type: 'object', required: ['id'], properties: { id } } as const;
@@ -128,12 +128,18 @@ select a.id, a.display_name as name from unnest($1::int[]) with ordinality x(id,
 left join artist_aliases al on al.alias_id = x.id join artists a on a.id = coalesce(al.artist_id, x.id)
 where a.id in (select artist_id from links) order by x.n`;
 
-/** Bands and members that are both on the map, with duplicate profiles merged. `shown` holds the artists in links. */
-const memberships = (shown: string) => `
-select distinct b.id as "bandId", p.id as "memberId" from members m
-left join artist_aliases x on x.alias_id = m.band_id left join artist_aliases y on y.alias_id = m.member_id,
-lateral (select coalesce(x.artist_id, m.band_id) as id) b, lateral (select coalesce(y.artist_id, m.member_id) as id) p
-where b.id <> p.id and b.id in (select artist_id from ${shown}) and p.id in (select artist_id from ${shown})`;
+// The site is updated a few minutes before the database, so until memberships from db/prepare.sql is there, this works it out.
+// It can go once the live database has the table.
+const MEMBERSHIPS = `(
+  select distinct b.id as band_id, p.id as member_id from members m
+  left join artist_aliases x on x.alias_id = m.band_id left join artist_aliases y on y.alias_id = m.member_id,
+  lateral (select coalesce(x.artist_id, m.band_id) as id) b, lateral (select coalesce(y.artist_id, m.member_id) as id) p
+  where b.id <> p.id and b.id in (select artist_id from links) and p.id in (select artist_id from links))`;
+const withMemberships = <T extends QueryResultRow>(db: Pool, sql: string, values: unknown[]) =>
+  db.query<T>(sql, values).catch((err) => {
+    if (err.code !== '42P01') throw err; // no such table
+    return db.query<T>(sql.replaceAll('from memberships', `from ${MEMBERSHIPS}`), values);
+  });
 
 // Every link of the artists in $1 and the releases in $2, and the bands and members of those artists.
 // $3: leave out compilations, and say which songs an artist is on, unless one of their credits is for the whole record.
@@ -147,7 +153,9 @@ from links l join albums al using (release_id) cross join lateral (
   from credits c left join artist_aliases x on x.alias_id = c.artist_id where c.release_id = l.release_id and coalesce(x.artist_id, c.artist_id) = l.artist_id) c
 where (l.artist_id = any($1::int[]) or l.release_id = any($2::int[])) and not ($3 and al.compilation) and ${ORIGINAL}
 union all
-select e.a, null, e.b, true, false, null from (${memberships('links')}) m, lateral (values (m."bandId", m."memberId"), (m."memberId", m."bandId")) e(a, b) where e.a = any($1)`;
+select m.band_id, null, m.member_id, true, false, null from memberships m where m.band_id = any($1)
+union all
+select m.member_id, null, m.band_id, true, false, null from memberships m where m.member_id = any($1)`;
 
 const STEPS = `
 select case when n.id > 0 then 'artist' else 'release' end as type, abs(n.id) as id, coalesce(a.display_name, r.title) as name, r.year
@@ -248,14 +256,14 @@ async function findRoute(
     const reach = (stop: string, way: Way) => {
       if (!near.seen.has(stop)) next.set(stop, [...(next.get(stop) ?? []), way]);
     };
-    const { rows } = await db.query<{
+    const { rows } = await withMemberships<{
       artist: number;
       release: number | null;
       member: number | null;
       verified: boolean;
       main: boolean;
       songs: string | null;
-    }>(NEXT, [[...artists], [...releases.keys()], skipCompilations, originals]);
+    }>(db, NEXT, [[...artists], [...releases.keys()], skipCompilations, originals]);
     for (const { artist, release, member, verified, main, songs } of rows) {
       const stop = `a${artist}`;
       if (!release) {
@@ -306,7 +314,8 @@ select (select count(*)::int from found) as total, coalesce(json_agg(json_build_
 // edition: the year of the first version that credits the artist, when the album is older than that.
 // The kind and number of links of an artist count the whole atlas, not just this part.
 const MAP = `
-with member as materialized (${memberships('links')}
+with member as materialized (
+  select m.band_id as "bandId", m.member_id as "memberId" from memberships m
 ), open_artists as materialized (
   select distinct coalesce(x.artist_id, o.id) as id from unnest($1::int[]) o(id) left join artist_aliases x on x.alias_id = o.id
 ), open_albums as materialized (
@@ -446,7 +455,7 @@ export const readMap = async (
   releases: Ids = null,
   neighbours = false,
   aliases = false,
-): Promise<MapRow> => (await db.query(MAP, [artists, releases, neighbours, aliases])).rows[0];
+): Promise<MapRow> => (await withMemberships<MapRow>(db, MAP, [artists, releases, neighbours, aliases])).rows[0]!;
 
 async function findNames(db: Pool, short: boolean, values: [string, boolean]) {
   const client = await db.connect();
