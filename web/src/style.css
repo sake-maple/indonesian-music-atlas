@@ -172,6 +172,69 @@ h2 ~ h2,
   }
 }
 
+/* The heading of such a page, with a few words beside it. */
+.opening {
+  display: grid;
+  gap: 6px;
+  padding-top: 16px;
+  border-top: 6px solid var(--night);
+}
+
+.panel .opening h2 {
+  margin: 0;
+  font-size: 64px;
+  line-height: 0.92;
+}
+
+.opening p {
+  margin: 0;
+  text-wrap: pretty;
+}
+
+/* A white sheet for longer text. */
+.leaf {
+  margin-top: 20px;
+  padding: 18px 16px;
+  border-radius: 6px;
+  background: var(--card);
+}
+
+.leaf h2 {
+  font-size: 30px;
+}
+
+.leaf section > :first-child {
+  margin-top: 0;
+}
+
+@media (min-width: 860px) {
+  .opening {
+    grid-template-columns: auto minmax(0, 62ch);
+    justify-content: space-between;
+    align-items: end;
+    gap: 40px;
+    padding-top: 26px;
+  }
+
+  .panel .opening h2 {
+    font-size: 112px;
+  }
+
+  .opening p {
+    font-size: 18px;
+  }
+
+  .leaf {
+    padding: 28px;
+  }
+
+  .leaf:has(section) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 48px;
+  }
+}
+
 /* ---------- Text ---------- */
 
 .rows a,
@@ -195,11 +258,6 @@ a.name {
   font-weight: 700;
   color: var(--hott);
   white-space: nowrap;
-}
-
-.about h2:not(:first-child),
-.story h2:not(:first-child) {
-  margin-top: 24px;
 }
 
 /* Only for screen readers. */
@@ -319,23 +377,33 @@ a.name {
 /* ---------- The three colours of a row of cassettes: --c is the cassette, --t the text on it ---------- */
 
 .shelf a,
+.tales li,
 .chart thead th {
   --c: light-dark(#1c1358, #4a3d9c);
   --t: #fff;
 }
 
 .shelf a:nth-child(3n + 2),
+.tales li:nth-child(3n + 2),
 .chart thead th:nth-of-type(3n + 2) {
   --c: #00735c;
 }
 
 .shelf a:nth-child(3n),
+.tales li:nth-child(3n),
 .chart thead th:nth-of-type(3n) {
   --c: var(--hot);
   --t: #1c1358;
 }
 
 /* ---------- Motion ---------- */
+
+/* Reels that turn. */
+@keyframes wind {
+  to {
+    transform: rotate(360deg);
+  }
+}
 
 /* Tape that is drawn, on a route and between editions. */
 @keyframes down {

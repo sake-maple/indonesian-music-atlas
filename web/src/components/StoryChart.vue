@@ -4,6 +4,7 @@ import { linkRoles } from '../lib/credits.ts';
 import { chart } from '../map/chart.ts';
 import type { Graph } from '../map/graph.ts';
 import { link } from '../state/address.ts';
+import NameLinks from './NameLinks.vue';
 
 const props = defineProps<{ graph: Graph }>();
 const lines = computed(() => chart(props.graph));
@@ -32,6 +33,17 @@ const lines = computed(() => chart(props.graph));
       </tr>
     </tbody>
   </table>
+  <p v-if="graph.edges.some((e) => e.link?.edition)" class="under">An orange year is the first edition on Discogs that credits them.</p>
+  <template v-if="lines.bands.length">
+    <h3>Who was in which band</h3>
+    <dl class="bands">
+      <div v-for="{ band, members } in lines.bands" :key="band.key">
+        <dt><a :href="link(band)">{{ band.name }}</a></dt>
+        <dd><NameLinks :list="members" /></dd>
+      </div>
+    </dl>
+    <p class="under">Only the people in this story. Discogs doesn't say when they were members.</p>
+  </template>
 </template>
 
 <style>
@@ -177,6 +189,47 @@ const lines = computed(() => chart(props.graph));
   line-height: 1.2;
 }
 
+.under {
+  margin: 10px 0 0;
+  font-size: 14px;
+  color: var(--soft);
+}
+
+.sheet h3 {
+  margin: 26px 0 6px;
+  font: 900 28px/0.95 var(--big);
+}
+
+/* The same two columns as the chart: a name, then its line. */
+.bands {
+  margin: 0;
+}
+
+.bands > div {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  padding: 9px 0;
+  border-top: 1px solid var(--line);
+}
+
+.bands dt {
+  padding-right: 10px;
+  font-weight: 700;
+}
+
+.bands dt a {
+  text-decoration: none;
+}
+
+.bands dt a:hover {
+  text-decoration: underline;
+}
+
+.bands dd {
+  margin: 0;
+  padding-left: 14px;
+}
+
 @keyframes pop {
   from {
     transform: scale(0);
@@ -262,6 +315,10 @@ const lines = computed(() => chart(props.graph));
 
   .chart i {
     margin: 0 auto;
+  }
+
+  .bands > div {
+    grid-template-columns: 112px minmax(0, 1fr);
   }
 
   .chart td.left::before {

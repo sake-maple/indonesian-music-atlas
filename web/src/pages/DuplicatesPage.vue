@@ -25,9 +25,11 @@ onUnmounted(() => clearTimeout(timer));
 </script>
 
 <template>
-  <section>
+  <header class="opening">
     <h2>Possible duplicates</h2>
     <p>These profiles may be the same person, or just have similar names. The atlas keeps them apart until someone confirms it. If you know, suggest the fix on Discogs, and it will show here after a later monthly update.</p>
+  </header>
+  <section class="leaf twins">
     <label>Find a name in this list<input v-model="name" type="search" autocomplete="off" maxlength="100"></label>
     <p class="small" role="status">{{ trouble || (list.total ? `${count(list.total, 'pair')}. Profiles on the same record come first.` : name.trim() ? 'No pair with that name.' : 'None right now.') }}</p>
     <ul class="rows">
@@ -39,3 +41,16 @@ onUnmounted(() => clearTimeout(timer));
     <button v-if="list.pairs.length < list.total" class="go alt" @click="more(list)">Show more ({{ list.pairs.length }} of {{ list.total }})</button>
   </section>
 </template>
+
+<style>
+.twins label {
+  display: block;
+  max-width: 480px;
+}
+
+.twins .rows {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr));
+  column-gap: 32px;
+}
+</style>

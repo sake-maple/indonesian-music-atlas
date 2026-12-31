@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { nextTick, onMounted, useTemplateRef, watch } from 'vue';
 import AtlasMap from './layout/AtlasMap.vue';
-import MapKey from './layout/MapKey.vue';
 import SiteFooter from './layout/SiteFooter.vue';
 import SiteHeader from './layout/SiteHeader.vue';
 import AboutPage from './pages/AboutPage.vue';
@@ -14,9 +13,9 @@ import HomePage from './pages/HomePage.vue';
 import MapPage from './pages/MapPage.vue';
 import RecordPage from './pages/RecordPage.vue';
 import StoriesPage from './pages/StoriesPage.vue';
-import { at, connecting, telling } from './state/address.ts';
+import { at } from './state/address.ts';
 import { arrive, leave, saveOnExit } from './state/place.ts';
-import { artist, failed, full, graph, group, load, loading, pairs, problem, release, start, title, tries, whole } from './state/atlas.ts';
+import { artist, failed, full, graph, group, load, loading, opened, pairs, problem, release, start, story, title, tries, whole } from './state/atlas.ts';
 
 const panel = useTemplateRef('panel');
 let before = ''; // the page that was open
@@ -34,7 +33,7 @@ async function go() {
   await nextTick();
   if (!stay) { panel.value?.scrollTo(0, place?.panel ?? 0); scrollTo(0, place?.page ?? 0); }
   if (arriving || ![document.body, panel.value].includes(document.activeElement as HTMLElement)) return;
-  const heading = ['', 'explore', 'map', 'stories'].includes(page) ? null : panel.value?.querySelector('h2');
+  const heading = ['', 'explore', 'map'].includes(page) ? null : panel.value?.querySelector('h2');
   if (heading) heading.tabIndex = -1;
   (heading ?? panel.value)?.focus({ preventScroll: true });
 }
@@ -46,21 +45,20 @@ saveOnExit(() => panel.value);
 <template>
   <SiteHeader />
   <AtlasMap />
-  <MapKey v-if="graph && !full && at.page !== 'map'" :graph="graph" />
 
   <main ref="panel" class="panel" :class="{ full: full }" tabindex="-1" :aria-busy="loading">
     <TroubleNote v-if="failed && !graph" :text="failed" />
     <p v-else-if="!graph || !start">Loading the atlas…</p>
-    <ConnectPage v-else-if="connecting" />
-    <StoriesPage v-else-if="telling" />
-    <AboutPage v-else-if="at.page === 'about'" />
+    <ConnectPage v-else-if="opened.page === 'route'" />
     <template v-else>
       <TroubleNote v-if="problem" :text="problem" />
       <ArtistPage v-else-if="artist" :artist="artist" />
       <RecordPage v-else-if="release" :release="release" />
       <DuplicatesPage v-else-if="pairs" :pairs="pairs" />
       <GroupPage v-else-if="group" :group="group" />
-      <MapPage v-else-if="at.page === 'map' && whole" :whole="whole" />
+      <StoriesPage v-else-if="story || opened.page === 'stories'" />
+      <AboutPage v-else-if="opened.page === 'about'" />
+      <MapPage v-else-if="opened.page === 'map' && whole" :whole="whole" />
       <HomePage v-else />
     </template>
     <SiteFooter />

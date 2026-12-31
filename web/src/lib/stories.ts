@@ -1,6 +1,6 @@
 // Stories written by hand. A link is [text](a<artist ID>) or [text](r<release ID>), with Discogs' IDs,
-// and the map shows exactly what a story links to. A name that leaves the atlas stays as plain text.
-// The first story is the chart on the opening page, which has room for about 5 to 8 records.
+// and its chart shows exactly what it links to. A name that leaves the atlas stays as plain text.
+// A chart has room for about 5 to 8 records. The first story is also on the opening page.
 export interface Story { slug: string; title: string; summary: string; text: string[] }
 
 export const stories: Story[] = [
@@ -40,5 +40,5 @@ export const parts = (text: string) => text.split(/(\[[^\]]+\]\([ar]\d+\))/).fil
   const [, words, type, id] = part.match(/^\[(.+)\]\(([ar])(\d+)\)$/) ?? [];
   return { text: words ?? part, type: type === 'r' ? 'release' : 'artist', id: Number(id ?? 0) };
 });
-/** What the map shows, such as a1797393 and r38574258. */
+/** What the chart shows, such as a1797393 and r38574258. */
 export const keys = (story: Story) => [...new Set(story.text.flatMap(parts).filter((p) => p.id).map((p) => `${p.type[0]}${p.id}`))];

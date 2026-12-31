@@ -1,7 +1,6 @@
 // How the site turns one part of the atlas into dots and lines.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { layOut, type Dot } from '../web/src/map/map.ts';
 import { chart } from '../web/src/map/chart.ts';
 import { square } from '../web/src/map/whole.ts';
 import { shelf } from '../web/src/map/shelf.ts';
@@ -10,7 +9,7 @@ import type { Credit } from '../web/src/lib/api.ts';
 import { editions, hop, listen, medium, part, songs } from '../web/src/lib/credits.ts';
 import { keys, parts, stories } from '../web/src/lib/stories.ts';
 
-test('dots and lines keep what the server knows about the whole atlas', () => {
+test('a part of the atlas becomes nodes and links', () => {
   const g = buildGraph({
     albums: [{ id: 1, title: 'Satu', year: 1989, versions: [1, 6] }],
     artists: [{ id: 1, name: 'Ana', type: 'band', links: 2 }, { id: 3, name: 'Citra', type: 'person', links: 3 }, { id: 5, name: 'Eko', type: 'person', links: 1 }],
@@ -19,7 +18,7 @@ test('dots and lines keep what the server knows about the whole atlas', () => {
   });
   assert.equal(g.albumOf.get(6), 1);
   assert.deepEqual([...g.edgeByKey.keys()], ['a1-r1', 'a3-a1']);
-  assert.deepEqual(g.nodes.map((n) => [n.key, n.degree, n.minor]), [['r1', 1, false], ['a1', 2, false], ['a3', 3, false], ['a5', 1, true]]);
+  assert.deepEqual(g.nodes.map((n) => [n.key, n.links.length]), [['r1', 1], ['a1', 2], ['a3', 1], ['a5', 0]]);
 });
 
 test('listening searches use the first song or language of a title', () => {
@@ -31,30 +30,13 @@ test('listening searches use the first song or language of a title', () => {
   assert.match(listen('R&B? #1')[1]!.url, /R%26B%3F%20%231$/);
 });
 
-test('every story reads as text with links, and fits on one map', () => {
+test('every story reads as text with links, and fits in one chart', () => {
   assert.deepEqual(parts('By [Sore](a3609750) in [2005](r5224981).').map((p) => [p.text, p.type, p.id]), [['By ', 'artist', 0], ['Sore', 'artist', 3609750], [' in ', 'artist', 0], ['2005', 'release', 5224981], ['.', 'artist', 0]]);
   assert.equal(new Set(stories.map((s) => s.slug)).size, stories.length);
   for (const s of stories) {
     assert.ok(keys(s).length > 1 && keys(s).length <= 30, s.slug);
     assert.doesNotMatch(s.text.flatMap(parts).map((p) => p.text).join(''), /[[\]]|\]\(/, s.slug); // a mistyped link
   }
-});
-
-test('no dot sits on a line between two others, and fixed dots stay put', () => {
-  // Two records that share three people, each record with four more of its own.
-  const dot = (r: number) => ({ r, n: { minor: false } }) as Dot;
-  const records = [dot(24), dot(24)], shared = [dot(13), dot(13), dot(13)], own = records.map(() => [dot(13), dot(13), dot(7), dot(7)]);
-  const dots = [...records, ...shared, ...own.flat()];
-  const lines = records.flatMap((r, i) => [...shared, ...own[i]!].map((d): [Dot, Dot] => [d, r]));
-  const covered = () => lines.flatMap(([a, b]) => dots.filter((d) => {
-    const dx = b.x - a.x, dy = b.y - a.y, t = ((d.x - a.x) * dx + (d.y - a.y) * dy) / (dx * dx + dy * dy);
-    return d !== a && d !== b && t > 0 && t < 1 && Math.hypot(d.x - a.x - t * dx, d.y - a.y - t * dy) < d.r;
-  }));
-  // Start with a person right on a line, where the forces alone would leave it.
-  records[0]!.fx = -200; records[1]!.fx = 200; shared[0]!.fx = 0; for (const d of [...records, shared[0]!]) d.fy = 0;
-  layOut(dots, lines, true);
-  assert.equal(covered().length, 0);
-  assert.deepEqual([records[0]!.x, records[1]!.x, shared[0]!.x, shared[0]!.y], [-200, 200, 0, 0]);
 });
 
 test('the index says which square of the whole map an act is in', () => {
@@ -100,7 +82,8 @@ test('a story chart runs from old to new, and a tape runs on past records withou
   const album = (id: number, year: number | null) => ({ id, title: `Album ${id}`, year, versions: [id] });
   const link = (artistId: number, albumId: number) => ({ artistId, albumId, main: true, track: false, roles: [], verified: true, edition: null });
   const artist = (id: number, name: string) => ({ id, name, type: 'act' as const, links: 1 });
-  const { records, rows } = chart(buildGraph({ albums: [album(3, null), album(2, 1999), album(1, 1977)], artists: [artist(8, 'Later'), artist(9, 'Both'), artist(7, 'Nothing here')], links: [link(8, 2), link(9, 1), link(9, 3)], members: [] }));
+  const { records, rows, bands } = chart(buildGraph({ albums: [album(3, null), album(2, 1999), album(1, 1977)], artists: [artist(8, 'Later'), artist(9, 'Both'), artist(7, 'Nothing here')], links: [link(8, 2), link(9, 1), link(9, 3)], members: [{ bandId: 7, memberId: 9 }], near: [[8, 9]] }));
+  assert.deepEqual(bands.map((b) => [b.band.name, b.members.map((m) => m.name)]), [['Nothing here', ['Both']]]); // a band without a credit still shows
   assert.deepEqual(records.map((r) => r.id), [1, 2, 3]);
   assert.deepEqual(rows.map((r) => r.person.name), ['Both', 'Later']);
   assert.deepEqual(rows[0]!.cells.map((c) => [!!c.credit, c.left, c.right]), [[true, false, true], [false, true, true], [true, true, false]]);

@@ -1,16 +1,16 @@
-// What is open now. load() reads a page's data and changes everything at once, so the map and the panel always agree.
+// What is open now. load() reads a page's data and changes everything at once, so its parts always agree.
 import { computed, reactive, ref, shallowRef } from 'vue';
 import type { Whole } from '../../../src/whole.ts';
 import { get, MISSING, type ArtistDetail, type Group, type MapData, type Pairs, type ReleaseDetail, type Route, type Start, type Step } from '../lib/api.ts';
 import { keys, stories } from '../lib/stories.ts';
 import { buildGraph, type Edge, type Graph } from '../map/graph.ts';
-import { at, connecting, PAGES, telling } from './address.ts';
+import { at, PAGES } from './address.ts';
 
 export const opener = stories[0]!; // the chart on the opening page
 export const openerGraph = shallowRef<Graph>();
 export const start = shallowRef<Start>(); // the opening page, with the decades and genres other pages also show
 export const whole = shallowRef<Whole>();
-export const graph = shallowRef<Graph>(); // only the part of the atlas on the map now
+export const graph = shallowRef<Graph>(); // only the part of the atlas this page is about
 export const steps = shallowRef<Step[]>();
 export const artist = shallowRef<ArtistDetail>();
 export const release = shallowRef<ReleaseDetail>();
@@ -23,12 +23,12 @@ export const loading = ref(false); // the next page takes a while
 export const tries = ref(0); // goes up to load the same page again
 export const names = reactive(new Map([[2305947, 'God Bless'], [1175876, 'White Shoes And The Couples Company']])); // for the two ends of a route
 
-/** The opening page, or a page that can't open. Before anything is here, the address tells which pages will need the full width. */
-const WIDE = ['', 'explore', 'artist', 'release', 'era', 'genre', 'style', 'label'];
-const front = computed(() => (graph.value ? !(artist.value || release.value || pairs.value || group.value || telling.value || at.value.page === 'about' || (at.value.page === 'map' && whole.value)) : WIDE.includes(at.value.page)));
-/** These pages have no map and take the full width. */
-export const full = computed(() => connecting.value || !!artist.value || !!release.value || !!group.value || front.value);
-export const story = computed(() => (at.value.page === 'story' ? stories.find((s) => s.slug === at.value.name) : undefined));
+/** The address of the page on the screen. It changes with the data, so the old page stays until the next one is ready. */
+export const opened = shallowRef(at.value);
+/** Every page but the whole map takes the full width. */
+export const full = computed(() => opened.value.page !== 'map' || !!problem.value);
+const storyAt = ({ page, name }: typeof at.value) => (page === 'story' ? stories.find((s) => s.slug === name) : undefined);
+export const story = computed(() => storyAt(opened.value));
 export const title = computed(() => {
   const ends = steps.value?.length ? `${steps.value[0]!.name} to ${steps.value.at(-1)!.name}` : 'Connect';
   const fixed: Record<string, string> = { route: ends, map: 'Whole map', duplicates: 'Possible duplicates', about: 'About', stories: 'Stories' };
@@ -44,8 +44,6 @@ export const hops = computed<Hop[]>(() => {
   return keys.slice(1).map((k, i) => { const edge = between(keys[i]!, k)!; return { edge, forward: edge.artist.key === keys[i] }; });
 });
 
-/** What the map draws: a story, or the opening one behind pages about something else. */
-export const shown = shallowRef<Graph>();
 export const pointed = ref(0); // the act to point out on the whole map
 
 let opening: Promise<MapData> | undefined;
@@ -54,8 +52,9 @@ export const getPairs = (name = '', skip = 0) => get<Pairs>(`/duplicates?q=${enc
 
 const GROUPS = ['era', 'genre', 'style', 'label'];
 interface Data { steps?: Step[]; artist?: ArtistDetail; release?: ReleaseDetail; pairs?: Pairs; group?: Group; map?: MapData }
-async function read({ page, name, id, to: end, all }: typeof at.value): Promise<Data> {
-  if (!PAGES.includes(page) || (page === 'story' && !story.value) || (GROUPS.includes(page) && !name)) throw new Error(MISSING);
+async function read(address: typeof at.value): Promise<Data> {
+  const { page, name, id, to: end, all } = address, tale = storyAt(address);
+  if (!PAGES.includes(page) || (page === 'story' && !tale) || (GROUPS.includes(page) && !name)) throw new Error(MISSING);
   const near = () => get<MapData>(`/map?open=${page === 'artist' ? 'a' : 'r'}${id}`);
   if (page === 'route' && id && end) {
     const route = await get<Route>(`/route?from=${id}&to=${end}&skipCompilations=${!all}`);
@@ -65,7 +64,7 @@ async function read({ page, name, id, to: end, all }: typeof at.value): Promise<
   if (page === 'artist') { const [artist, map] = await Promise.all([get<ArtistDetail>(`/artists/${id}`), near()]); names.set(artist.id, artist.name); return { artist, map }; }
   if (page === 'release') { const [release, map] = await Promise.all([get<ReleaseDetail>(`/releases/${id}`), near()]); return { release, map }; }
   if (page === 'duplicates') return { pairs: await getPairs() };
-  if (page === 'story') return { map: await get<MapData>(`/map?only=${keys(story.value!)}`) };
+  if (tale) return { map: await get<MapData>(`/map?only=${keys(tale)}`) };
   if (page === 'map') whole.value ??= await get<Whole>('/whole');
   if (GROUPS.includes(page)) { const group = await get<Group>(`/group?kind=${page}&name=${encodeURIComponent(name)}&id=${id || 0}`); return { group, map: group.map }; }
   return {};
@@ -77,6 +76,7 @@ let latest = 0;
 export async function load(): Promise<boolean> {
   const mine = ++latest, { page, id, to: end } = at.value;
   searching.value = page === 'route' && !!id && !!end && id !== end;
+  if (!graph.value || page === 'route') opened.value = at.value; // the first page has no old one, and Connect shows that it is searching
   const slow = setTimeout(() => { loading.value = !!graph.value && !searching.value; }, 300); // a quick page needs no sign
   const done = () => { clearTimeout(slow); if (mine === latest) loading.value = false; };
   const first = Promise.all([start.value ?? get<Start>('/start'), openingMap()]);
@@ -89,6 +89,6 @@ export async function load(): Promise<boolean> {
   openerGraph.value ??= buildGraph(openingData);
   graph.value = next.map ? buildGraph(next.map) : openerGraph.value;
   steps.value = next.steps; artist.value = next.artist; release.value = next.release; pairs.value = next.pairs; group.value = next.group; problem.value = error; searching.value = false;
-  shown.value = graph.value; pointed.value = 0;
+  opened.value = at.value; pointed.value = 0;
   return true;
 }
