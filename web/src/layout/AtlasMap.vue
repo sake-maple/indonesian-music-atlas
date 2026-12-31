@@ -3,7 +3,7 @@ import { nextTick, onMounted, useTemplateRef, watch } from 'vue';
 import { createMap } from '../map/map.ts';
 import { createWhole } from '../map/whole.ts';
 import { at, link, open } from '../state/address.ts';
-import { artist, full, shown, whole } from '../state/atlas.ts';
+import { full, pointed, shown, whole } from '../state/atlas.ts';
 
 const svg = useTemplateRef('svg'), canvas = useTemplateRef('canvas');
 let map: ReturnType<typeof createMap> | undefined, wholeMap: ReturnType<typeof createWhole> | undefined;
@@ -12,8 +12,9 @@ onMounted(() => { map = createMap(svg.value!, (n) => open(link(n))); });
 watch(shown, async (s) => {
   if (!s || full.value) return;
   if (!svg.value!.clientWidth) await nextTick(); // hidden until now, so it has no size yet
-  if (s === shown.value) map?.show(s.graph, s.nodes, s.edges, s.chosen);
+  if (s === shown.value) map?.show(s);
 }, { flush: 'sync' });
+watch(pointed, (id) => wholeMap?.point(id));
 watch(canvas, (el) => {
   wholeMap?.stop();
   wholeMap = el && whole.value ? createWhole(el, whole.value, (id) => open(`#/artist/${id}`)) : undefined;
@@ -21,7 +22,7 @@ watch(canvas, (el) => {
 </script>
 
 <template>
-  <div v-show="!full" class="map" :class="{ less: at.page !== 'map', listed: artist }">
+  <div v-show="!full" class="map" :class="{ less: at.page !== 'map' }">
     <canvas v-if="at.page === 'map' && whole" ref="canvas" role="img" aria-label="Map of every act. Search above for the same acts as text."></canvas>
     <svg v-show="at.page !== 'map'" ref="svg" role="img" aria-label="Map of records, bands and people. The panel holds the same information as text."></svg>
     <div class="tools">
@@ -29,7 +30,6 @@ watch(canvas, (el) => {
         <button aria-label="Zoom out" @click="wholeMap?.zoom(1 / 1.8)">−</button>
         <button aria-label="Zoom in" @click="wholeMap?.zoom(1.8)">+</button>
       </template>
-      <a v-if="artist" href="#/explore">Back to the start</a>
     </div>
   </div>
 </template>
@@ -44,20 +44,14 @@ watch(canvas, (el) => {
 .edge.late{stroke:#ff9a6b;stroke-opacity:.95}
 .edge.unsure{stroke-dasharray:5 5}
 .edge.member{stroke-opacity:.8;stroke-width:3;stroke-dasharray:0 7;stroke-linecap:round}
-.edge.edge.dim{stroke-opacity:.08}
-.edge.edge.on{stroke-opacity:1;stroke-width:2.5}
-.edge.member.on{stroke-width:4}
-.edge.on[pathLength]{animation:draw .7s ease-out}
+.edge[pathLength]{animation:draw .7s ease-out}
 @keyframes draw{from{stroke-dasharray:0 1 0 0}to{stroke-dasharray:0 0 1 0}} /* the record is at the end of the line */
 .map text{font-size:14px;font-weight:700;text-anchor:middle;paint-order:stroke;stroke:var(--night);stroke-width:4px;stroke-linejoin:round;pointer-events:none}
 .edition{fill:#ff9a6b}
 .node{cursor:pointer}
-.node.dim{opacity:.3}
 .node .lab{fill:#fff;pointer-events:auto}
 .map .node .yr{fill:#1c1358;stroke:none;font:900 12px/1 var(--big)}
 .tiny .yr{display:none}
-.node .ring{stroke:#fff;stroke-width:3;display:none}
-.node.here .ring{display:block} /* what is open */
 .node .reel{transform-box:fill-box;transform-origin:center}
 .node:hover .reel{animation:wind 1.2s linear infinite}
 @keyframes wind{to{transform:rotate(360deg)}}
@@ -65,8 +59,6 @@ watch(canvas, (el) => {
 .tools>*{min-width:48px;min-height:48px;border:0;border-radius:5px;padding:0 16px;background:#fff;color:#1c1358;font-weight:800;display:grid;place-items:center;text-decoration:none}
 .map :focus-visible{outline-color:#fff}
 @media(max-width:859.9px){
-.map svg{touch-action:pan-y}
-.map.listed{display:none} /* the list below is the map */
-.tools a{display:none}} /* Explore, in the menu, does the same */
+.map svg{touch-action:pan-y}}
 @media(min-width:860px){.map,.map.less{height:auto;grid-area:3/1;background:none;border-radius:6px 0 0 6px}}
 </style>

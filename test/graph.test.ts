@@ -1,12 +1,13 @@
 // How the site turns one part of the atlas into dots and lines.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { columns, layOut, type Dot } from '../web/src/map/map.ts';
+import { layOut, type Dot } from '../web/src/map/map.ts';
 import { chart } from '../web/src/map/chart.ts';
+import { square } from '../web/src/map/whole.ts';
 import { shelf } from '../web/src/map/shelf.ts';
 import { buildGraph } from '../web/src/map/graph.ts';
 import type { Credit } from '../web/src/lib/api.ts';
-import { editions, hop, listen, medium, songs } from '../web/src/lib/credits.ts';
+import { editions, hop, listen, medium, part, songs } from '../web/src/lib/credits.ts';
 import { keys, parts, stories } from '../web/src/lib/stories.ts';
 
 test('dots and lines keep what the server knows about the whole atlas', () => {
@@ -56,16 +57,15 @@ test('no dot sits on a line between two others, and fixed dots stay put', () => 
   assert.deepEqual([records[0]!.x, records[1]!.x, shared[0]!.x, shared[0]!.y], [-200, 200, 0, 0]);
 });
 
-test('an act has its records from old to new, then its members', () => {
-  const graph = buildGraph({
-    albums: [[1, null], [2, 1999], [3, 1977]].map(([id, year]) => ({ id: id!, title: `Album ${id}`, year: year!, versions: [id!] })),
-    artists: [1, 2].map((id) => ({ id, name: `Orang ${id}`, type: 'act' as const, links: 2 })), members: [{ bandId: 1, memberId: 2 }],
-    links: [[1, 1], [1, 2], [1, 3], [2, 3]].map(([artistId, albumId]) => ({ artistId: artistId!, albumId: albumId!, main: true, track: false, roles: [], verified: true, edition: null })),
-  }), dots = graph.nodes.map((n) => ({ n, r: 13, x: 0, y: 0 }) as Dot);
-  assert.ok(columns(dots, graph.edges, 'a1')); // the member's own credit doesn't matter here
-  assert.deepEqual(dots.filter((d) => d.x).sort((a, b) => a.x - b.x || a.y - b.y).map((d) => d.n.key), ['r3', 'r2', 'r1', 'a2']);
-  const crowd = Array.from({ length: 54 }, (_, i) => ({ id: i + 1, title: `Album ${i + 1}`, year: 2000, versions: [i + 1] })), big = buildGraph({ albums: crowd, artists: [graph.nodes.find((n) => n.key === 'a1')!].map(({ id, name }) => ({ id, name, type: 'act' as const, links: 54 })), members: [], links: crowd.map(({ id }) => ({ artistId: 1, albumId: id, main: true, track: false, roles: [], verified: true, edition: null })) });
-  assert.ok(!columns(big.nodes.map((n) => ({ n, r: 13, x: 0, y: 0 }) as Dot), big.edges, 'a1')); // too many for two columns
+test('the index says which square of the whole map an act is in', () => {
+  const act = (x: number, y: number) => [1, 'Act', 1, x, y, 1] as [number, string, number, number, number, 1];
+  const acts = [act(-800, -600), act(800, 600), act(0, 0), act(-601, 599), act(799, -600)];
+  assert.deepEqual(acts.map(square(acts)), ['A1', 'H6', 'E4', 'A6', 'H1']);
+  assert.equal(square([act(5, 5)])(act(5, 5)), 'A1');
+});
+
+test('a record has the colour of the most an act did on it', () => {
+  assert.deepEqual([['credit', 'main'], ['credit', 'track'], ['credit']].map((kinds) => part(kinds.map((kind) => ({ kind: kind as Credit['kind'] })))), ['main', 'track', 'credit']);
 });
 
 test('a route reads as one sentence in both directions', () => {

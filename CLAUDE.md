@@ -39,7 +39,7 @@ Node 22.18+ runs the TypeScript directly, so there is no build step. Use only er
     - [x] 6.1 The site loads only the part it shows. Connect's dropdowns became search boxes
     - [x] 6.2 New whole map: one dot per act, lines for shared records and people. `src/load-map.ts` works out the positions after each load, in about 20 seconds at full size. Dots stay white: colours by decade would be confetti, and yellow means what you point at
     - [x] 6.3 Faster Connect: `db/prepare.sql` turns the `links` and `albums` views into tables, and `findRoute` in `src/api.ts` searches from both ends. Duplicate flags need evidence besides the name, which leaves about 1,580 pairs at full size
-    - [x] 6.4 All the data, chosen by the rule below. It lives in a monthly GitHub release (`atlas-data.tar.gz`), not in Git. No more special import of Aksara's label, lists of acts to follow or foreign acts to hide. Placeholder names are flagged by rule. An act's map shows at most 40 records
+    - [x] 6.4 All the data, chosen by the rule below. It lives in a monthly GitHub release (`atlas-data.tar.gz`), not in Git. No more special import of Aksara's label, lists of acts to follow or foreign acts to hide. Placeholder names are flagged by rule.
     - [x] 6.5 Opening page: for each decade, the two acts on the most compilations. Counting records favoured net labels with hundreds of small releases
   - [x] Portfolio polish: an About page (`#/about`), the credit "Made by 「ＲＩＣＫ」", and a picture for shared links (`web/public/preview.jpg`, a drawing of the December 2026 map that isn't updated monthly)
   - [x] Listening links: Spotify and YouTube searches on each act and record (`listen` in `web/src/lib/credits.ts`). Searches need no upkeep, unlike links to exact albums
@@ -50,16 +50,16 @@ Node 22.18+ runs the TypeScript directly, so there is no build step. Use only er
     - [x] 3. New header and opening page: search at the top of every page, one menu (at the bottom on phones, until Kaset's tabs), the story first, a key instead of an introduction
     - [x] 4. Decades, genres, styles and labels: lines between acts, read from the whole map (`NEAR` in `src/api.ts`). They can come from any year, and the key says so. A phone gets the 30 biggest acts
     - [x] 5a. Maps in reading order: stories from old to new. Records and routes had maps too, until Kaset
-    - [x] 5b. An act's map is two columns, its records from old to new (`columns` in `web/src/map/map.ts`). Rings were tried: they left 8 of Chrisye's 42 names out. The map no longer grows: opening something starts a clean map
+    - [x] 5b. An act's map was two columns, its records from old to new, until Kaset. Rings were tried: they left 8 of Chrisye's 42 names out. The map no longer grows: opening something starts a clean map
     - [x] 5c. Songs on record pages, with who sings and who writes each one (`songs` in `web/src/lib/credits.ts`). The titles were already in the imported files, now in `releases.songs`. A credit whose song is unclear stays in the list of people only, such as "song 2" on a cassette with A1 and B1
-  - [ ] Rebrand to Direction 2, "Kaset", from the same artifact (`bold-*.html`): the site as a cassette's inlay card, in pink, indigo and orange. Chosen on 31 December 2026 to stand out in a portfolio, while there are hardly any visitors. Animations are wanted, and none of them run with reduced motion. One branch each:
+  - [x] Rebrand to Direction 2, "Kaset", from the same artifact (`bold-*.html`): the site as a cassette's inlay card, in pink, indigo and orange. Chosen on 31 December 2026 to stand out in a portfolio, while there are hardly any visitors. Animations are wanted, and none of them run with reduced motion. One branch each:
     - [x] 1. Front end split into parts, with no visible change. See "Front end" below
     - [x] 2. The look on every page at once: colours, type, header tabs, records drawn as cassettes. One search box, `SearchBox.vue`, built on Reka UI's Combobox. A part's styles live in its own file, and `style.css` holds the colours and what parts share
     - [x] 3. Opening page, without a map: the first story as a chart (`chart` in `web/src/map/chart.ts`), one tape per person and a dot per credit, and decades as cassettes whose left reel is fuller with more records. The page scrolls at every size (`.full` in `style.css`)
     - [x] 4. Connect, without a map: tape that winds from one reel to the other (`RouteTape.vue`). The names and links read as one sentence (`hop` in `web/src/lib/credits.ts`), so there is no second list. Up to 7 steps run from left to right on a wide screen, and the rest run down
     - [x] 5. Record page, without a map: the unfolded card, and one tape with every edition and who came in with each (`EditionTape.vue`, `editions` in `web/src/lib/credits.ts`). The tape is drawn as it scrolls into view
     - [x] 6. Decades, genres, styles and labels, without a map: the 40 biggest acts as cassettes on a shelf, with arcs between linked acts (`ActShelf.vue`). `web/src/map/shelf.ts` picks the order that keeps the arcs short. Under 860 px the cassettes lie on their side
-    - [ ] 7. Whole map: a grid with an index. Act pages in the same style
+    - [x] 7. Whole map: a grid with letters and numbers, the 36 biggest acts in orange and in an index that says which square they are in (`BIG` and `square` in `web/src/map/whole.ts`). Act pages, without a map: every record as a cassette, by decade, in the colour of what the act did on it (`part` in `web/src/lib/credits.ts`). The old map showed 40 of Chrisye's 178 records. Only stories and the whole map are still maps
   - Later: cities. Discogs lacks them, so they need work by hand
 
 ## Front end

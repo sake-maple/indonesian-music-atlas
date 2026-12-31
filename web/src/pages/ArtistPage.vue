@@ -1,65 +1,105 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref, watch } from 'vue';
 import CreditMarks from '../components/CreditMarks.vue';
 import NameLinks from '../components/NameLinks.vue';
 import type { ArtistDetail, Credit } from '../lib/api.ts';
-import { listen, roles } from '../lib/credits.ts';
+import { listen, part, PARTS, roles, type Part } from '../lib/credits.ts';
+import { count, titleSize } from '../lib/words.ts';
 import { from, routeLink, to } from '../state/address.ts';
 import { between, graph } from '../state/atlas.ts';
 
 const props = defineProps<{ artist: ArtistDetail }>();
 
-/** Versions of one album become one entry. */
+/** Versions of one album become one entry, with the title and year of the album: a reissue credit doesn't make a record look new. */
 const works = computed(() => {
   const grouped = new Map<number, { id: number; title: string; year: number | null; credits: Credit[] }>();
   for (const r of props.artist.releases) {
-    const id = r.albumId, known = grouped.get(id);
-    grouped.set(id, { id, title: graph.value?.byKey.get(`r${id}`)?.name ?? r.title, year: known?.year ?? r.year, credits: [...(known?.credits ?? []), ...r.credits] });
+    const id = r.albumId, known = grouped.get(id), album = graph.value?.byKey.get(`r${id}`);
+    grouped.set(id, { id, title: album?.name ?? r.title, year: album?.year ?? known?.year ?? r.year, credits: [...(known?.credits ?? []), ...r.credits] });
   }
-  return [...grouped.values()];
+  return [...grouped.values()].map((w) => ({ ...w, part: part(w.credits), edition: between(`a${props.artist.id}`, `r${w.id}`)?.link?.edition }))
+    .sort((a, b) => (a.year ?? 9999) - (b.year ?? 9999) || a.title.localeCompare(b.title));
 });
-const onMap = computed(() => works.value.filter((w) => graph.value?.byKey.has(`r${w.id}`)).length);
+const years = computed(() => { const all = works.value.flatMap((w) => w.year ?? []); return all.length ? [...new Set([all[0], all.at(-1)])].join('–') : ''; });
+const kinds = computed(() => (Object.keys(PARTS) as Part[]).map((name) => ({ name, records: works.value.filter((w) => w.part === name).length })).filter((k) => k.records));
+const only = ref<Part>(); // show just these records
+watch(() => props.artist, () => { only.value = undefined; });
+const decades = computed(() => {
+  const found = new Map<string, typeof works.value>();
+  for (const w of works.value) if (!only.value || w.part === only.value) { const name = w.year ? `${Math.floor(w.year / 10) * 10}s` : 'No year'; found.set(name, [...(found.get(name) ?? []), w]); }
+  return [...found];
+});
 /** Nothing for people who are only credited, such as designers: nobody can listen to them. */
 const listening = computed(() => (props.artist.releases.some((r) => r.credits.some((c) => c.kind !== 'credit')) ? listen(props.artist.name) : []));
-/** Set when only a later edition of a record credits this artist. */
-const editionOf = (album: number) => between(`a${props.artist.id}`, `r${album}`)?.link?.edition;
-/** The year on the map, so a reissue credit doesn't make a record look new. */
-const yearOf = (w: { id: number; year: number | null }) => graph.value?.byKey.get(`r${w.id}`)?.year ?? w.year;
 </script>
 
 <template>
-  <section>
-    <h2>{{ artist.name }}</h2>
-    <p class="small">
-      <template v-if="artist.otherProfiles.length">Also credited as {{ artist.otherProfiles.join(', ') }} · </template>
-      <a :href="`https://www.discogs.com/artist/${artist.id}`" target="_blank" rel="noopener">Open on Discogs</a>
-    </p>
-    <nav v-if="listening.length" class="tags" aria-label="Listen">
-      <a v-for="s in listening" :key="s.name" :href="s.url" target="_blank" rel="noopener">Search on {{ s.name }}</a>
-    </nav>
-    <p v-if="artist.alsoKnownAs.length">Also known as
-      <NameLinks :list="artist.alsoKnownAs" />
-    </p>
-    <p v-for="d in artist.possibleDuplicates" :key="d.id" class="small">
-      <span class="unsure-tag">Possible duplicate</span> of <a class="name" :href="`#/artist/${d.id}`">{{ d.name }}</a>: {{ d.reason }}. <a href="#/duplicates">How to fix it</a>
-    </p>
-    <p v-if="artist.members.length">Members, current and past:
-      <NameLinks :list="artist.members" />
-    </p>
-    <p v-if="artist.memberOf.length">Current or past member of
-      <NameLinks :list="artist.memberOf" />
-    </p>
-    <div class="row">
-      <a class="go" :href="routeLink(artist.id, to === artist.id ? from : to)">Start route here</a>
-      <a class="go alt" :href="routeLink(from === artist.id ? to : from, artist.id)">End route here</a>
-    </div>
-    <p v-if="onMap < works.length" class="small">The map shows {{ onMap }} of {{ works.length }} records. All of them are listed here.</p>
-    <ul class="rows rail">
-      <li v-for="w in works" :key="w.id">
-        <a :href="`#/release/${w.id}`">{{ w.title }}</a>{{ yearOf(w) ? `, ${yearOf(w)}` : '' }}
-        <CreditMarks :unverified="w.credits.every((c) => !c.verified)" :edition="editionOf(w.id)" />
-        <span class="small">{{ roles(w.credits) }}</span>
-      </li>
-    </ul>
-  </section>
+  <article :key="artist.id" class="card act">
+    <section class="front">
+      <b v-if="years" class="year">{{ years }}</b>
+      <h2 :style="{ '--size': `${titleSize(artist.name)}px` }">{{ artist.name }}</h2>
+      <p v-if="artist.memberOf.length">Current or past member of <NameLinks :list="artist.memberOf" /></p>
+      <p v-if="artist.members.length">Members, current and past: <NameLinks :list="artist.members" /></p>
+      <p v-if="artist.alsoKnownAs.length">Also known as <NameLinks :list="artist.alsoKnownAs" /></p>
+      <p v-if="artist.otherProfiles.length">Also credited as {{ artist.otherProfiles.join(', ') }}</p>
+      <div class="row">
+        <a class="go" :href="routeLink(artist.id, to === artist.id ? from : to)">Start route here</a>
+        <a class="go" :href="routeLink(from === artist.id ? to : from, artist.id)">End route here</a>
+      </div>
+      <nav v-if="listening.length" class="tags" aria-label="Listen">
+        <a v-for="s in listening" :key="s.name" :href="s.url" target="_blank" rel="noopener">Search on {{ s.name }}</a>
+      </nav>
+      <p v-for="d in artist.possibleDuplicates" :key="d.id">
+        <span class="unsure-tag">Possible duplicate</span> of <a :href="`#/artist/${d.id}`">{{ d.name }}</a>: {{ d.reason }}. <a href="#/duplicates">How to fix it</a>
+      </p>
+      <p><a :href="`https://www.discogs.com/artist/${artist.id}`" target="_blank" rel="noopener">Open on Discogs</a></p>
+    </section>
+    <section class="credited wall">
+      <h2>{{ count(works.length, 'record') }}</h2>
+      <div v-if="kinds.length > 1" class="kinds" role="group" aria-label="Show only">
+        <button v-for="k in kinds" :key="k.name" :class="k.name" :aria-pressed="only === k.name" @click="only = only === k.name ? undefined : k.name"><i></i>{{ PARTS[k.name] }} <b>{{ k.records }}</b></button>
+      </div>
+      <template v-for="[name, list] in decades" :key="name">
+        <h3>{{ name }}</h3>
+        <ol>
+          <li v-for="(w, i) in list" :key="w.id" :class="w.part" :style="{ '--i': Math.min(i, 24) }">
+            <a :href="`#/release/${w.id}`"><i class="tape">{{ w.year ?? '?' }}</i>{{ w.title }}</a>
+            <CreditMarks :unverified="w.credits.every((c) => !c.verified)" :edition="w.edition" />
+            <span class="small" :title="roles(w.credits)">{{ roles(w.credits) }}</span>
+          </li>
+        </ol>
+      </template>
+    </section>
+  </article>
 </template>
+
+<style>
+.wall h3{font:900 30px/1 var(--big);margin:22px 0 10px}
+.wall .main{--c:var(--hot)}
+.wall .track{--c:#00735c}
+.wall .credit{--c:light-dark(#1c1358,#4a3d9c)}
+.kinds{display:flex;flex-wrap:wrap;gap:6px}
+.kinds button{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 13px;border:2px solid var(--ink);border-radius:5px;background:none;font-size:15px;font-weight:700}
+.kinds i{width:20px;height:14px;border-radius:3px;background:var(--c);outline:1.5px solid var(--card)}
+.kinds :is(button:hover,[aria-pressed=true]){background:var(--ink);color:var(--card)}
+.wall ol{list-style:none;margin:0;padding:0}
+.credited.wall li{position:relative;min-height:64px;padding:0 0 14px 88px;border:0;animation:pop .3s var(--spring) backwards;animation-delay:calc(.3s + var(--i)*14ms)}
+.credited.wall li>a{font-size:17px;line-height:1.25}
+/* A cassette: the year on its label, and two hubs that turn when you point at it. */
+.tape{position:absolute;left:0;top:0;width:74px;aspect-ratio:1.48;padding-top:6.5%;border-radius:5px;text-align:center;font:900 19px/20px var(--big);color:#1c1358;background:linear-gradient(#fff,#fff) 50% 13%/84% 40% no-repeat var(--c);transition:transform .22s var(--spring)}
+.wall .tape{padding-top:5px}
+.tape::before,.tape::after{content:"";position:absolute;left:18%;bottom:10%;width:20%;aspect-ratio:1;border-radius:50%;border:2px solid #0d0830;background:repeating-conic-gradient(#fff 0 30deg,#1c1358 0 60deg);outline:1px solid #ffffff59}
+.tape::after{left:62%}
+.wall a:focus-visible .tape:is(:before,:after){animation:wind 1.2s linear infinite}
+@media(hover:hover){.wall a:hover .tape{transform:translateY(-6px) rotate(-1.5deg)}.wall a:hover .tape::before,.wall a:hover .tape::after{animation:wind 1.2s linear infinite}}
+@media(min-width:860px){
+.card.act{grid-template-columns:340px minmax(0,1fr);align-items:start}
+.act .front{border-radius:6px 0 0 6px}
+.wall ol{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:20px 16px}
+.credited.wall li{padding:0}
+.wall .tape{position:relative;display:inline-block;width:100%;margin-bottom:8px;padding-top:9%;border-radius:7px;font-size:30px;line-height:1.05}
+.credited.wall li .small{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3;overflow:hidden}
+.wall li>a{display:block}}
+@media(min-width:860px) and (min-height:640px){.act .front{position:sticky;top:0}} /* the name stays beside its records */
+@media(min-width:1180px){.card.act{grid-template-columns:420px minmax(0,1fr)}.act .front{padding-bottom:40px}}
+</style>

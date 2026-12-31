@@ -293,15 +293,14 @@ test('a credit that only a reissue has shows its year, and routes avoid it when 
   assert.deepEqual(editions((await get('/map?only=a52,r3001')).body), [[52, 3001, null]]);
 });
 
-test('the map of an act with many records shows 40 of them, and the panel all', async () => {
+test('an act with many records comes with all of them', async () => {
   await db.query(`insert into artists (id, name) values (30,'Koes Plus');
     insert into releases (id, title, formats) select 1000 + n, 'Volume ' || n, '{LP}' from generate_series(1, 60) n;
     insert into credits (release_id, artist_id, credited_as, kind, verified) select 1000 + n, 30, 'Koes Plus', 'main', true from generate_series(1, 60) n;
     insert into credits (release_id, artist_id, credited_as, kind, verified) values (1060, 1, 'Ana', 'credit', true);
     insert into links select artist_id, release_id, true from credits where release_id between 1001 and 1060; insert into albums select id, id, false from releases where id between 1001 and 1060`);
   const { albums, artists } = (await get('/map?open=a30')).body;
-  assert.equal(albums.length, 40);
-  assert.ok(albums.some((a: any) => a.id === 1060)); // leads to somebody else, so it comes first
+  assert.equal(albums.length, 60);
   assert.equal(artists[0].links, 60);
   const { releases } = (await get('/artists/30')).body;
   assert.deepEqual([releases.length, releases[0].albumId], [60, releases[0].id]);

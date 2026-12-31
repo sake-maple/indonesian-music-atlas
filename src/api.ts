@@ -209,7 +209,7 @@ select (select count(*)::int from found) as total, coalesce(json_agg(json_build_
   order by reason not like '%on the same record', a_name, b_name, a_id, b_id), '[]') as pairs from part`;
 
 // What the map draws, one entry per album. $1: artists and $2: releases to show, or null for the whole map.
-// $3: also show everything linked to them, but at most 40 records of one artist, those that lead furthest first.
+// $3: also show everything linked to them.
 // edition: the year of the first version that credits the artist, when the album is older than that.
 // The kind and number of links of an artist count the whole atlas, not just this part.
 const MAP = `
@@ -218,13 +218,6 @@ with member as materialized (${memberships('links')}
   select distinct coalesce(x.artist_id, o.id) as id from unnest($1::int[]) o(id) left join artist_aliases x on x.alias_id = o.id
 ), open_albums as materialized (
   select distinct album_id as id from albums where release_id = any($2::int[])
-), reach as materialized (
-  select own.artist_id, own.album_id, own.compilation, count(distinct l.artist_id) as people
-  from (select l.artist_id, al.album_id, bool_or(al.compilation) as compilation from links l join albums al using (release_id)
-        where $3::boolean and l.artist_id in (select id from open_artists) group by 1, 2) own
-  join albums v on v.album_id = own.album_id join links l on l.release_id = v.release_id group by 1, 2, 3
-), nearby as (
-  select album_id as id, row_number() over (partition by artist_id order by compilation, people desc, album_id) as place from reach
 ), shown_artists as materialized (
   select artist_id as id from links where $1::int[] is null
   union select id from open_artists
@@ -234,7 +227,7 @@ with member as materialized (${memberships('links')}
 ), shown_albums as materialized (
   select album_id as id from albums where $1::int[] is null
   union select id from open_albums
-  union select id from nearby where place <= 40
+  union select al.album_id from links l join albums al using (release_id) where $3 and l.artist_id in (select id from open_artists)
 ), profiles as (
   select id as profile, id from shown_artists union all select alias_id, artist_id from artist_aliases where artist_id in (select id from shown_artists)
 ), credited as materialized (
