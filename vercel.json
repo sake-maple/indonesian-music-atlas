@@ -4,7 +4,11 @@
   "buildCommand": "npm run web:build",
   "outputDirectory": "web/dist",
   "regions": ["sin1"],
-  "rewrites": [{ "source": "/api/(.*)", "destination": "/api" }],
+  "functions": { "api/page.ts": { "includeFiles": "{web/dist/index.html,src/fonts/*.ttf}" } },
+  "rewrites": [
+    { "source": "/api/(.*)", "destination": "/api" },
+    { "source": "/(.*)", "destination": "/api/page" }
+  ],
   "headers": [
     {
       "source": "/(.*)",

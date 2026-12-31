@@ -41,7 +41,7 @@ function go(decade: number | null) {
           Written by
           <template v-for="(w, i) in song.writers" :key="w.id"
             >{{ i ? (song.either ? ' or ' : i === song.writers.length - 1 ? ' and ' : ', ') : ''
-            }}<a v-if="w.id" :href="`#/artist/${w.id}`">{{ w.name }}</a
+            }}<a v-if="w.id" :href="`/artist/${w.id}`">{{ w.name }}</a
             ><template v-else>{{ w.name }}</template></template
           ><br />{{ count(song.acts.length, 'act') }} recorded it
         </p>
@@ -94,10 +94,10 @@ function go(decade: number | null) {
               ><span class="unseen">{{ a.named ? 'Writer named' : 'Writer not named' }}</span></i
             >
             <div>
-              <a class="name" :href="`#/artist/${a.id}`">{{ a.name }}</a>
+              <a class="name" :href="`/artist/${a.id}`">{{ a.name }}</a>
               <template v-for="(r, i) in a.records.slice(0, 1)" :key="i">
                 <p class="small">
-                  <a :href="`#/release/${r.id}`">{{ r.title }}</a><template v-if="r.others.length"
+                  <a :href="`/release/${r.id}`">{{ r.title }}</a><template v-if="r.others.length"
                     >, with <NameLinks :list="r.others"
                   /></template>
                 </p>
@@ -105,7 +105,7 @@ function go(decade: number | null) {
               <details v-if="a.records.length > 1" class="small">
                 <summary>{{ count(a.records.length - 1, 'more record') }}</summary>
                 <p v-for="r in a.records.slice(1)" :key="r.id">
-                  <a :href="`#/release/${r.id}`">{{ r.title }}</a>{{ r.year ? `, ${r.year}` : '' }}
+                  <a :href="`/release/${r.id}`">{{ r.title }}</a>{{ r.year ? `, ${r.year}` : '' }}
                 </p>
               </details>
             </div>

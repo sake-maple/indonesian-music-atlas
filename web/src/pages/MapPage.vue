@@ -39,7 +39,7 @@ const lists = computed(() =>
       :name="chosen?.[1]"
       artists-only
       :only="(h) => ids.has(Number(h.id))"
-      :to="(h) => `#/map/${Number(h.id)}`"
+      :to="(h) => `/map/${Number(h.id)}`"
       none="No act by that name."
       note="Only acts with a record of their own are on the map. Find everyone else in the search at the top."
       placeholder="For example God Bless"
@@ -50,8 +50,8 @@ const lists = computed(() =>
         <b>{{ at(chosen) }}</b> on the map · {{ count(chosen[2], 'record') }}
       </p>
       <div class="row">
-        <a class="go" :href="`#/artist/${chosen[0]}`">Open {{ chosen[1] }}</a>
-        <a class="go alt" href="#/map">Whole map</a>
+        <a class="go" :href="`/artist/${chosen[0]}`">Open {{ chosen[1] }}</a>
+        <a class="go alt" href="/map">Whole map</a>
       </div>
       <p v-if="!linked.length" class="small">Nothing links this act to another one yet.</p>
     </template>
@@ -74,7 +74,7 @@ const lists = computed(() =>
       <ul>
         <li v-for="a in l.acts" :key="a[0]">
           <a
-            :href="`#/map/${a[0]}`"
+            :href="`/map/${a[0]}`"
             @pointerenter="
               (e) => {
                 if (e.pointerType === 'mouse') pointed = a[0];

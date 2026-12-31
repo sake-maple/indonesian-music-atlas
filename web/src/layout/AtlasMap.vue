@@ -10,7 +10,7 @@ watch(pointed, (id) => map?.point(id));
 watch(chosen, (act) => map?.choose(act?.[0] ?? 0));
 watch(canvas, (el) => {
   map?.stop();
-  map = el && whole.value ? createWhole(el, whole.value, (id) => open(`#/map/${id}`), chosen.value?.[0]) : undefined;
+  map = el && whole.value ? createWhole(el, whole.value, (id) => open(`/map/${id}`), chosen.value?.[0]) : undefined;
 });
 const MOVES = [
   ['Move up', '↑', 0, -1],

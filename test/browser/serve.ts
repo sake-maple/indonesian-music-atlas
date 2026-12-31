@@ -1,11 +1,12 @@
 // The whole site on test/data, for the browser tests: its own database, the API, and the built pages.
 import { execFileSync } from 'node:child_process';
-import { cpSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import pg from 'pg';
-import { build, preview } from 'vite';
+import { build, preview, type Plugin } from 'vite';
 import { buildApi } from '../../src/api.ts';
+import { buildPages } from '../../src/pages.ts';
 
 const NAME = 'indonesian_music_atlas_browser_test',
   root = resolve(import.meta.dirname, '../..'),
@@ -41,7 +42,22 @@ const app = buildApi(db);
 process.env.API_URL = await app.listen({ host: '127.0.0.1', port: 0 });
 const { headers } = JSON.parse(readFileSync(join(root, 'vercel.json'), 'utf8')).headers[0]; // as on the live site
 await build({ root: join(root, 'web'), logLevel: 'warn' });
+const dist = join(root, 'web/dist'),
+  answer = buildPages(db, readFileSync(join(dist, 'index.html'), 'utf8'));
+/** As on Vercel: a file if there is one, then the API, then api/page.ts. */
+const pages: Plugin = {
+  name: 'pages',
+  configurePreviewServer(server) {
+    server.middlewares.use(async (req, res, next) => {
+      const path = req.url!.split('?')[0]!;
+      if (path === '/' || path.startsWith('/api/') || existsSync(join(dist, path))) return next();
+      const { status, type, body } = await answer(req.url!);
+      res.writeHead(status, { 'content-type': type }).end(body);
+    });
+  },
+};
 await preview({
+  plugins: [pages],
   root: join(root, 'web'),
   logLevel: 'warn',
   preview: {

@@ -4,9 +4,9 @@ const inView = (el: Element | null | undefined): el is HTMLElement => {
   return !!box?.width && box.bottom > 0 && box.right > 0 && box.top < innerHeight && box.left < innerWidth;
 };
 /** The picture that goes with a link to this address, such as a record's cassette. A link that is only text has none. */
-function picture(panel: HTMLElement, hash: string): HTMLElement | undefined {
+function picture(panel: HTMLElement, path: string): HTMLElement | undefined {
   for (const a of panel.querySelectorAll('a')) {
-    if (a.getAttribute('href') !== hash) continue;
+    if (a.getAttribute('href') !== path) continue;
     const el = a.matches('.tales a, .rack a, .chart thead a, .sung a')
       ? a
       : a.matches('.cover .go')

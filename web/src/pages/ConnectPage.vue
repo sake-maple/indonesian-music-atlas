@@ -88,7 +88,7 @@ const stops = computed<Step[]>(() =>
     ><input type="checkbox" :checked="skip" @change="open(routeLink(from, to, !skip))" />Skip compilations, so routes
     run through people</label
   >
-  <a v-if="found" class="wonder" href="#/how-it-was-built">How does this search work?</a>
+  <a v-if="found" class="wonder" href="/how-it-was-built">How does this search work?</a>
 </template>
 
 <style>

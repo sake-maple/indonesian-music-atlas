@@ -11,7 +11,7 @@ const most = computed(() => Math.max(...props.songs.map((s) => s.acts)));
 <template>
   <ul class="sung">
     <li v-for="s in songs" :key="s.id">
-      <a :href="`#/song/${s.id}`" :style="{ '--part': s.acts / most }">
+      <a :href="`/song/${s.id}`" :style="{ '--part': s.acts / most }">
         <span
           ><b>{{ s.title }}</b
           ><small v-if="by">{{ writers(s) }}</small></span

@@ -51,8 +51,8 @@ async function change(show: () => boolean) {
       const place = arrive();
       // Changing a route keeps your place, because the boxes are still there. Another new page starts at the top.
       const stay = !place && page === 'route' && before === page;
-      before = page || 'explore';
-      shown = location.hash;
+      before = page || 'home';
+      shown = location.pathname;
       await nextTick();
       if (!stay) {
         panel.value?.scrollTo(0, place?.panel ?? 0);
@@ -63,7 +63,7 @@ async function change(show: () => boolean) {
     };
   // A route and the whole map move by themselves.
   const still = !before || !panel.value || (before === page && ['route', 'map'].includes(page));
-  return still ? update() : turn(panel.value!, shown, location.hash, update);
+  return still ? update() : turn(panel.value!, shown, location.pathname, update);
 }
 async function go() {
   leave(panel.value);
@@ -81,8 +81,7 @@ async function go() {
   // An act chosen on the map is at the top of the panel, also when its link in the index is still there.
   const picked = page === 'map' && !!id;
   if (arriving || !(picked || [document.body, panel.value].includes(document.activeElement as HTMLElement))) return;
-  const heading =
-    ['', 'explore'].includes(page) || (page === 'map' && !picked) ? null : panel.value?.querySelector('h2');
+  const heading = !page || (page === 'map' && !picked) ? null : panel.value?.querySelector('h2');
   if (heading) heading.tabIndex = -1;
   (heading ?? panel.value)?.focus({ preventScroll: true });
 }
