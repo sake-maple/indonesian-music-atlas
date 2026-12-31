@@ -17,7 +17,6 @@ h2~h2,.list h2{font-size:30px}
 /* Small or zoomed in: the whole page scrolls. Wide: the map stays, and only the panel scrolls. */
 #app{min-height:100%;padding:0 12px 16px;display:flex;flex-direction:column}
 .panel{flex:1;background:var(--card);padding:18px 16px 28px;border-radius:0 0 6px 6px}
-.pitch{color:#fff;background:var(--night);font:900 26px/1 var(--big);margin:0;padding:16px 16px 0}
 @media(max-width:859.9px){
 .rail.rows li{position:relative;border:0;padding:0 0 16px 30px}
 .rail.rows li::before{content:"";position:absolute;z-index:1;left:0;top:3px;width:18px;height:18px;border-radius:50%;background:var(--hot);border:3px solid var(--tape)}
@@ -26,7 +25,6 @@ h2~h2,.list h2{font-size:30px}
 @media(min-width:860px){
 #app{height:100%;padding:0 32px 24px;display:grid;grid-template:auto auto minmax(0,1fr)/minmax(0,1fr) var(--side);overflow:hidden}
 #app::before{content:"";grid-area:2/1/4/2;background:var(--night);border-radius:6px 0 0 6px}
-.pitch{grid-area:2/1;background:none;font-size:clamp(38px,4.6vw,64px);padding:22px 24px 0}
 .panel{grid-area:2/2/4/3;overflow-y:auto;overscroll-behavior:contain;scroll-padding:12px 0;padding:24px 26px 28px;border-radius:0 0 6px 0}}
 @media(min-width:860px) and (max-width:1099.9px){:root{--side:380px}#app{padding:0 16px 16px}}
 
