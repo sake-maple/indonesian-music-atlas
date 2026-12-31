@@ -95,10 +95,10 @@ Then open http://localhost:5173. `npm run web:build` makes the production files 
 | `/duplicates?q=eko&skip=100` | Pairs of profiles that may be one person, 100 at a time, and how many there are. Both parts are optional |
 | `/start` | The opening page: decades, genres and acts to start from |
 | `/group?kind=era&id=2000` | The records and acts of a decade. Also `kind=genre&name=Jazz`, `kind=style&name=Punk` and `kind=label&id=482669`. Lists stop at 100 |
-| `/map?open=a3675544,r5224981` | Up to five opened artists (`a`) and releases (`r`), and what is next to them |
+| `/map?open=a3675544` | One artist (`a`) or release (`r`), and what is next to it |
 | `/whole` | The whole map: every act with its place, and the lines between them. `npm run db:load` works it out |
 
-A parameter that isn't in this table gets a 400, so add a new one to the route's schema in `src/api.ts` too. The API keeps `/whole` in memory for an hour, so restart it to see a new map at once.
+An address has one spelling, so that Vercel's copies are used: `/artists/01` gets a 400. A parameter that isn't in this table gets one too, so add a new one to the route's schema in `src/api.ts` too. The API keeps `/whole` in memory for an hour, so restart it to see a new map at once.
 
 IDs are Discogs IDs. In a route, `nextVerified` is false when the link to the next step is an unverified credit.
 

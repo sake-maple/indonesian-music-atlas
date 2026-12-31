@@ -38,7 +38,7 @@ with titles as materialized ( -- on its own, or PostgreSQL goes through every al
   select 'label', l.id, n.name, ${SCORE('n.name')}, n.name from labels l, lateral (select ${LABEL_NAME}) n(name)
   where ${MATCH('n.name', short)} and ${REAL_LABEL} and l.id in (select label_id from release_labels) and not $2::boolean
 ), best as (
-  select *, lower(name) = lower($1) as exact from scored order by exact desc, score desc, name, id limit 200
+  select *, lower(spelling) = lower($1) as exact from scored order by exact desc, score desc, name, id limit 200
 ), counted as (
   select b.*, w.records, score + case when exact then 0.3 else 0 end + 0.2 * ln(greatest(w.records, 1)) as total from best b, lateral (
     select count(distinct al.album_id)::int as records from (
@@ -422,6 +422,17 @@ interface MapRow {
   links: { artistId: number; albumId: number; main: boolean; track: boolean; roles: string[]; verified: boolean }[];
   members: { bandId: number; memberId: number }[];
 }
+/**
+ * Vercel keeps a copy per address, so an address has one spelling: 01, 1.0, %31 or a loose & would each reach the database again.
+ * Vercel itself already writes the text of a query, such as a name, in one way.
+ */
+const NUMBERS = ['id', 'from', 'to', 'skip'];
+function oneSpelling(url: string, values: Record<string, unknown>): boolean {
+  const [path, query] = url.split('?', 2);
+  if (path!.includes('%') || (query !== undefined && /(^|&)(&|=|$)/.test(query))) return false;
+  return NUMBERS.every((name) => values[name] === undefined || /^(0|-?[1-9]\d*)$/.test(String(values[name])));
+}
+
 /** These artists and releases, or everything. */
 export const readMap = async (
   db: Pool,
@@ -445,14 +456,16 @@ async function findNames(db: Pool, short: boolean, values: [string, boolean]) {
 export function buildApi(db: Pool, opts: FastifyServerOptions = {}) {
   const app = Fastify(opts);
 
-  // Only the parameters a route knows, and no zero characters, which PostgreSQL can't store. This runs before any query.
+  // Only the parameters a route knows, in one spelling, and no zero characters, which PostgreSQL can't store. This runs before any query.
   app.addHook('onRequest', async (req, reply) => {
     const known = (req.routeOptions.schema?.querystring as { properties?: object } | undefined)?.properties ?? {};
     if (
       !req.is404 &&
-      (/%00/.test(req.url) || Object.keys(req.query as object).some((name) => !Object.hasOwn(known, name)))
+      (/%00/.test(req.url) ||
+        Object.keys(req.query as object).some((name) => !Object.hasOwn(known, name)) ||
+        !oneSpelling(req.url, { ...(req.params as object), ...(req.query as object) }))
     ) {
-      return reply.code(400).send({ statusCode: 400, error: 'Bad Request', message: 'Unknown parameter or character' });
+      return reply.code(400).send({ statusCode: 400, error: 'Bad Request', message: 'Not an address the atlas uses' });
     }
   });
   // What went wrong inside is for the log, not for visitors.
@@ -517,8 +530,8 @@ export function buildApi(db: Pool, opts: FastifyServerOptions = {}) {
     async (req) => (await db.query(DUPLICATES, [req.query.q.trim(), req.query.skip])).rows[0],
   );
 
-  // What the opened dots link to, such as ?open=a3675544,r5224981.
-  // open: up to 5 dots with everything next to them. only: up to 30 dots and the links between them.
+  // open: one act or record, such as a3675544 or r5224981, with everything next to it. More at once would have endless combinations.
+  // only: up to 30 of them and the links between them, for a story.
   app.get<{ Querystring: { open?: string; only?: string } }>(
     '/map',
     {
@@ -527,7 +540,7 @@ export function buildApi(db: Pool, opts: FastifyServerOptions = {}) {
           type: 'object',
           oneOf: [{ required: ['open'] }, { required: ['only'] }],
           properties: {
-            open: { type: 'string', pattern: '^[ar][1-9]\\d{0,8}(,[ar][1-9]\\d{0,8}){0,4}$' },
+            open: { type: 'string', pattern: '^[ar][1-9]\\d{0,8}$' },
             only: { type: 'string', pattern: '^[ar][1-9]\\d{0,8}(,[ar][1-9]\\d{0,8}){0,29}$' },
           },
         },
