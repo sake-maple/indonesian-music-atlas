@@ -56,7 +56,16 @@ test('Connect finds a route between two acts', async ({ page }) => {
   const stops = page.locator('.route .stop');
   await expect(stops.first()).toHaveText('Sore');
   await expect(stops.last()).toHaveText('White Shoes And The Couples Company');
-  await expect(page.locator('.route .how').first()).not.toBeEmpty();
+  // Read as one sentence: a record can't release an act.
+  await expect(page.locator('.route .how')).toHaveText(['released', 'with tabla by', 'is or was a member of']);
+});
+
+test('a record shows who came in with each later edition', async ({ page }) => {
+  await page.goto('/#/release/17374660'); // Badai Pasti Berlalu
+  const edition = (year: string) => page.locator('.editions ol > li').filter({ hasText: year });
+  await expect(edition('1977')).toContainText('Where it starts');
+  await expect(edition('1990')).toContainText('Fariz');
+  await expect(edition('2024')).toContainText('Bill Skibbe');
 });
 
 for (const story of stories) {
@@ -74,6 +83,13 @@ for (const story of stories) {
   });
 }
 
+test('a story finds a credit under another name, and says which', async ({ page }) => {
+  await page.goto('/#/story/the-storm-that-came-back');
+  const row = page.locator('.chart tbody tr').filter({ hasText: 'Chrisye' });
+  await expect(row.locator('td').nth(1)).toContainText('as Christian Rahadi'); // Guruh Gipsy, 1977
+  await expect(row.locator('td').nth(1)).not.toContainText('edition');
+});
+
 test('a page that fails to load says so, and Try again loads it', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 2 }).first()).toBeVisible();
@@ -83,6 +99,44 @@ test('a page that fails to load says so, and Try again loads it', async ({ page 
   await page.unroute(`**/api/artists/${SORE}`);
   await page.getByRole('button', { name: 'Try again' }).click();
   await expect(page.getByRole('heading', { level: 2, name: 'Sore' })).toBeVisible();
+});
+
+test('a wrong address says so, and is not called a server problem', async ({ page }) => {
+  for (const path of ['#/era/abc', '#/artist/abc', '#/artist/1', '#/nothing']) {
+    await page.goto('about:blank');
+    await page.goto(`/${path}`);
+    await expect(page.getByRole('heading', { level: 2 }), path).toHaveText('That is not in the atlas.');
+  }
+});
+
+test('the whole map is drawn, and clicking a dot opens that act', async ({ page }) => {
+  await page.goto('/#/map');
+  await expect(page.getByRole('heading', { name: /acts$/ })).toBeVisible();
+  const map = page.locator('canvas');
+  /** The middle of an orange dot: a pixel with only orange around it. */
+  const dot = () =>
+    map.evaluate((el: HTMLCanvasElement) => {
+      const { data, width, height } = el.getContext('2d')!.getImageData(0, 0, el.width, el.height);
+      const orange = (x: number, y: number) =>
+        data[4 * (y * width + x)]! > 240 && Math.abs(data[4 * (y * width + x) + 1]! - 122) < 9;
+      for (let y = 3; y < height - 3; y++)
+        for (let x = 3; x < width - 3; x++)
+          if (
+            [
+              [0, 0],
+              [-2, 0],
+              [2, 0],
+              [0, -2],
+              [0, 2],
+            ].every(([u, v]) => orange(x + u!, y + v!))
+          )
+            return { x: (x * el.clientWidth) / width, y: (y * el.clientHeight) / height };
+      return null;
+    });
+  await expect.poll(dot).not.toBeNull();
+  await map.click({ position: (await dot())! });
+  await expect(page).toHaveURL(/#\/map\/\d+$/);
+  await expect(page.getByRole('link', { name: /^Open / })).toBeVisible();
 });
 
 test('no page scrolls sideways on a phone', async ({ page }) => {

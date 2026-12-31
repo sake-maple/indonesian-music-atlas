@@ -117,7 +117,11 @@ test('a route reads as one sentence in both directions', () => {
     ['performed on', 'with a performance by'],
   );
   assert.equal(hop(link({ roles: ['Vocals', 'Arranged By'] }), false), 'with vocals and arrangements by');
-  assert.equal(hop(link({ roles: ['Created By'] }), false), 'with created by');
+  assert.equal(hop(link({ roles: ['Created By'] }), false), 'with creative work by');
+  assert.deepEqual(
+    ['Leader', 'Remastered By', 'Concept By'].map((role) => hop(link({ roles: [role] }), true)),
+    ['led the band on', 'did the remastering on', 'is credited with concept on'],
+  );
 });
 
 test('roles read as words, with what matters most first', () => {

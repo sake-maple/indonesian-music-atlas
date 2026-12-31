@@ -28,18 +28,24 @@ const PLAIN: [RegExp, string, string][] = [
   [/^(voice|vocals|lead vocals)$/i, '$&', 'sang'],
   [/^(backing|harmony) vocals$/i, '$&', 'sang $&'],
   [/^drum$/i, 'drums', 'played drums'],
+  [/^leader$/i, 'bandleading', 'led the band'],
+  [/^band$/i, 'band performance', 'was the band'],
+  [/^musician$/i, 'playing', 'played'],
+  [/^created by$/i, 'creative work', 'did creative work'],
+  [/^other$/i, 'other work', 'did other work'],
   [
     /^((electric|acoustic|lead|rhythm|bass|classical|slide|tenor|alto|soprano|baritone|grand|hammond) )*(guitar|drums|bass|keyboards?|piano|organ|percussion|synth(esizer)?|violin|viola|cello|strings|flute|trumpet|trombone|saxophone|clarinet|oboe|harmonica|accordion|mandolin|ukulele|banjo|tambourine|congas|melodica|gamelan|suling|kendang|angklung|sitar)$/i,
     '$&',
     'played $&',
   ],
+  [/^(\w+)ed by$/i, '$1ing', 'did the $1ing'], // edited, remastered, supervised
 ];
 /** "Vocals", and for the rest of a sentence "vocals" and "sang". */
 function plain(role: string): { thing: string; did?: string } {
   const [test, thing, did] = PLAIN.find(([pattern]) => pattern.test(role)) ?? [];
   return test
     ? { thing: role.replace(test, thing!).toLowerCase(), did: role.replace(test, did!).toLowerCase() }
-    : { thing: role.replace(/\b[A-Z][a-z]+/g, (word) => word.toLowerCase()) }; // not "A&R"
+    : { thing: role.replace(/ by$/i, '').replace(/\b[A-Z][a-z]+/g, (word) => word.toLowerCase()) }; // not "A&R"
 }
 /** A list as a line of text, without repeats. */
 const line = (list: string[]) => {
@@ -61,8 +67,7 @@ export function hop(l: Link | null, fromArtist: boolean): string {
     const words = known.map(plain),
       things = [...new Set(words.map((w) => w.thing))],
       strange = words.filter((w) => !w.did).map((w) => w.thing);
-    if (!fromArtist)
-      return `with ${things.length > 4 ? some(things, 3) : and(things)}${/\bby$/i.test(things.at(-1)!) && things.length < 5 ? '' : ' by'}`; // "Created By" already ends that way
+    if (!fromArtist) return `with ${things.length > 4 ? some(things, 3) : and(things)} by`;
     const did = [...new Set(words.flatMap((w) => w.did ?? []))],
       played = did.filter((d) => d.startsWith('played ')).map((d) => d.slice(7));
     const doings = [

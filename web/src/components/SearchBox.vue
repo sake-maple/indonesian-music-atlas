@@ -14,6 +14,7 @@ const props = defineProps<{
   only?: (hit: Hit) => boolean;
   to: (hit: Hit) => string;
   none: string;
+  note?: string; // always under the results
 }>();
 const emit = defineEmits<{ pick: [hit: Hit] }>();
 
@@ -89,6 +90,7 @@ function pick(hit: Hit) {
         Search isn't answering. <button class="go alt" @mousedown.prevent @click="search()">Try again</button>
       </div>
       <p v-else-if="!found?.length" role="status">{{ none }}</p>
+      <p v-if="note && !failed">{{ note }}</p>
     </ComboboxContent>
   </ComboboxRoot>
 </template>

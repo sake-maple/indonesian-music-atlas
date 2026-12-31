@@ -40,7 +40,8 @@ const lists = computed(() =>
       artists-only
       :only="(h) => ids.has(h.id)"
       :to="(h) => `#/map/${h.id}`"
-      none="No act by that name on the map. People without a record of their own aren't on it."
+      none="No act by that name."
+      note="Only acts with a record of their own are on the map. Find everyone else in the search at the top."
       placeholder="For example God Bless"
     />
     <template v-if="chosen">

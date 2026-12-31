@@ -301,7 +301,8 @@ select (select count(*)::int from found) as total, coalesce(json_agg(json_build_
   order by reason not like '%on the same record', a_name, b_name, a_id, b_id), '[]') as pairs from part`;
 
 // What the map draws, one entry per album. $1: artists and $2: releases to show, or null for the whole map.
-// $3: also show everything linked to them.
+// $3: also show everything linked to them. $4: also count what the artists did under their Discogs aliases, for a story.
+// creditedAs: the alias, if the first version that credits the artist uses that name.
 // edition: the year of the first version that credits the artist, when the album is older than that.
 // The kind and number of links of an artist count the whole atlas, not just this part.
 const MAP = `
@@ -320,12 +321,17 @@ with member as materialized (${memberships('links')}
   select album_id as id from albums where $1::int[] is null
   union select id from open_albums
   union select al.album_id from links l join albums al using (release_id) where $3 and l.artist_id in (select id from open_artists)
-), profiles as (
+), own as (
   select id as profile, id from shown_artists union all select alias_id, artist_id from artist_aliases where artist_id in (select id from shown_artists)
+), profiles as (
+  select profile, id, null as name from own
+  union select d.alias_id, own.id, x.display_name from own join discogs_aliases d on d.artist_id = own.profile join artists x on x.id = d.alias_id
+  where $4 and d.alias_id not in (select profile from own)
 ), credited as materialized (
   select p.id as artist_id, al.album_id, bool_or(c.kind = 'main') as main, bool_or(c.kind = 'track') as track,
          coalesce(array_agg(distinct c.role) filter (where c.role is not null), '{}') as roles, bool_or(c.verified) as verified,
-         case when not bool_or(r.year is null) then min(r.year) end as year
+         case when not bool_or(r.year is null) then min(r.year) end as year,
+         (array_agg(p.name order by r.year, p.name nulls first))[1] as credited_as
   from profiles p join credits c on c.artist_id = p.profile join albums al on al.release_id = c.release_id join releases r on r.id = c.release_id group by 1, 2
 ), first_year as (
   select al.album_id, min(r.year) as first from albums al join releases r on r.id = al.release_id where al.album_id in (select id from shown_albums) group by 1
@@ -345,7 +351,7 @@ select
      'type', ${KIND('p.is_band', 'p.in_band', 'l.main', 'l.track')}) order by a.id), '[]')
    from links_of l join artists a using (id) join profile p using (id) left join bands_of b using (id)) as artists,
   (select coalesce(json_agg(json_build_object('artistId', artist_id, 'albumId', album_id, 'main', main, 'track', track, 'roles', roles, 'verified', verified,
-     'edition', case when year > first then year end) order by artist_id, album_id), '[]')
+     'edition', case when year > first then year end, 'creditedAs', credited_as) order by artist_id, album_id), '[]')
    from credited join first_year using (album_id)) as links,
   (select coalesce(json_agg(m order by m."bandId", m."memberId"), '[]') from member m
    where m."bandId" in (select id from shown_artists) and m."memberId" in (select id from shown_artists)) as members`;
@@ -439,7 +445,8 @@ export const readMap = async (
   artists: Ids = null,
   releases: Ids = null,
   neighbours = false,
-): Promise<MapRow> => (await db.query(MAP, [artists, releases, neighbours])).rows[0];
+  aliases = false,
+): Promise<MapRow> => (await db.query(MAP, [artists, releases, neighbours, aliases])).rows[0];
 
 async function findNames(db: Pool, short: boolean, values: [string, boolean]) {
   const client = await db.connect();
@@ -477,7 +484,7 @@ export function buildApi(db: Pool, opts: FastifyServerOptions = {}) {
       .send({ statusCode: 500, error: 'Internal Server Error', message: 'The atlas is not responding' });
   });
 
-  const map = (artists: Ids, releases: Ids, neighbours = false) => readMap(db, artists, releases, neighbours);
+  const map = (artists: Ids, releases: Ids) => readMap(db, artists, releases);
 
   app.get<{ Querystring: { q: string; artistsOnly: boolean } }>(
     '/search',
@@ -549,7 +556,7 @@ export function buildApi(db: Pool, opts: FastifyServerOptions = {}) {
     async (req) => {
       const keys = (req.query.open ?? req.query.only)!.split(',');
       const ids = (type: string) => keys.filter((k) => k[0] === type).map((k) => Number(k.slice(1)));
-      return map(ids('a'), ids('r'), !!req.query.open);
+      return readMap(db, ids('a'), ids('r'), !!req.query.open, !!req.query.only);
     },
   );
 
