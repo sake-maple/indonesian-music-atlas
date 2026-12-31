@@ -17,7 +17,7 @@ import { opener, openerGraph, start } from '../state/atlas.ts';
       </div>
       <p class="what">See who played on whose record, who was in which band, and how one act leads to another.</p>
     </section>
-    <StoryChart :graph="openerGraph!" />
+    <div class="sheet"><StoryChart :graph="openerGraph!" /></div>
   </div>
   <h2>Pull out a decade</h2>
   <p>The fuller the left reel, the more records.</p>
@@ -77,9 +77,9 @@ import { opener, openerGraph, start } from '../state/atlas.ts';
   outline-color: #fff;
 }
 
-.inlay .chart {
-  margin: 0 10px 10px 14px;
-  width: calc(100% - 24px);
+/* The space is around the chart, not its margin: Firefox would take that off its width twice. */
+.sheet {
+  padding: 0 10px 10px 14px;
 }
 
 .full h2 {
@@ -131,9 +131,8 @@ import { opener, openerGraph, start } from '../state/atlas.ts';
     font-size: 16px;
   }
 
-  .inlay .chart {
-    margin: 0 20px 8px;
-    width: calc(100% - 40px);
+  .sheet {
+    padding: 0 20px 8px;
   }
 
   .ways {
