@@ -1,7 +1,7 @@
 // The last part of `npm run db:load`: works out the whole map from the new data and saves it for the site.
 // It runs after the load, so until it finishes the site shows the previous map.
 import pg from 'pg';
-import { readMap } from './api.ts';
+import { readMap } from './queries.ts';
 import { whole } from './whole.ts';
 
 const name = process.env.PGDATABASE || 'indonesian_music_atlas'; // a name, or a full address

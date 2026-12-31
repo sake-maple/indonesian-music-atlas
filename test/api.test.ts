@@ -5,7 +5,9 @@ import { readFile } from 'node:fs/promises';
 import type { AddressInfo } from 'node:net';
 import { after, before, test } from 'node:test';
 import pg from 'pg';
-import { buildApi, readMap, shareSong } from '../src/api.ts';
+import { buildApi } from '../src/api.ts';
+import { readMap } from '../src/queries.ts';
+import { shareSong } from '../src/route.ts';
 import { whole } from '../src/whole.ts';
 
 const NAME = 'indonesian_music_atlas_test';

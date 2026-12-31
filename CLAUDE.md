@@ -27,7 +27,7 @@ Node 22.18+ runs the TypeScript directly, so there is no build step. Use only er
 - [x] Run on the December 2026 dump: 65 releases kept, 61 of 69 prototype credits confirmed
 - [x] Step 2: PostgreSQL tables, keyed on Discogs IDs. See `db/`
 - [x] Step 3: monthly import. The owner runs `npm run update` (`update.sh`) once a month, because Discogs refuses downloads from GitHub's servers (HTTP 403). Don't disguise the import to get around that. The script saves the data as a GitHub release and starts `publish.yml`, which loads it into Neon
-- [x] Step 4: Fastify API: search, artist and release details, route between two artists. See `src/api.ts`
+- [x] Step 4: Fastify API: search, artist and release details, route between two artists. `src/api.ts` has the addresses, `src/queries.ts` the SQL and `src/route.ts` the route search
 - [x] Step 5a: Vue site in `web/`: map, Connect and Explore. The prototype's Stories tab is left out until there are real stories
 - [x] Step 5b: online at https://indonesian-music-atlas.vercel.app since 30 December 2026. Vercel runs the site and API, Neon the database. See "Put it online" in `docs/running.md`
 - [x] Step 6: the whole Indonesian scene. Aksara was only the starting point, so don't centre new work on it. In this order, one branch each:
@@ -40,7 +40,7 @@ Node 22.18+ runs the TypeScript directly, so there is no build step. Use only er
   - [x] 6. The whole scene, live since 30 December 2026: 12,470 acts chosen, 37,167 releases and 30,052 albums in December 2026. One branch each:
     - [x] 6.1 The site loads only the part it shows. Connect's dropdowns became search boxes
     - [x] 6.2 New whole map: one dot per act, lines for shared records and people. `src/load-map.ts` works out the positions after each load, in about 20 seconds at full size. Dots stay white: colours by decade would be confetti, and yellow means what you point at
-    - [x] 6.3 Faster Connect: `db/prepare.sql` turns the `links` and `albums` views into tables, and `findRoute` in `src/api.ts` searches from both ends. Duplicate flags need evidence besides the name, which leaves about 1,580 pairs at full size
+    - [x] 6.3 Faster Connect: `db/prepare.sql` turns the `links` and `albums` views into tables, and `findRoute` in `src/route.ts` searches from both ends. Duplicate flags need evidence besides the name, which leaves about 1,580 pairs at full size
     - [x] 6.4 All the data, chosen by the rule below. It lives in a monthly GitHub release (`atlas-data.tar.gz`), not in Git. No more special import of Aksara's label, lists of acts to follow or foreign acts to hide. Placeholder names are flagged by rule.
     - [x] 6.5 Opening page: for each decade, the two acts on the most compilations. Counting records favoured net labels with hundreds of small releases
   - [x] Portfolio polish: an About page (`#/about`), the credit "Made by 「ＲＩＣＫ」", and a picture for shared links (`web/public/preview.jpg`, a drawing of the December 2026 map that isn't updated monthly)
@@ -50,7 +50,7 @@ Node 22.18+ runs the TypeScript directly, so there is no build step. Use only er
     - [x] 1. Small screens: under 860 px the page scrolls, and one finger is for the page, two for the map. Credits above versions, page titles, focus, honest search errors
     - [x] 2. Later editions: the map always shows the year, at the free spot nearest the middle of the line
     - [x] 3. New header and opening page: search at the top of every page, one menu (at the bottom on phones, until Kaset's tabs), the story first, a key instead of an introduction
-    - [x] 4. Decades, genres, styles and labels: lines between acts, read from the whole map (`NEAR` in `src/api.ts`). They can come from any year, and the key says so. A phone gets the 30 biggest acts
+    - [x] 4. Decades, genres, styles and labels: lines between acts, read from the whole map (`NEAR` in `src/queries.ts`). They can come from any year, and the key says so. A phone gets the 30 biggest acts
     - [x] 5a. Maps in reading order: stories from old to new. Records and routes had maps too, until Kaset
     - [x] 5b. An act's map was two columns, its records from old to new, until Kaset. Rings were tried: they left 8 of Chrisye's 42 names out. The map no longer grows: opening something starts a clean map
     - [x] 5c. Songs on record pages, with who sings and who writes each one (`songs` in `web/src/lib/credits.ts`). The titles were already in the imported files, now in `releases.songs`. A credit whose song is unclear stays in the list of people only, such as "song 2" on a cassette with A1 and B1
@@ -64,7 +64,7 @@ Node 22.18+ runs the TypeScript directly, so there is no build step. Use only er
     - [x] 7. Whole map: a grid with letters and numbers, the 36 biggest acts in orange and in an index that says which square they are in (`BIG` and `square` in `web/src/map/whole.ts`). Act pages, without a map: every record as a cassette, by decade, in the colour of what the act did on it (`part` in `web/src/lib/credits.ts`). The old map showed 40 of Chrisye's 178 records. The whole map is the only map left
   - [x] After the reviews of 31 December 2026, one branch each:
     - [x] 1. API: refuse unknown parameters, keep the whole map in memory, plain error messages, basic security headers
-    - [x] 2. Search: the biggest act with exactly that name or spelling first, then how well a name fits plus how many records it has (`SEARCH` in `src/api.ts`). Rows show counts, years, whose record it is, and the other spelling that matched. One or two letters only find names that start with them
+    - [x] 2. Search: the biggest act with exactly that name or spelling first, then how well a name fits plus how many records it has (`SEARCH` in `src/queries.ts`). Rows show counts, years, whose record it is, and the other spelling that matched. One or two letters only find names that start with them
     - [x] 3. Loading and moving around: no page jump, a loading sign after 300 ms, `TroubleNote.vue` with Try again, own font files in `web/src/fonts/`, the introduction on phones. `state/place.ts` keeps the scroll position and the filter (`kept`) of every page in the browser's history
     - [x] 4. Stories: the opening page's card on every story (`StoryInlay.vue`), with who was in which band under the chart. Pages change only when their data is there (`opened` in `state/atlas.ts`). Every page but the whole map has the full width, and the small map is gone
     - [x] 5. Whole map: find any act by name, from its own page or by clicking a dot (`#/map/<id>`, `chosen` in `state/atlas.ts`), and see who it is linked to. Buttons and arrow keys move the map. It counts every record an act is on, like search and act pages, where it used to count only the act's own: 51 instead of 178 for Chrisye
@@ -94,13 +94,15 @@ Node 22.18+ runs the TypeScript directly, so there is no build step. Use only er
 
 ## Proposed approach
 
-- PostgreSQL, with a route finder in `src/api.ts` that searches from both ends rather than a graph database, and `pg_trgm` for typo-tolerant name search.
+- PostgreSQL, with a route finder in `src/route.ts` that searches from both ends rather than a graph database, and `pg_trgm` for typo-tolerant name search.
 - No Kafka, microservices or user accounts for now.
 - Don't mix up the names. `artist_aliases` holds duplicate profiles merged by hand. `discogs_aliases` holds Discogs' own aliases, which stay separate. `name_variations` (ANV) are spellings on one profile, which already share an ID.
 - Who gets in (`src/who.ts`): an act whose Discogs profile says it is Indonesian is in, and one whose profile says foreign is out. If the profile doesn't say, it is in when at least half its releases came out in Indonesia. Tested: keeps all 55 followed acts and none of the 11 marked foreign. Careful with "English: ..." in a profile, which is a translation, not a nationality. A birthplace in Indonesia doesn't count when the profile also mentions another country: Henk Badings was born in Bandung, but is a Dutch composer. A compilation is in when at least half its known track artists are. Foreign acts only appear when they share a record with one that is in. Mistakes are fixed on Discogs, not in a list here.
 - `country = Indonesia` alone misses foreign pressings, so an accepted act is followed to every country.
 
 ## Decisions
+
+`docs/decisions.md` explains the biggest of these for people who read the repo. When one changes, change it there too.
 
 - `main` is the live site. Make every change on a short-lived branch and merge it by pull request, never commit to `main` directly. There is no `develop` branch. See "Make a change" in `docs/running.md`.
 - `data/` holds the imported files, which Git ignores. `test/data/` is a small part of the real data from before the whole scene, kept for the tests.
