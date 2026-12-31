@@ -188,6 +188,21 @@ test('the opening page: decades by earliest version, and acts with three dated r
   } finally { await db.query("update releases set year = null; delete from credits where artist_id = 1 and release_id in (2, 3)"); }
 });
 
+test('search puts the exact name first, then the ones with most records, and tells equal names apart', async () => {
+  await db.query(`insert into artists (id, name) values (201,'Nada'),(202,'Nada (2)'),(203,'Nada Baru'),(204,'Somebody');
+    insert into releases (id, title, year, formats) values (301,'Lagu Satu',1970,'{}'),(302,'Lagu Dua',1985,'{}'),(303,'Lagu Tiga',1990,'{}');
+    insert into credits (release_id, artist_id, credited_as, kind) values (301,202,'Nada','main'),(302,202,'Nada','main'),(303,201,'Nada','main'),(301,203,'Nada Baru','credit'),(302,203,'Nada Baru','credit'),(303,203,'Nada Baru','credit'),(303,204,'Nada','credit');
+    insert into links select artist_id, release_id, true from credits where release_id > 300; insert into albums select id, id, false from releases where id > 300;
+    insert into names select distinct c.artist_id, n.name from credits c join artists a on a.id = c.artist_id, lateral (values (a.display_name), (c.credited_as)) n(name) where c.release_id > 300`);
+  try {
+    const { results } = (await get('/search?q=nada')).body;
+    assert.deepEqual(results.filter((r: any) => r.id > 200).map((r: any) => [r.id, r.records, r.year, r.lastYear, r.spelling]), [[202, 2, 1970, 1985, null], [201, 1, 1990, 1990, null], [203, 3, 1970, 1990, null], [204, 1, 1990, 1990, 'Nada']]);
+    const [record] = (await get('/search?q=lagu%20satu')).body.results;
+    assert.deepEqual([record.id, record.records, record.year, record.by], [301, null, 1970, ['Nada']]);
+    assert.deepEqual((await get('/search?q=na')).body.results.map((r: any) => r.id).sort(), [201, 202, 203, 204]); // two letters: only the start of a name
+  } finally { await db.query('delete from names where id > 200; delete from links where release_id > 300; delete from albums where release_id > 300; delete from credits where release_id > 300; delete from releases where id > 300; delete from artists where id > 200'); }
+});
+
 test('search says what each result is, and can leave out everything but artists', async () => {
   const kinds = async (q: string) => (await get(`/search?${q}`)).body.results.map((r: any) => `${r.kind} ${r.name}`);
   assert.deepEqual(await kinds('q=rekaman'), ['label Rekaman']);

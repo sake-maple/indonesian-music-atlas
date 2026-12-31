@@ -62,7 +62,7 @@ Node 22.18+ runs the TypeScript directly, so there is no build step. Use only er
     - [x] 7. Whole map: a grid with letters and numbers, the 36 biggest acts in orange and in an index that says which square they are in (`BIG` and `square` in `web/src/map/whole.ts`). Act pages, without a map: every record as a cassette, by decade, in the colour of what the act did on it (`part` in `web/src/lib/credits.ts`). The old map showed 40 of Chrisye's 178 records. Only stories and the whole map are still maps
   - [ ] After the reviews of 31 December 2026, one branch each:
     - [x] 1. API: refuse unknown parameters, keep the whole map in memory, plain error messages, basic security headers
-    - [ ] 2. Search: the exact name first, then most records, with counts and years on each row, and faster queries
+    - [x] 2. Search: the biggest act with exactly that name first, then how well a name fits plus how many records it has (`SEARCH` in `src/api.ts`). Rows show counts, years, whose record it is, and the other spelling that matched. One or two letters only find names that start with them
     - [ ] 3. Loading and moving around: no page jump, a loading sign, Try again, Back keeps your place, own font files, the introduction on phones
     - [ ] 4. Stories: the chart from the opening page, with who was in which band under it
     - [ ] 5. Whole map: find any act, and move around without dragging

@@ -11,7 +11,8 @@ export interface Start { month: string | null; decades: { decade: number | null;
 export interface Group { name: string; records: number; actCount: number; acts: (Named & { records: number })[]; listedCount: number; listed: { id: number; title: string; year: number | null }[]; styles: string[]; map: MapData }
 export interface Step { type: 'artist' | 'release'; id: number; name: string; year: number | null }
 export interface Route { from: Named; to: Named; steps: Step[]; map: MapData }
-export interface Hit { type: 'artist' | 'release' | 'label' | 'genre' | 'style'; id: number; name: string; kind: string }
+/** spelling: the other name that matched. by: whose record it is. */
+export interface Hit { type: 'artist' | 'release' | 'label' | 'genre' | 'style'; id: number; name: string; kind: string; records?: number | null; year?: number | null; lastYear?: number | null; spelling?: string | null; by?: string[] | null }
 export interface Credit { artistId?: number | null; name?: string; creditedAs: string; kind: 'main' | 'track' | 'credit'; role: string | null; roleDetail: string | null; tracks: string | null; verified: boolean }
 export interface Pair { a: { id: number; name: string }; b: { id: number; name: string }; reason: string }
 export interface Pairs { total: number; pairs: Pair[] }

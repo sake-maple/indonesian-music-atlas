@@ -2,6 +2,8 @@
 import { ComboboxAnchor, ComboboxContent, ComboboxInput, ComboboxItem, ComboboxRoot } from 'reka-ui';
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue';
 import type { Hit } from '../lib/api.ts';
+import { aside, facts } from '../lib/credits.ts';
+import { open } from '../state/address.ts';
 import { useSearch } from '../state/search.ts';
 
 defineOptions({ inheritAttrs: false }); // they belong on the input
@@ -9,23 +11,32 @@ defineOptions({ inheritAttrs: false }); // they belong on the input
 const props = defineProps<{ name?: string; artistsOnly?: boolean; to: (hit: Hit) => string; none: string }>();
 const emit = defineEmits<{ pick: [hit: Hit] }>();
 
-const { q, found, failed, search, clear } = useSearch(props.artistsOnly);
+const { q, found, answered, failed, search, clear } = useSearch(props.artistsOnly);
 const typing = ref(false);
 const text = computed(() => (typing.value || q.value ? q.value : props.name ?? ''));
 const list = useTemplateRef('list');
-watch(found, async () => { await nextTick(); list.value?.highlightFirstItem?.(); }); // so Enter opens it
+let waiting = ''; // Enter came before the results for this text did
+watch(found, async () => {
+  const first = found.value?.[0];
+  if (first && waiting && waiting === q.value) { open(props.to(first)); pick(first); }
+  waiting = '';
+  await nextTick();
+  list.value?.highlightFirstItem?.(); // so Enter opens it
+});
+/** Until the results fit the text, Enter would open the best match for what was typed before. */
+function enter(e: KeyboardEvent) { if (q.value.trim() && q.value !== answered.value) { e.preventDefault(); e.stopPropagation(); waiting = q.value; } }
 /** Leaving the box shows its new name, closes a phone's keyboard, and lets the page move the focus to what was opened. */
 function pick(hit: Hit) { emit('pick', hit); (document.activeElement as HTMLElement | null)?.blur(); }
 </script>
 
 <template>
-  <ComboboxRoot ref="list" class="search" :open="!!found" :model-value="null" ignore-filter :reset-search-term-on-blur="false" @update:open="$event || clear()">
+  <ComboboxRoot ref="list" class="search" :open="!!found" :model-value="null" ignore-filter :reset-search-term-on-blur="false" @update:open="$event || clear()" @keydown.enter.capture="enter">
     <ComboboxAnchor as-child>
-      <ComboboxInput v-bind="$attrs" type="search" maxlength="100" :model-value="text" :display-value="() => ''" @update:model-value="typing && (q = $event)" @focus="typing = true" @blur="typing = false" @keydown.esc="clear()" />
+      <ComboboxInput v-bind="$attrs" type="search" maxlength="60" :model-value="text" :display-value="() => ''" @update:model-value="typing && (q = $event)" @focus="typing = true" @blur="typing = false" @keydown.esc="clear()" />
     </ComboboxAnchor>
     <ComboboxContent class="hits">
       <ComboboxItem v-for="h in found" :key="`${h.type}-${h.id ?? h.name}`" as="a" :href="to(h)" :value="h" @select="pick(h)">
-        <span>{{ h.name }}</span><span class="kind">{{ h.kind }}</span>
+        <span class="what">{{ h.name }}<small v-if="aside(h)">{{ aside(h) }}</small></span><span class="kind">{{ facts(h) }}</span>
       </ComboboxItem>
       <div v-if="failed" class="row" role="alert">Search isn't answering. <button class="go alt" @mousedown.prevent @click="search()">Try again</button></div>
       <p v-else-if="!found?.length" role="status">{{ none }}</p>
@@ -78,10 +89,12 @@ input[type="search"]:not(:focus)::-webkit-search-cancel-button {
 }
 
 .hits > a {
+  flex: none; /* Reka UI stacks the rows as a flexbox, which would squeeze them */
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
-  gap: 12px;
+  gap: 0 12px;
   min-height: 44px;
   padding: 8px 10px;
   border-radius: 3px;
@@ -93,6 +106,17 @@ input[type="search"]:not(:focus)::-webkit-search-cancel-button {
 .hits [data-highlighted] {
   background: var(--hot);
   color: #1c1358;
+}
+
+/* Next to a long name in a narrow box, the facts go below it. */
+.hits .what {
+  flex: 1 1 130px;
+}
+
+.hits small {
+  display: block;
+  font-size: 14px;
+  font-weight: 400;
 }
 
 .hits .kind {
