@@ -1,4 +1,4 @@
-import Fastify, { type FastifyServerOptions } from 'fastify';
+import Fastify, { type FastifyError, type FastifyServerOptions } from 'fastify';
 import type { Pool } from 'pg';
 
 const id = { type: 'integer', minimum: 1, maximum: 2147483647 } as const;
@@ -339,6 +339,20 @@ async function findNames(db: Pool, values: [string, boolean]) {
 export function buildApi(db: Pool, opts: FastifyServerOptions = {}) {
   const app = Fastify(opts);
 
+  // Only the parameters a route knows, and no zero characters, which PostgreSQL can't store. This runs before any query.
+  app.addHook('onRequest', async (req, reply) => {
+    const known = (req.routeOptions.schema?.querystring as { properties?: object } | undefined)?.properties ?? {};
+    if (!req.is404 && (/%00/.test(req.url) || Object.keys(req.query as object).some((name) => !Object.hasOwn(known, name)))) {
+      return reply.code(400).send({ statusCode: 400, error: 'Bad Request', message: 'Unknown parameter or character' });
+    }
+  });
+  // What went wrong inside is for the log, not for visitors.
+  app.setErrorHandler((err: FastifyError, req, reply) => {
+    if (err.statusCode && err.statusCode < 500) return reply.send(err);
+    req.log.error(err);
+    return reply.code(500).send({ statusCode: 500, error: 'Internal Server Error', message: 'The atlas is not responding' });
+  });
+
   const map = (artists: Ids, releases: Ids, neighbours = false) => readMap(db, artists, releases, neighbours);
 
   app.get<{ Querystring: { q: string; artistsOnly: boolean } }>('/search', {
@@ -371,8 +385,14 @@ export function buildApi(db: Pool, opts: FastifyServerOptions = {}) {
     return map(ids('a'), ids('r'), !!req.query.open);
   });
 
+  // Kept for an hour: it is by far the biggest answer, and it changes once a month.
+  let saved: { doc: string; until: number } | undefined;
   app.get('/whole', async (_req, reply) => {
-    const doc = (await db.query('select doc::text from whole_map')).rows[0]?.doc;
+    if (!saved || saved.until < Date.now()) {
+      const row = (await db.query('select doc::text from whole_map')).rows[0];
+      saved = row && { doc: row.doc, until: Date.now() + 3_600_000 };
+    }
+    const doc = saved?.doc;
     if (!doc) return reply.code(503).send({ statusCode: 503, error: 'Service Unavailable', message: 'The whole map is still being worked out' });
     return reply.type('application/json').send(doc);
   });
@@ -384,6 +404,10 @@ export function buildApi(db: Pool, opts: FastifyServerOptions = {}) {
       kind: { enum: ['era', 'genre', 'style', 'label'] }, name: { type: 'string', maxLength: 100, default: '' }, id: { type: 'integer', minimum: -2147483648, maximum: 2147483647, default: 0 },
     } } },
   }, async (req, reply) => {
+    // A decade or label goes by its ID, a genre or style by its name. The site sends both, and they have to agree.
+    const { kind, name, id: number } = req.query;
+    const agree = kind === 'genre' || kind === 'style' ? number === 0 : ['', String(number), number === 0 ? 'unknown' : ''].includes(name);
+    if (!agree) return reply.code(404).send({ statusCode: 404, error: 'Not Found', message: 'Not in the atlas' });
     const group = (await db.query(GROUP, [req.query.kind, req.query.name, req.query.id])).rows[0];
     if (!group.records) return reply.code(404).send({ statusCode: 404, error: 'Not Found', message: 'Not in the atlas' });
     const ids = (list: { id: number }[]) => list.map((x) => x.id);

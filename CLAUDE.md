@@ -60,6 +60,13 @@ Node 22.18+ runs the TypeScript directly, so there is no build step. Use only er
     - [x] 5. Record page, without a map: the unfolded card, and one tape with every edition and who came in with each (`EditionTape.vue`, `editions` in `web/src/lib/credits.ts`). The tape is drawn as it scrolls into view
     - [x] 6. Decades, genres, styles and labels, without a map: the 40 biggest acts as cassettes on a shelf, with arcs between linked acts (`ActShelf.vue`). `web/src/map/shelf.ts` picks the order that keeps the arcs short. Under 860 px the cassettes lie on their side
     - [x] 7. Whole map: a grid with letters and numbers, the 36 biggest acts in orange and in an index that says which square they are in (`BIG` and `square` in `web/src/map/whole.ts`). Act pages, without a map: every record as a cassette, by decade, in the colour of what the act did on it (`part` in `web/src/lib/credits.ts`). The old map showed 40 of Chrisye's 178 records. Only stories and the whole map are still maps
+  - [ ] After the reviews of 31 December 2026, one branch each:
+    - [x] 1. API: refuse unknown parameters, keep the whole map in memory, plain error messages, basic security headers
+    - [ ] 2. Search: the exact name first, then most records, with counts and years on each row, and faster queries
+    - [ ] 3. Loading and moving around: no page jump, a loading sign, Try again, Back keeps your place, own font files, the introduction on phones
+    - [ ] 4. Stories: the chart from the opening page, with who was in which band under it
+    - [ ] 5. Whole map: find any act, and move around without dragging
+    - [ ] 6. Wording and small fixes: roles as sentences, two names for one person, 320 px, contrast
   - Later: cities. Discogs lacks them, so they need work by hand
 
 ## Front end
@@ -93,6 +100,7 @@ Node 22.18+ runs the TypeScript directly, so there is no build step. Use only er
 - With "Skip compilations" on, someone whose credits on a record all name songs, singer or writer, connects through it only to people who share a song or are on the whole record. Two guests on different songs connect only through the record's main artist (guest, record, main artist, same record, guest), never through its designer, and no route visits a person twice. Don't mark such records as compilations instead: that would cut singers off from the orchestra behind them.
 - Prototype credits that Discogs lacks are kept with `source = 'manual'` and `verified = false`.
 - Possible duplicates are flagged, never merged automatically. The owner doesn't want to fix data by hand, so nothing may wait for a review. Fixes belong on Discogs first.
+- The API answers only what the site asks for: unknown parameters are refused before any query, and errors go to the log, not to visitors. Keep it that way for new routes, because both hosts are free plans.
 - Merging updates the site before the database, so new API code must also work on the old tables for a few minutes.
 - A load builds the new tables in a schema of their own (`next`) and swaps them at the end (`db/swap.sql`). Before that, the live site failed for about 90 seconds during each load. Never drop or change a table in `public` earlier in the load.
 - Each load rebuilds every table, so manual fixes belong in `db/manual.sql`, never in the database itself.

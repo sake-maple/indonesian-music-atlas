@@ -98,6 +98,8 @@ Then open http://localhost:5173. `npm run web:build` makes the production files 
 | `/map?open=a3675544,r5224981` | Up to five opened artists (`a`) and releases (`r`), and what is next to them |
 | `/whole` | The whole map: every act with its place, and the lines between them. `npm run db:load` works it out |
 
+A parameter that isn't in this table gets a 400, so add a new one to the route's schema in `src/api.ts` too. The API keeps `/whole` in memory for an hour, so restart it to see a new map at once.
+
 IDs are Discogs IDs. In a route, `nextVerified` is false when the link to the next step is an unverified credit.
 
 `npm test` also needs PostgreSQL running and `psql` on your `PATH`. It creates and removes its own test databases.
