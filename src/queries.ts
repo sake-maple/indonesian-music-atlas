@@ -279,6 +279,34 @@ select case $1 when 'era' then case $3 when 0 then 'Year unknown' else $3 || 's'
     select s as name, count(distinct al.album_id) as n from al join releases r on r.id = al.release_id, unnest(r.styles) s
     where $1 = 'genre' and al.album_id in (select id from picked) group by 1 order by 2 desc, 1 limit 10) t) as styles`;
 
+// Songs that several acts recorded, from src/load-songs.ts.
+const SONG_CARD = `json_build_object('id', s.id, 'title', s.title, 'writers', s.writers, 'either', s.either, 'acts', s.act_count)`;
+
+/** $1: the song. With it the most recorded other songs by its writers. */
+export const SONG = `
+select s.id, s.title, s.writers, s.either, s.named, s.acts,
+  (select coalesce(json_agg(card order by act_count desc, id), '[]') from (
+    select ${SONG_CARD} as card, s.act_count, s.id from songs s
+    where s.id <> $1 and exists (select from jsonb_array_elements(s.writers) w where w->>'id' in (select jsonb_array_elements(writers)->>'id' from songs where id = $1))
+    order by s.act_count desc, s.id limit 12) x) as more
+from songs s where s.id = $1`;
+
+/** For the opening page. A writer that only a few records name says too little: White Christmas has 3. */
+export const MOST_RECORDED = `
+select coalesce(json_agg(card order by act_count desc, id), '[]') as songs from (
+  select ${SONG_CARD} as card, s.act_count, s.id from songs s where s.named >= 5 order by s.act_count desc, s.id limit 10) x`;
+
+/** The lines of release $1 that have a song page. */
+export const SONGS_ON = `
+select coalesce(json_agg(json_build_object('line', p.line, 'id', s.id, 'acts', s.act_count) order by p.line), '[]') as songs
+from song_places p join songs s on s.id = p.song_id where p.release_id = $1`;
+
+/** The three most recorded songs with $1 in their title, or starting with it when it is short. */
+export const FIND_SONGS = (short: boolean) => `
+select 'song' as type, s.id, s.title as name, 'song' as kind, s.act_count as acts, (select json_agg(w->>'name') from jsonb_array_elements(s.writers) w) as by
+from songs s where position(lower($1) in lower(s.title)) ${short ? '= 1' : '> 0'}
+order by lower(s.title) = lower($1) desc, s.act_count desc, s.id limit 3`;
+
 export type Ids = number[] | null;
 interface MapRow {
   albums: { id: number; title: string; year: number | null; versions: number[] }[];

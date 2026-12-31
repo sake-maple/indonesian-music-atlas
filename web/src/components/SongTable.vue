@@ -1,9 +1,13 @@
 <script setup lang="ts">
 import { computed, useTemplateRef } from 'vue';
+import type { ReleaseDetail } from '../lib/api.ts';
 import type { songs } from '../lib/credits.ts';
+import { count } from '../lib/words.ts';
 import NameLinks from './NameLinks.vue';
 
-const props = defineProps<{ songs: ReturnType<typeof songs> }>();
+/** pages: the lines that have a page of their own, because several acts recorded the song. */
+const props = defineProps<{ songs: ReturnType<typeof songs>; pages: ReleaseDetail['songPages'] }>();
+const pageOf = computed(() => new Map(props.pages.map((p) => [p.line, p])));
 const columns = computed(() =>
   (
     [
@@ -37,6 +41,10 @@ defineExpose({
           <th scope="row">
             <small v-if="s.position">{{ s.position }}</small> {{ s.title || 'Untitled' }}
             <div v-if="s.by.length" class="small"><NameLinks :list="s.by" /></div>
+            <a v-if="pageOf.get(i)" class="many" :href="`#/song/${pageOf.get(i)!.id}`"
+              >{{ count(pageOf.get(i)!.acts, 'act') }}<span class="did"> recorded it</span
+              ><span class="unseen">: {{ s.title }}</span></a
+            >
           </th>
           <td v-for="[name, list] in columns" :key="name"><NameLinks :list="s[list]" /></td>
         </template>
@@ -92,6 +100,12 @@ defineExpose({
   .songs thead th:first-child:not(:last-child) {
     width: 34%;
   }
+
+  /* No room, but a screen reader still says it. */
+  .songs .did {
+    position: absolute;
+    clip-path: inset(50%);
+  }
 }
 
 .songs small {
@@ -107,5 +121,20 @@ defineExpose({
 
 .songs a {
   font-weight: 400;
+}
+
+.songs .many {
+  display: table; /* on a line of its own, as wide as its text */
+  margin-top: 6px;
+  padding: 5px 10px;
+  border-radius: 4px;
+  background: var(--fill);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.songs .many:hover {
+  background: var(--hot);
+  color: #1c1358;
 }
 </style>

@@ -445,6 +445,44 @@ test('unknown parameters, zero characters and mismatched groups never reach the 
   }
 });
 
+test('songs have a page, are on the records they are on, and are found by search', async () => {
+  const save = `insert into songs values
+    ('pagi-2', 'Pagi', '[{"id":2,"name":"Budi Narottama"}]', false, 6, 5, '[{"id":1,"name":"Ana"}]'),
+    ('sore-2', 'Sore', '[{"id":2,"name":"Budi Narottama"}]', false, 4, 2, '[]'),
+    ('ana-9', 'Ana', '[{"id":9,"name":"Orang"}]', false, 3, 3, '[]');
+    insert into song_places values (1, 0, 'pagi-2')`;
+  await db.query(save);
+  try {
+    const { body } = await get('/songs/pagi-2');
+    assert.deepEqual(
+      [body.title, body.named, names(body.acts), body.more.map((s: any) => s.id)],
+      ['Pagi', 5, ['Ana'], ['sore-2']],
+    );
+    assert.deepEqual((await get('/releases/1')).body.songPages, [{ line: 0, id: 'pagi-2', acts: 6 }]);
+    assert.deepEqual((await get('/releases/2')).body.songPages, []);
+    assert.deepEqual(
+      (await get('/start')).body.songs.map((s: any) => s.id),
+      ['pagi-2'],
+    ); // five acts name the writer
+    const hits = async (q: string) => (await get(`/search?q=${q}`)).body.results.map((r: any) => `${r.type} ${r.name}`);
+    assert.deepEqual(await hits('pagi'), ['song Pagi']);
+    assert.deepEqual((await hits('ana')).slice(0, 2), ['artist Ana', 'song Ana']); // the act stays on top
+    assert.deepEqual(await hits('pagi&artistsOnly=true'), []);
+    for (const u of ['/songs/pagi', '/songs/Pagi-2', '/songs/pagi-02', '/songs/pagi%2D2', '/songs/pagi-2?x=1'])
+      assert.equal((await get(u)).status, 400, u);
+    assert.equal((await get('/songs/pagi-3')).status, 404);
+    // Right after a merge, the site can be newer than the database.
+    await db.query('alter table songs rename to later');
+    assert.equal((await get('/songs/pagi-2')).status, 404);
+    assert.deepEqual((await get('/releases/1')).body.songPages, []);
+    assert.deepEqual((await get('/start')).body.songs, []);
+    assert.equal((await get('/search?q=ana')).body.results[0].name, 'Ana');
+    await db.query('alter table later rename to songs');
+  } finally {
+    await db.query('delete from songs; delete from song_places');
+  }
+});
+
 test('an error inside the API is not shown to visitors', async () => {
   const broken = buildApi({
     query: async () => {

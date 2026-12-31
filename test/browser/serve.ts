@@ -22,7 +22,8 @@ const admin = async (...queries: string[]) => {
 await admin(`drop database if exists ${NAME} with (force)`, `create database ${NAME}`);
 try {
   // db:load reads data/ in the folder it runs in
-  for (const path of ['db', 'src', 'package.json']) cpSync(join(root, path), join(dir, path), { recursive: true });
+  for (const path of ['db', 'src', 'web/src/lib', 'package.json'])
+    cpSync(join(root, path), join(dir, path), { recursive: true });
   cpSync(join(root, 'test/data'), join(dir, 'data'), { recursive: true });
   symlinkSync(join(root, 'node_modules'), join(dir, 'node_modules'));
   execFileSync('npm', ['run', '--silent', 'db:load'], {

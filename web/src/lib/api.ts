@@ -1,4 +1,6 @@
 // What the API answers, and the one function that asks it.
+import type { Song } from '../../../src/songs.ts';
+
 export interface Album {
   id: number;
   title: string;
@@ -34,7 +36,17 @@ export interface Named {
   id: number;
   name: string;
 }
+/** A song in a list. acts: how many recorded it. */
+export interface SongCard {
+  id: string;
+  title: string;
+  writers: Named[];
+  either: boolean;
+  acts: number;
+}
+export type SongDetail = Song & { more: SongCard[] };
 export interface Start {
+  songs: SongCard[];
   month: string | null;
   decades: { decade: number | null; records: number }[];
   genres: string[];
@@ -65,11 +77,12 @@ export interface Route {
 }
 /** spelling: the other name that matched. by: whose record it is. */
 export interface Hit {
-  type: 'artist' | 'release' | 'label' | 'genre' | 'style';
-  id: number;
+  type: 'artist' | 'release' | 'label' | 'genre' | 'style' | 'song';
+  id: number | string; // only a song's is text
   name: string;
   kind: string;
   records?: number | null;
+  acts?: number; // of a song
   year?: number | null;
   lastYear?: number | null;
   spelling?: string | null;
@@ -112,6 +125,7 @@ export interface ReleaseDetail {
   country: string | null;
   formats: string[];
   songs: [position: string, title: string][];
+  songPages: { line: number; id: string; acts: number }[]; // the ones that several acts recorded
   genres: string[];
   styles: string[];
   labels: { id: number | null; name: string; catalogNumber: string }[];

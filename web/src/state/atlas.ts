@@ -9,6 +9,7 @@ import {
   type MapData,
   type Pairs,
   type ReleaseDetail,
+  type SongDetail,
   type Route,
   type Start,
   type Step,
@@ -25,6 +26,7 @@ export const graph = shallowRef<Graph>(); // only the part of the atlas this pag
 export const steps = shallowRef<Step[]>();
 export const artist = shallowRef<ArtistDetail>();
 export const release = shallowRef<ReleaseDetail>();
+export const song = shallowRef<SongDetail>();
 export const pairs = shallowRef<Pairs>(); // the possible duplicates read so far
 export const group = shallowRef<Group>(); // the decade, genre, style or label being looked at
 export const failed = ref(''); // the site can't start
@@ -63,6 +65,7 @@ export const title = computed(() => {
   return (
     artist.value?.name ??
     release.value?.title ??
+    song.value?.title ??
     group.value?.name ??
     story.value?.title ??
     (problem.value ? undefined : Object.hasOwn(fixed, at.value.page) ? fixed[at.value.page] : undefined)
@@ -102,6 +105,7 @@ interface Data {
   steps?: Step[];
   artist?: ArtistDetail;
   release?: ReleaseDetail;
+  song?: SongDetail;
   pairs?: Pairs;
   group?: Group;
   map?: MapData;
@@ -109,7 +113,7 @@ interface Data {
 async function read(address: typeof at.value): Promise<Data> {
   const { page, name, id, to: end, all } = address,
     tale = storyAt(address);
-  if (!PAGES.includes(page) || (page === 'story' && !tale) || (GROUPS.includes(page) && !name))
+  if (!PAGES.includes(page) || (page === 'story' && !tale) || ([...GROUPS, 'song'].includes(page) && !name))
     throw new Error(MISSING);
   const near = () => get<MapData>(`/map?open=${page === 'artist' ? 'a' : 'r'}${id}`);
   if (page === 'route' && id && end) {
@@ -126,6 +130,7 @@ async function read(address: typeof at.value): Promise<Data> {
     const [record, map] = await Promise.all([get<ReleaseDetail>(`/releases/${id}`), near()]);
     return { release: record, map };
   }
+  if (page === 'song') return { song: await get<SongDetail>(`/songs/${encodeURIComponent(name)}`) };
   if (page === 'duplicates') return { pairs: await getPairs() };
   if (tale) return { map: await get<MapData>(`/map?only=${keys(tale)}`) };
   if (page === 'map') {
@@ -186,6 +191,7 @@ export async function load(): Promise<(() => boolean) | undefined> {
     steps.value = next.steps;
     artist.value = next.artist;
     release.value = next.release;
+    song.value = next.song;
     pairs.value = next.pairs;
     group.value = next.group;
     problem.value = error;

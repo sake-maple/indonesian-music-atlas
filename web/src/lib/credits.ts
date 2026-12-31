@@ -1,5 +1,5 @@
 // Turns credits into words.
-import type { Credit, Hit, Link, ReleaseDetail } from './api.ts';
+import type { Credit, Hit, Link, ReleaseDetail, SongCard } from './api.ts';
 import { count } from './words.ts';
 
 // Discogs' roles in plain words: what somebody added, and what they did. "Composed By" becomes "with music by" and "wrote music on".
@@ -86,11 +86,16 @@ export const facts = (h: Hit) =>
   [
     h.kind,
     h.records && count(h.records, 'record'),
+    h.acts && count(h.acts, 'act'),
     h.year && (h.lastYear && h.lastYear !== h.year ? `${h.year}–${h.lastYear}` : h.year),
   ]
     .filter(Boolean)
     .join(' · ');
 export const aside = (h: Hit) => (h.spelling ? `also “${h.spelling}”` : h.by?.length ? `by ${some(h.by, 2)}` : '');
+
+/** "Gesang", "Titiek Puspa and Idris Sardi", or "Iskandar or Ismail Marzuki" when records disagree. */
+export const writers = (s: Pick<SongCard, 'writers' | 'either'>) =>
+  s.either ? s.writers.map((w) => w.name).join(' or ') : and(s.writers.map((w) => w.name));
 
 /** Searches, not links to one album: Discogs has no listening links. A title like "Ketabo / Ampar Ampar Pisang" is two songs, and "=" starts a translation, so only the first part counts. */
 export function listen(artist: string, title = ''): { name: string; url: string }[] {

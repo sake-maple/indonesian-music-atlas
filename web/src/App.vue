@@ -13,6 +13,7 @@ import TroubleNote from './components/TroubleNote.vue';
 import HomePage from './pages/HomePage.vue';
 import MapPage from './pages/MapPage.vue';
 import RecordPage from './pages/RecordPage.vue';
+import SongPage from './pages/SongPage.vue';
 import StoriesPage from './pages/StoriesPage.vue';
 import { at } from './state/address.ts';
 import { arrive, leave, saveOnExit } from './state/place.ts';
@@ -30,6 +31,7 @@ import {
   problem,
   release,
   search,
+  song,
   start,
   story,
   title,
@@ -101,6 +103,7 @@ saveOnExit(() => panel.value);
       <TroubleNote v-if="problem" :text="problem" />
       <ArtistPage v-else-if="artist" :artist="artist" />
       <RecordPage v-else-if="release" :release="release" />
+      <SongPage v-else-if="song" :song="song" />
       <DuplicatesPage v-else-if="pairs" :pairs="pairs" />
       <GroupPage v-else-if="group" :group="group" />
       <StoriesPage v-else-if="story || opened.page === 'stories'" />

@@ -17,7 +17,7 @@ const boxes = computed(() =>
   ).map(([side, label, id]) => ({ side, label, name: names.get(id) ?? '' })),
 );
 const pickLink = (side: 'from' | 'to', h: Hit) =>
-  side === 'from' ? routeLink(h.id, to.value) : routeLink(from.value, h.id);
+  side === 'from' ? routeLink(Number(h.id), to.value) : routeLink(from.value, Number(h.id));
 const found = computed(() => !searching.value && !problem.value && !!hops.value.length);
 /** Without a route, the reels still show the two names. */
 const stops = computed<Step[]>(() =>
@@ -39,7 +39,7 @@ const stops = computed<Step[]>(() =>
           artists-only
           :to="(h) => pickLink(b.side, h)"
           none="Nobody by that name in the atlas."
-          @pick="(h) => names.set(h.id, h.name)"
+          @pick="(h) => names.set(Number(h.id), h.name)"
         />
       </div>
       <button class="swap" aria-label="Swap the two names" @click="open(routeLink(to, from))">

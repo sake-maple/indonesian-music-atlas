@@ -7,9 +7,13 @@ import {
   ARTIST,
   CANONICAL,
   DUPLICATES,
+  FIND_SONGS,
   GROUP,
+  MOST_RECORDED,
   NEAR,
   RELEASE,
+  SONG,
+  SONGS_ON,
   START,
   TAGS,
   type Ids,
@@ -54,6 +58,16 @@ export function buildApi(db: Pool, opts: FastifyServerOptions = {}) {
       .send({ statusCode: 500, error: 'Internal Server Error', message: 'The atlas is not responding' });
   });
 
+  /** The answer, or nothing while the database has no songs yet: a merge updates the site a few minutes before the first load that makes them. */
+  const songRows = async (sql: string, values: unknown[] = []) => {
+    try {
+      return (await db.query(sql, values)).rows;
+    } catch (err) {
+      if ((err as { code?: string }).code === '42P01') return []; // no such table
+      throw err;
+    }
+  };
+
   const map = (artists: Ids, releases: Ids) => readMap(db, artists, releases);
 
   app.get<{ Querystring: { q: string; artistsOnly: boolean } }>(
@@ -73,23 +87,52 @@ export function buildApi(db: Pool, opts: FastifyServerOptions = {}) {
     async (req) => {
       const q = req.query.q.trim(),
         short = [...q].length < 3;
-      const [tags, found] = await Promise.all([
+      const [tags, found, songs] = await Promise.all([
         req.query.artistsOnly ? { rows: [] } : db.query(TAGS(short), [q]),
         findNames(db, short, [q, req.query.artistsOnly]),
+        req.query.artistsOnly ? [] : songRows(FIND_SONGS(short), [q]),
       ]);
-      return { results: [...tags.rows, ...found.rows] };
+      // Songs come second, so that Enter still opens the best act. Only a song with exactly that title can be on top.
+      const same = (hit?: { name: string }) => hit?.name.toLowerCase() === q.toLowerCase(),
+        [best, ...rest] = found.rows;
+      const songFirst = same(songs[0]) && !(best?.type === 'artist' && same(best));
+      return {
+        results: [
+          ...tags.rows,
+          ...(songFirst || !best ? songs : [best, ...songs]),
+          ...(songFirst && best ? found.rows : rest),
+        ],
+      };
     },
   );
 
-  for (const [path, sql] of [
-    ['/artists/:id', ARTIST],
-    ['/releases/:id', RELEASE],
-  ] as const) {
-    app.get<{ Params: { id: number } }>(path, { schema: { params: idParams } }, async (req, reply) => {
-      const { rows } = await db.query(sql, [req.params.id]);
-      return rows[0] ?? reply.code(404).send({ statusCode: 404, error: 'Not Found', message: 'Not in the atlas' });
-    });
-  }
+  const missing = { statusCode: 404, error: 'Not Found', message: 'Not in the atlas' };
+  app.get<{ Params: { id: number } }>('/artists/:id', { schema: { params: idParams } }, async (req, reply) => {
+    const { rows } = await db.query(ARTIST, [req.params.id]);
+    return rows[0] ?? reply.code(404).send(missing);
+  });
+
+  app.get<{ Params: { id: number } }>('/releases/:id', { schema: { params: idParams } }, async (req, reply) => {
+    const [{ rows }, [on]] = await Promise.all([
+      db.query(RELEASE, [req.params.id]),
+      songRows(SONGS_ON, [req.params.id]),
+    ]);
+    return rows[0] ? { ...rows[0], songPages: on?.songs ?? [] } : reply.code(404).send(missing);
+  });
+
+  app.get<{ Params: { song: string } }>(
+    '/songs/:song',
+    {
+      schema: {
+        params: {
+          type: 'object',
+          required: ['song'],
+          properties: { song: { type: 'string', pattern: '^[a-z0-9]{2,100}-[1-9]\\d{0,9}$' } },
+        },
+      },
+    },
+    async (req, reply) => (await songRows(SONG, [req.params.song]))[0] ?? reply.code(404).send(missing),
+  );
 
   app.get<{ Querystring: { q: string; skip: number } }>(
     '/duplicates',
@@ -145,7 +188,10 @@ export function buildApi(db: Pool, opts: FastifyServerOptions = {}) {
     return reply.type('application/json').send(doc);
   });
 
-  app.get('/start', async () => (await db.query(START)).rows[0]);
+  app.get('/start', async () => {
+    const [{ rows }, [most]] = await Promise.all([db.query(START), songRows(MOST_RECORDED)]);
+    return { ...rows[0], songs: most?.songs ?? [] };
+  });
 
   app.get<{ Querystring: { kind: string; name: string; id: number } }>(
     '/group',
@@ -169,10 +215,9 @@ export function buildApi(db: Pool, opts: FastifyServerOptions = {}) {
         kind === 'genre' || kind === 'style'
           ? given === 0
           : ['', String(given), given === 0 ? 'unknown' : ''].includes(name);
-      if (!agree) return reply.code(404).send({ statusCode: 404, error: 'Not Found', message: 'Not in the atlas' });
+      if (!agree) return reply.code(404).send(missing);
       const group = (await db.query(GROUP, [req.query.kind, req.query.name, req.query.id])).rows[0];
-      if (!group.records)
-        return reply.code(404).send({ statusCode: 404, error: 'Not Found', message: 'Not in the atlas' });
+      if (!group.records) return reply.code(404).send(missing);
       const ids = (list: { id: number }[]) => list.map((x) => x.id);
       if (!group.acts.length) return { ...group, map: await map([], ids(group.listed)) };
       const [drawn, near] = await Promise.all([map(ids(group.acts), []), db.query(NEAR, [ids(group.acts)])]);
@@ -194,8 +239,7 @@ export function buildApi(db: Pool, opts: FastifyServerOptions = {}) {
     },
     async (req, reply) => {
       const ends = (await db.query(CANONICAL, [[req.query.from, req.query.to]])).rows;
-      if (ends.length < 2)
-        return reply.code(404).send({ statusCode: 404, error: 'Not Found', message: 'Not in the atlas' });
+      if (ends.length < 2) return reply.code(404).send(missing);
       const steps = await findRoute(db, ends[0].id, ends[1].id, req.query.skipCompilations);
       const ids = (type: string) => steps.filter((s) => s.type === type).map((s) => s.id);
       return {
