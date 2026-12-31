@@ -24,11 +24,46 @@ const index = computed(() => props.whole.acts.slice(0, BIG).map((a) => ({ id: a[
 </template>
 
 <style>
-.index h2:first-child{font-size:64px}
-.index ul{list-style:none;margin:0 0 20px;padding:0;columns:2;column-gap:20px}
-.index li{break-inside:avoid;border-top:1px solid var(--line)}
-.index a{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:36px;font-size:15px;font-weight:600;line-height:1.2;text-decoration:none}
-.index a:hover{text-decoration:underline}
-.index b{color:var(--hott)}
-@media(max-width:859.9px){.index a{min-height:44px}}
+.index h2:first-child {
+  font-size: 64px;
+}
+
+.index ul {
+  list-style: none;
+  margin: 0 0 20px;
+  padding: 0;
+  columns: 2;
+  column-gap: 20px;
+}
+
+.index li {
+  break-inside: avoid;
+  border-top: 1px solid var(--line);
+}
+
+.index a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 36px;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-decoration: none;
+}
+
+.index a:hover {
+  text-decoration: underline;
+}
+
+.index b {
+  color: var(--hott);
+}
+
+@media (max-width: 859.9px) {
+  .index a {
+    min-height: 44px;
+  }
+}
 </style>

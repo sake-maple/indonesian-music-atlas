@@ -34,15 +34,85 @@ function pick(hit: Hit) { emit('pick', hit); (document.activeElement as HTMLElem
 </template>
 
 <style>
-.search{position:relative}
-input[type=search]{width:100%;height:48px;border:2px solid var(--ink);border-radius:5px;background:var(--card);padding:0 12px;font-size:17px;font-weight:600;color:var(--ink)}
-input[type=search]::placeholder{color:var(--soft);opacity:1}
-input[type=search]:not(:focus)::-webkit-search-cancel-button{display:none} /* leaves the whole box for the name */
-.hits{position:absolute;z-index:3;top:calc(100% + 6px);left:0;right:0;max-height:min(480px,60vh);overflow-y:auto;overscroll-behavior:contain;padding:6px;border:2px solid var(--ink);border-radius:5px;background:var(--card);color:var(--ink);animation:drop .16s ease-out}
-.hits>a{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px;padding:8px 10px;border-radius:3px;color:inherit;font-weight:600;text-decoration:none}
-.hits [data-highlighted]{background:var(--hot);color:#1c1358}
-.hits .kind{flex:none;font-size:14px;font-weight:400}
-.hits .kind::first-letter{text-transform:uppercase}
-.hits>:is(p,.row){margin:8px 10px}
-@keyframes drop{from{opacity:0;transform:translateY(-8px)}}
+.search {
+  position: relative;
+}
+
+input[type="search"] {
+  width: 100%;
+  height: 48px;
+  border: 2px solid var(--ink);
+  border-radius: 5px;
+  background: var(--card);
+  padding: 0 12px;
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+input[type="search"]::placeholder {
+  color: var(--soft);
+  opacity: 1;
+}
+
+/* Leaves the whole box for the name. */
+input[type="search"]:not(:focus)::-webkit-search-cancel-button {
+  display: none;
+}
+
+.hits {
+  position: absolute;
+  z-index: 3;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  max-height: min(480px, 60vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 6px;
+  border: 2px solid var(--ink);
+  border-radius: 5px;
+  background: var(--card);
+  color: var(--ink);
+  animation: drop 0.16s ease-out;
+}
+
+.hits > a {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 8px 10px;
+  border-radius: 3px;
+  color: inherit;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.hits [data-highlighted] {
+  background: var(--hot);
+  color: #1c1358;
+}
+
+.hits .kind {
+  flex: none;
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.hits .kind::first-letter {
+  text-transform: uppercase;
+}
+
+.hits > :is(p, .row) {
+  margin: 8px 10px;
+}
+
+@keyframes drop {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
 </style>

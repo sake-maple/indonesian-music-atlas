@@ -27,12 +27,50 @@ defineExpose({ go() { title.value?.focus({ preventScroll: true }); title.value?.
 </template>
 
 <style>
-.songs{width:100%;table-layout:fixed;border-collapse:collapse;margin:0 0 10px;font-size:15px;line-height:1.35}
-.songs th,.songs td{text-align:left;vertical-align:top;padding:9px 10px 9px 0;border-bottom:1px solid var(--line);overflow-wrap:break-word}
-.songs th{font-weight:700}
-.songs thead th{padding-top:0;font-size:14px;color:var(--soft)}
-.songs thead th:first-child:not(:last-child){width:42%}
-.songs small{color:var(--hott);font-weight:700;font-variant-numeric:tabular-nums}
-.songs .part{padding-top:20px;font-weight:800}
-.songs a{font-weight:400}
+.songs {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  margin: 0 0 10px;
+  font-size: 15px;
+  line-height: 1.35;
+}
+
+.songs th,
+.songs td {
+  text-align: left;
+  vertical-align: top;
+  padding: 9px 10px 9px 0;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: break-word;
+}
+
+.songs th {
+  font-weight: 700;
+}
+
+.songs thead th {
+  padding-top: 0;
+  font-size: 14px;
+  color: var(--soft);
+}
+
+.songs thead th:first-child:not(:last-child) {
+  width: 42%;
+}
+
+.songs small {
+  color: var(--hott);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.songs .part {
+  padding-top: 20px;
+  font-weight: 800;
+}
+
+.songs a {
+  font-weight: 400;
+}
 </style>

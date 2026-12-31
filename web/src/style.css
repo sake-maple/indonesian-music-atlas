@@ -1,59 +1,367 @@
-:root{color-scheme:light dark;--ground:light-dark(#ffb3cf,#1c1358);--card:light-dark(#fff,#2a1f74);--ink:light-dark(#1c1358,#ffe4ef);--soft:light-dark(#574d8f,#c9bdf0);--line:light-dark(#dcd6f2,#4a3d9c);--fill:light-dark(#efeafb,#3b2f8c);--night:light-dark(#1c1358,#110a3c);--tape:light-dark(#1c1358,#ffb3cf);--hot:light-dark(#ff5b14,#ff7a3d);--hott:light-dark(#b93600,#ff9a6b);--spring:cubic-bezier(.3,1.5,.6,1);--side:420px;--big:"Sofia Sans Extra Condensed","Arial Narrow",sans-serif}
-*{box-sizing:border-box;min-width:0}
-html,body{height:100%}
-html{scroll-padding:12px 0}
-body{margin:0;background:var(--ground);color:var(--ink);font:16px/1.45 "Sofia Sans","Trebuchet MS",sans-serif}
-button,input{font:inherit;color:inherit}
-button{cursor:pointer}
-a{color:inherit;text-underline-offset:3px}
-[hidden]{display:none!important}
-:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
-[tabindex="-1"]:focus{outline:0}
-h1,h2{font-family:var(--big);font-weight:900;line-height:.95;margin:0}
-h2{font-size:38px;margin:8px 0 12px;overflow-wrap:break-word;text-wrap:balance}
-h2~h2,.list h2{font-size:30px}
-@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+/* ---------- Colours and sizes. The first colour is for light mode, the second for dark mode ---------- */
 
-/* Small or zoomed in: the whole page scrolls. Wide: the map stays, and only the panel scrolls. */
-#app{min-height:100%;padding:0 12px 16px;display:flex;flex-direction:column}
-.panel{flex:1;background:var(--card);padding:18px 16px 28px;border-radius:0 0 6px 6px}
-@media(min-width:860px){
-#app{height:100%;padding:0 32px 24px;display:grid;grid-template:auto auto minmax(0,1fr)/minmax(0,1fr) var(--side);overflow:hidden}
-#app::before{content:"";grid-area:2/1/4/2;background:var(--night);border-radius:6px 0 0 6px}
-.panel{grid-area:2/2/4/3;overflow-y:auto;overscroll-behavior:contain;scroll-padding:12px 0;padding:24px 26px 28px;border-radius:0 0 6px 0}}
-@media(min-width:860px) and (max-width:1099.9px){:root{--side:380px}#app{padding:0 16px 16px}}
+:root {
+  color-scheme: light dark;
+  --ground: light-dark(#ffb3cf, #1c1358); /* the page */
+  --card: light-dark(#fff, #2a1f74); /* panels and cards */
+  --ink: light-dark(#1c1358, #ffe4ef); /* text and borders */
+  --soft: light-dark(#574d8f, #c9bdf0); /* less important text */
+  --line: light-dark(#dcd6f2, #4a3d9c); /* thin lines */
+  --fill: light-dark(#efeafb, #3b2f8c); /* quiet buttons */
+  --night: light-dark(#1c1358, #110a3c); /* the map, dark in both themes */
+  --tape: light-dark(#1c1358, #ffb3cf); /* tape and arcs */
+  --hot: light-dark(#ff5b14, #ff7a3d); /* orange, for shapes */
+  --hott: light-dark(#b93600, #ff9a6b); /* orange, for text */
+  --spring: cubic-bezier(0.3, 1.5, 0.6, 1); /* a small bounce */
+  --side: 420px; /* width of the panel beside the map */
+  --big: "Sofia Sans Extra Condensed", "Arial Narrow", sans-serif; /* headings */
+}
 
-/* Pages without a map: the whole page scrolls at every size. */
-.panel.full{padding:0;background:none}
-.full>.small{color:inherit;margin-top:28px}
-@media(min-width:860px){#app:has(>.full){display:block;height:auto;overflow:visible}#app:has(>.full)::before{display:none}.panel.full{overflow:visible}}
-/* The three colours of a row of cassettes. */
-.shelf a,.chart thead th{--c:light-dark(#1c1358,#4a3d9c);--t:#fff}
-.shelf a:nth-child(3n+2),.chart thead th:nth-of-type(3n+2){--c:#00735c}
-.shelf a:nth-child(3n),.chart thead th:nth-of-type(3n){--c:var(--hot);--t:#1c1358}
-.unseen{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+/* ---------- Basics ---------- */
 
-.rows a,a.name{font-weight:700;text-decoration-thickness:1.5px}
-.go{min-height:48px;border:0;border-radius:5px;padding:0 18px;background:var(--hot);color:#1c1358;font-weight:800;display:grid;place-items:center;text-decoration:none;transition:transform .16s}
-.go:hover{transform:translateY(-3px)}
-.go.alt{background:var(--fill);color:var(--ink)}
-.row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:12px 0}
-.rows{list-style:none;margin:0 0 20px;padding:0}
-.rows li{padding:9px 0;border-bottom:1px solid var(--line)}
-.rows .small{display:block}
-.list>a{display:flex;justify-content:space-between;align-items:center;gap:12px;border-bottom:1px solid var(--line);padding:10px 0;min-height:44px;font-weight:600;text-decoration:none;transition:padding .16s}
-.list>a:hover{padding-left:8px;text-decoration:underline}
-.list>a span{flex:none;color:var(--hott);font-size:15px;font-weight:700}
-.tags{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
-.tags :is(a,button){background:none;min-height:40px;display:grid;place-items:center;padding:0 12px;border:2px solid;border-radius:5px;font-size:15px;font-weight:700;text-decoration:none}
-.tags :is([aria-current],a:hover,button:hover){background:var(--ink);border-color:var(--ink);color:var(--card)}
-.tags+h2{margin-top:26px}
-.small{font-size:14px;color:var(--soft)}
-.small a{font-weight:600}
-.about h2:not(:first-child),.story h2:not(:first-child){margin-top:24px}
-.unsure-tag{font-size:13px;font-weight:700;color:var(--hott);white-space:nowrap}
-.versions ul{margin:6px 0 12px;padding-left:18px}
-.versions summary{cursor:pointer;min-height:32px}
+* {
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+html {
+  scroll-padding: 12px 0;
+}
+
+body {
+  margin: 0;
+  background: var(--ground);
+  color: var(--ink);
+  font:
+    16px/1.45 "Sofia Sans",
+    "Trebuchet MS",
+    sans-serif;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+a {
+  color: inherit;
+  text-underline-offset: 3px;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
+[tabindex="-1"]:focus {
+  outline: 0;
+}
+
+h1,
+h2 {
+  font-family: var(--big);
+  font-weight: 900;
+  line-height: 0.95;
+  margin: 0;
+}
+
+h2 {
+  font-size: 38px;
+  margin: 8px 0 12px;
+  overflow-wrap: break-word;
+  text-wrap: balance;
+}
+
+h2 ~ h2,
+.list h2 {
+  font-size: 30px;
+}
+
+/* ---------- Page. Small or zoomed in: the whole page scrolls. Wide: the map stays, and only the panel scrolls ---------- */
+
+#app {
+  min-height: 100%;
+  padding: 0 12px 16px;
+  display: flex;
+  flex-direction: column;
+}
+
+.panel {
+  flex: 1;
+  background: var(--card);
+  padding: 18px 16px 28px;
+  border-radius: 0 0 6px 6px;
+}
+
+@media (min-width: 860px) {
+  #app {
+    height: 100%;
+    padding: 0 32px 24px;
+    display: grid;
+    grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr) var(--side);
+    overflow: hidden;
+  }
+
+  #app::before {
+    content: "";
+    grid-area: 2/1/4/2;
+    background: var(--night);
+    border-radius: 6px 0 0 6px;
+  }
+
+  .panel {
+    grid-area: 2/2/4/3;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scroll-padding: 12px 0;
+    padding: 24px 26px 28px;
+    border-radius: 0 0 6px 0;
+  }
+}
+
+@media (min-width: 860px) and (max-width: 1099.9px) {
+  :root {
+    --side: 380px;
+  }
+
+  #app {
+    padding: 0 16px 16px;
+  }
+}
+
+/* ---------- Pages without a map: the whole page scrolls at every size ---------- */
+
+.panel.full {
+  padding: 0;
+  background: none;
+}
+
+.full > .small {
+  color: inherit;
+  margin-top: 28px;
+}
+
+@media (min-width: 860px) {
+  #app:has(> .full) {
+    display: block;
+    height: auto;
+    overflow: visible;
+  }
+
+  #app:has(> .full)::before {
+    display: none;
+  }
+
+  .panel.full {
+    overflow: visible;
+  }
+}
+
+/* ---------- Text ---------- */
+
+.rows a,
+a.name {
+  font-weight: 700;
+  text-decoration-thickness: 1.5px;
+}
+
+.small {
+  font-size: 14px;
+  color: var(--soft);
+}
+
+/* After ".rows a", because small links are less bold. */
+.small a {
+  font-weight: 600;
+}
+
+.unsure-tag {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--hott);
+  white-space: nowrap;
+}
+
+.about h2:not(:first-child),
+.story h2:not(:first-child) {
+  margin-top: 24px;
+}
+
+/* Only for screen readers. */
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* ---------- Buttons ---------- */
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.go {
+  min-height: 48px;
+  border: 0;
+  border-radius: 5px;
+  padding: 0 18px;
+  background: var(--hot);
+  color: #1c1358;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+  text-decoration: none;
+  transition: transform 0.16s;
+}
+
+.go:hover {
+  transform: translateY(-3px);
+}
+
+.go.alt {
+  background: var(--fill);
+  color: var(--ink);
+}
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 12px 0;
+}
+
+.tags :is(a, button) {
+  background: none;
+  min-height: 40px;
+  display: grid;
+  place-items: center;
+  padding: 0 12px;
+  border: 2px solid;
+  border-radius: 5px;
+  font-size: 15px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.tags :is([aria-current], a:hover, button:hover) {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--card);
+}
+
+.tags + h2 {
+  margin-top: 26px;
+}
+
+/* ---------- Lists ---------- */
+
+.rows {
+  list-style: none;
+  margin: 0 0 20px;
+  padding: 0;
+}
+
+.rows li {
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.rows .small {
+  display: block;
+}
+
+.list > a {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  border-bottom: 1px solid var(--line);
+  padding: 10px 0;
+  min-height: 44px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: padding 0.16s;
+}
+
+.list > a:hover {
+  padding-left: 8px;
+  text-decoration: underline;
+}
+
+.list > a span {
+  flex: none;
+  color: var(--hott);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+/* ---------- The three colours of a row of cassettes: --c is the cassette, --t the text on it ---------- */
+
+.shelf a,
+.chart thead th {
+  --c: light-dark(#1c1358, #4a3d9c);
+  --t: #fff;
+}
+
+.shelf a:nth-child(3n + 2),
+.chart thead th:nth-of-type(3n + 2) {
+  --c: #00735c;
+}
+
+.shelf a:nth-child(3n),
+.chart thead th:nth-of-type(3n) {
+  --c: var(--hot);
+  --t: #1c1358;
+}
+
+/* ---------- Motion ---------- */
+
 /* Tape that is drawn, on a route and between editions. */
-@keyframes down{from{clip-path:inset(0 -4px 100%)}to{clip-path:inset(0 -4px)}}
-@keyframes along{from{clip-path:inset(-4px 100% -4px 0)}to{clip-path:inset(-4px 0)}}
+@keyframes down {
+  from {
+    clip-path: inset(0 -4px 100%);
+  }
+
+  to {
+    clip-path: inset(0 -4px);
+  }
+}
+
+@keyframes along {
+  from {
+    clip-path: inset(-4px 100% -4px 0);
+  }
+
+  to {
+    clip-path: inset(-4px 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
