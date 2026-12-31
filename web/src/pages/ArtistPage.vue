@@ -46,6 +46,7 @@ const listening = computed(() => (props.artist.releases.some((r) => r.credits.so
       <div class="row">
         <a class="go" :href="routeLink(artist.id, to === artist.id ? from : to)">Start route here</a>
         <a class="go" :href="routeLink(from === artist.id ? to : from, artist.id)">End route here</a>
+        <a v-if="works.some((w) => w.part === 'main')" class="go" :href="`#/map/${artist.id}`">Show on the map</a>
       </div>
       <nav v-if="listening.length" class="tags" aria-label="Listen">
         <a v-for="s in listening" :key="s.name" :href="s.url" target="_blank" rel="noopener">Search on {{ s.name }}</a>

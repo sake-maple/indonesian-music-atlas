@@ -14,10 +14,12 @@ export function square(acts: Whole['acts']) {
   return (a: Whole['acts'][number]) => `${String.fromCharCode(65 + nth(a[3], x0, x1, ACROSS))}${nth(a[4], y0, y1, DOWN) + 1}`;
 }
 
-export function createWhole(el: HTMLCanvasElement, data: Whole, onOpen: (id: number) => void) {
+export function createWhole(el: HTMLCanvasElement, data: Whole, onOpen: (id: number) => void, first = 0) {
   const ctx = el.getContext('2d')!, near: number[][] = data.acts.map(() => []);
   for (const [a, b] of data.lines) { near[a]!.push(b); near[b]!.push(a); }
-  let view = zoomIdentity, queued = 0, over = -1, W = 0, H = 0;
+  const nth = (id: number) => (id ? data.acts.findIndex((a) => a[0] === id) : -1);
+  let view = zoomIdentity, home = view, queued = 0, W = 0, H = 0;
+  let chosen = nth(first), over = chosen; // over: the act that is lit up, which is the chosen one unless the pointer is on another
   // Drawing the lines is slow, so they are kept as a picture that moves with the map and is redrawn when it stops.
   const picture = document.createElement('canvas'), pen = picture.getContext('2d')!;
   let drawn: typeof view | undefined, moving = 0;
@@ -76,7 +78,7 @@ export function createWhole(el: HTMLCanvasElement, data: Whole, onOpen: (id: num
 
     // Names: the act under the pointer, then the ones with the most records, wherever there is room.
     const boxes = drawEdge(), edge = boxes.length;
-    const large = all.filter((i) => size(i) > 6); // names don't cover these
+    const large = (over < 0 ? all : hot).filter((i) => size(i) > 6); // names don't cover these. The others are dimmed when an act is lit up
     ctx.font = '700 14px "Sofia Sans","Trebuchet MS",sans-serif'; ctx.textAlign = 'center'; ctx.lineJoin = 'round'; ctx.lineWidth = 4;
     ctx.strokeStyle = getComputedStyle(el).backgroundColor; ctx.fillStyle = '#fff';
     const most = Math.round(Math.min(90, (W * H) / 9000));
@@ -126,13 +128,16 @@ export function createWhole(el: HTMLCanvasElement, data: Whole, onOpen: (id: num
     return best;
   }
 
-  const zoomer = d3zoom<HTMLCanvasElement, unknown>().on('zoom', (ev) => {
+  // On a small screen or zoomed in, the wheel is for the page, and Ctrl and the wheel for the map.
+  const roomy = matchMedia('(min-width:860px)');
+  const forMap = (ev: MouseEvent) => !ev.button && (ev.type === 'wheel' ? roomy.matches || ev.ctrlKey : !ev.ctrlKey);
+  const zoomer = d3zoom<HTMLCanvasElement, unknown>().filter(forMap).on('zoom', (ev) => {
     view = ev.transform; paint();
     clearTimeout(moving); moving = window.setTimeout(() => { moving = 0; paint(); }, 120);
   });
   select(el).call(zoomer).on('dblclick.zoom', null)
-    .on('pointermove', (ev: PointerEvent) => { if (ev.pointerType !== 'mouse' || ev.buttons) return; const i = find(ev, 6); if (i !== over) { over = i; el.style.cursor = i < 0 ? 'grab' : 'pointer'; paint(); } })
-    .on('pointerleave', () => { over = -1; paint(); })
+    .on('pointermove', (ev: PointerEvent) => { if (ev.pointerType !== 'mouse' || ev.buttons) return; const i = find(ev, 6), lit = i < 0 ? chosen : i; el.style.cursor = i < 0 ? 'grab' : 'pointer'; if (lit !== over) { over = lit; paint(); } })
+    .on('pointerleave', () => { over = chosen; paint(); })
     .on('click', (ev: MouseEvent) => { const i = find(ev, 14); if (i >= 0) onOpen(data.acts[i]![0]); });
 
   function fit() {
@@ -143,7 +148,8 @@ export function createWhole(el: HTMLCanvasElement, data: Whole, onOpen: (id: num
     const [left, top, rest] = [30, 32, 10]; // room for the letters and numbers
     const k = Math.min((W - left - rest) / (x1 - x0), (H - top - rest) / (y1 - y0));
     zoomer.scaleExtent([k / 2, 4]);
-    select(el).call(zoomer.transform, zoomIdentity.translate((W + left - rest) / 2 - (k * (x0 + x1)) / 2, (H + top - rest) / 2 - (k * (y0 + y1)) / 2).scale(k));
+    home = zoomIdentity.translate((W + left - rest) / 2 - (k * (x0 + x1)) / 2, (H + top - rest) / 2 - (k * (y0 + y1)) / 2).scale(k);
+    select(el).call(zoomer.transform, home);
     drawn = undefined;
     draw();
   }
@@ -151,16 +157,32 @@ export function createWhole(el: HTMLCanvasElement, data: Whole, onOpen: (id: num
   resize.observe(el);
   void Promise.all(['700 14px "Sofia Sans"', '900 22px "Sofia Sans Extra Condensed"'].map((f) => document.fonts.load(f))).then(paint, () => {}); // a canvas doesn't redraw itself when a font arrives
   const time = () => (matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : 300);
+  const go = () => select(el).transition().duration(time());
+  const where = (i: number) => { const a = data.acts[i]; return a && view.apply([a[3], a[4]]); };
+  const inView = ([x, y]: [number, number]) => x > 0 && y > 0 && x < W && y < H;
+  /** Lights up an act, and brings it into view if it isn't. */
+  function light(i: number) {
+    over = i;
+    const at = where(i);
+    if (at && W && !inView(at)) go().call(zoomer.translateTo, data.acts[i]![3], data.acts[i]![4]);
+    paint();
+  }
   return {
-    /** Lights up an act, and brings it into view if it isn't. 0 is nobody. */
-    point(id: number) {
-      over = data.acts.findIndex((a) => a[0] === id);
-      const a = data.acts[over], [x, y] = a ? view.apply([a[3], a[4]]) : [1, 1];
-      if (a && (x < 0 || y < 0 || x > W || y > H)) select(el).transition().duration(time()).call(zoomer.translateTo, a[3], a[4]);
-      paint();
+    /** Lights up an act for a moment. 0 goes back to the chosen one. */
+    point(id: number) { light(id ? nth(id) : chosen); },
+    /** Keeps an act lit up. 0 is nobody, and shows the whole map again. */
+    choose(id: number) {
+      light(chosen = nth(id));
+      if (!id) go().call(zoomer.transform, home);
     },
+    /** Around the act that is lit up, or it would slide out of view. */
     zoom(by: number) {
-      select(el).transition().duration(time()).call(zoomer.scaleBy, by);
+      const at = where(over);
+      go().call(zoomer.scaleBy, by, at && inView(at) ? at : undefined);
+    },
+    /** Moves the view a quarter of its size. */
+    move(x: number, y: number) {
+      go().call(zoomer.translateBy, (-x * W) / 4 / view.k, (-y * H) / 4 / view.k);
     },
     stop() { resize.disconnect(); cancelAnimationFrame(queued); clearTimeout(moving); },
   };

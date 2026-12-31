@@ -17,6 +17,10 @@ test('acts are joined by a shared record, person or member, and the rest stay lo
   assert.deepEqual(m.acts[0]!.slice(0, 3), [2, 'A2', 2]); // the most records first
 });
 
+test('a guest spot counts as a record, like on the page of the act', () => {
+  assert.deepEqual(map([...on(1, [1]), ...on(2, [2], [1]), ...on(3, [3], [90])]).acts.map((a) => [a[0], a[2]]), [[1, 2], [2, 1], [3, 1]]); // 90 has no record, so no dot
+});
+
 test('loose acts go around the connected group without covering each other', () => {
   const links = Array.from({ length: 30 }, (_, i) => on(i, [i, i + 1])).flat();
   for (let i = 100; i < 380; i++) links.push(...on(i, [i]));

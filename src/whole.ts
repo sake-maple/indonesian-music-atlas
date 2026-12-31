@@ -2,7 +2,7 @@
 import { forceCollide, forceLink, forceManyBody, forceSimulation, forceX, forceY, type SimulationNodeDatum } from 'd3-force';
 
 interface MapData { artists: { id: number; name: string }[]; links: { artistId: number; albumId: number; main: boolean }[]; members: { bandId: number; memberId: number }[] }
-/** acts: ID, name, records, x, y and whether it is in the big connected group. lines: pairs of places in acts. */
+/** acts: ID, name, every record they are on, x, y and whether it is in the big connected group. lines: pairs of places in acts. */
 export interface Whole { acts: [number, string, number, number, number, 0 | 1][]; lines: [number, number][]; connected: number }
 interface Dot extends SimulationNodeDatum { id: number; name: string; records: number; x: number; y: number }
 
@@ -15,9 +15,9 @@ export function whole({ artists, links, members }: MapData, ticks = 300): Whole 
   const add = <K>(map: Map<K, Set<number>>, key: K, value: number) => { map.set(key, (map.get(key) ?? new Set()).add(value)); };
   for (const l of links) if (l.main) {
     add(onAlbum, l.albumId, l.artistId);
-    const act = acts.get(l.artistId);
-    if (act) act.records++; else acts.set(l.artistId, { id: l.artistId, name: names.get(l.artistId)!, records: 1 } as Dot);
+    acts.set(l.artistId, { id: l.artistId, name: names.get(l.artistId)!, records: 0 } as Dot);
   }
+  for (const l of links) { const act = acts.get(l.artistId); if (act) act.records++; } // guest spots and songs too, like on their page
   // Which acts each person joins. Someone on everybody's records says less about any two of them.
   for (const l of links) for (const act of onAlbum.get(l.albumId) ?? []) add(joins, l.artistId, act);
   for (const id of acts.keys()) add(joins, id, id);

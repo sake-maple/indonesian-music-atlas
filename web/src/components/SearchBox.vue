@@ -7,11 +7,12 @@ import { open } from '../state/address.ts';
 import { useSearch } from '../state/search.ts';
 
 defineOptions({ inheritAttrs: false }); // they belong on the input
-/** `name` is what the box holds until somebody types in it, and isn't searched for. The results are links, so they can open in a new tab. */
-const props = defineProps<{ name?: string; artistsOnly?: boolean; to: (hit: Hit) => string; none: string }>();
+/** `name` is what the box holds until somebody types in it, and isn't searched for. `only` leaves out results that don't fit. The results are links, so they can open in a new tab. */
+const props = defineProps<{ name?: string; artistsOnly?: boolean; only?: (hit: Hit) => boolean; to: (hit: Hit) => string; none: string }>();
 const emit = defineEmits<{ pick: [hit: Hit] }>();
 
-const { q, found, answered, failed, search, clear } = useSearch(props.artistsOnly);
+const { q, found: all, answered, failed, search, clear } = useSearch(props.artistsOnly);
+const found = computed(() => (props.only ? all.value?.filter(props.only) : all.value));
 const typing = ref(false);
 const text = computed(() => (typing.value || q.value ? q.value : props.name ?? ''));
 const list = useTemplateRef('list');

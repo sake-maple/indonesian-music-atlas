@@ -22,7 +22,7 @@ let before = ''; // the page that was open
 async function go() {
   leave(panel.value);
   if (!await load()) return;
-  const { page } = at.value;
+  const { page, id } = at.value;
   document.title = [title.value, 'Indonesian Music Atlas'].filter(Boolean).join(' · ');
   const place = arrive();
   // The link that was clicked is often gone now. Go on from the new heading, not from the start of the document.
@@ -32,8 +32,10 @@ async function go() {
   before = page || 'explore';
   await nextTick();
   if (!stay) { panel.value?.scrollTo(0, place?.panel ?? 0); scrollTo(0, place?.page ?? 0); }
-  if (arriving || ![document.body, panel.value].includes(document.activeElement as HTMLElement)) return;
-  const heading = ['', 'explore', 'map'].includes(page) ? null : panel.value?.querySelector('h2');
+  // An act chosen on the map is at the top of the panel, also when its link in the index is still there.
+  const picked = page === 'map' && !!id;
+  if (arriving || !(picked || [document.body, panel.value].includes(document.activeElement as HTMLElement))) return;
+  const heading = ['', 'explore'].includes(page) || (page === 'map' && !picked) ? null : panel.value?.querySelector('h2');
   if (heading) heading.tabIndex = -1;
   (heading ?? panel.value)?.focus({ preventScroll: true });
 }

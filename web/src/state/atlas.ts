@@ -29,9 +29,11 @@ export const opened = shallowRef(at.value);
 export const full = computed(() => opened.value.page !== 'map' || !!problem.value);
 const storyAt = ({ page, name }: typeof at.value) => (page === 'story' ? stories.find((s) => s.slug === name) : undefined);
 export const story = computed(() => storyAt(opened.value));
+/** The act chosen on the whole map. */
+export const chosen = computed(() => (opened.value.page === 'map' && opened.value.id ? whole.value?.acts.find((a) => a[0] === opened.value.id) : undefined));
 export const title = computed(() => {
   const ends = steps.value?.length ? `${steps.value[0]!.name} to ${steps.value.at(-1)!.name}` : 'Connect';
-  const fixed: Record<string, string> = { route: ends, map: 'Whole map', duplicates: 'Possible duplicates', about: 'About', stories: 'Stories' };
+  const fixed: Record<string, string> = { route: ends, map: chosen.value ? `${chosen.value[1]} on the map` : 'Whole map', duplicates: 'Possible duplicates', about: 'About', stories: 'Stories' };
   return artist.value?.name ?? release.value?.title ?? group.value?.name ?? story.value?.title ?? (problem.value ? undefined : Object.hasOwn(fixed, at.value.page) ? fixed[at.value.page] : undefined);
 });
 
@@ -44,7 +46,7 @@ export const hops = computed<Hop[]>(() => {
   return keys.slice(1).map((k, i) => { const edge = between(keys[i]!, k)!; return { edge, forward: edge.artist.key === keys[i] }; });
 });
 
-export const pointed = ref(0); // the act to point out on the whole map
+export const pointed = ref(0); // the act in a list that the pointer or focus is on
 
 let opening: Promise<MapData> | undefined;
 const openingMap = () => (opening ??= get<MapData>(`/map?only=${keys(opener)}`).catch((e) => { opening = undefined; throw e; }));
@@ -65,7 +67,10 @@ async function read(address: typeof at.value): Promise<Data> {
   if (page === 'release') { const [release, map] = await Promise.all([get<ReleaseDetail>(`/releases/${id}`), near()]); return { release, map }; }
   if (page === 'duplicates') return { pairs: await getPairs() };
   if (tale) return { map: await get<MapData>(`/map?only=${keys(tale)}`) };
-  if (page === 'map') whole.value ??= await get<Whole>('/whole');
+  if (page === 'map') {
+    whole.value ??= await get<Whole>('/whole');
+    if (name && !whole.value.acts.some((a) => a[0] === id)) throw new Error(MISSING);
+  }
   if (GROUPS.includes(page)) { const group = await get<Group>(`/group?kind=${page}&name=${encodeURIComponent(name)}&id=${id || 0}`); return { group, map: group.map }; }
   return {};
 }

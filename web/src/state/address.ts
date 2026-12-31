@@ -1,5 +1,5 @@
 // The address holds the page's state, so links can be shared and the back button works.
-//   #/explore (the opening page)   #/route/<from>/<to>[/all]   #/artist/<id>   #/release/<id>   #/map
+//   #/explore (the opening page)   #/route/<from>/<to>[/all]   #/artist/<id>   #/release/<id>   #/map[/<act>]
 //   #/era/<decade or unknown>   #/genre/<name>   #/style/<name>   #/label/<id>   #/duplicates   #/about   #/stories   #/story/<slug>
 import { computed, ref } from 'vue';
 
