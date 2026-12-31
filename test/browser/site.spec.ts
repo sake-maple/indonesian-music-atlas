@@ -26,7 +26,7 @@ test('search finds an act despite a typing mistake, and Enter works before the r
 });
 
 test('Back returns to the same place, with the filter still on', async ({ page }) => {
-  await page.goto(`/#/artist/${SORE}`);
+  await page.goto(`/artist/${SORE}`);
   const filter = page.getByRole('group', { name: 'Show only' }).getByRole('button').first();
   await filter.click();
   const total = await page.getByRole('heading', { name: /of \d+ records/ }).innerText();
@@ -56,7 +56,7 @@ test('a cassette turns into its record page, and Back into the cassette again', 
     }) as typeof document.startViewTransition;
   });
   const turns = () => page.evaluate(() => (window as any).turns);
-  await page.goto(`/#/artist/${SORE}`);
+  await page.goto(`/artist/${SORE}`);
   await page.locator('.wall li a').first().click();
   await expect.poll(turns).toEqual(['front']);
   await expect(page.locator('main [style*="view-transition-name"]')).toHaveCount(0); // nothing left behind
@@ -65,7 +65,7 @@ test('a cassette turns into its record page, and Back into the cassette again', 
 });
 
 test('Connect finds a route between two acts', async ({ page }) => {
-  await page.goto('/#/route');
+  await page.goto('/route');
   for (const [label, name] of [
     ['From', 'Sore'],
     ['To', 'White Shoes And The Couples Company'],
@@ -74,7 +74,7 @@ test('Connect finds a route between two acts', async ({ page }) => {
     await page.getByRole('option', { name }).first().click();
     await expect(page.getByLabel(label, { exact: true })).toHaveValue(name); // both boxes are cleared until the address has changed
   }
-  await expect(page).toHaveURL(new RegExp(`#/route/${SORE}/${SARI}`));
+  await expect(page).toHaveURL(new RegExp(`/route/${SORE}/${SARI}`));
   const stops = page.locator('.route .stop');
   await expect(stops.first()).toHaveText('Sore');
   await expect(stops.last()).toHaveText('White Shoes And The Couples Company');
@@ -82,8 +82,72 @@ test('Connect finds a route between two acts', async ({ page }) => {
   await expect(page.locator('.route .how')).toHaveText(['released', 'with tabla by', 'is or was a member of']);
 });
 
+test('links from before 2027, with a #, still open their page', async ({ page }) => {
+  await page.goto(`/#/artist/${SORE}`);
+  await expect(page.getByRole('heading', { level: 2, name: 'Sore' })).toBeVisible();
+  await expect(page).toHaveURL(`/artist/${SORE}`);
+  await page.evaluate(() => (location.hash = '#/genre/Funk%20%2F%20Soul')); // typed over the address of an open page
+  await expect(page.getByRole('heading', { level: 2, name: 'Funk / Soul' })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole('heading', { level: 2, name: 'Sore' })).toBeVisible();
+  for (const path of ['/#/explore', '/#/', '/#//example.com/x']) {
+    await page.goto('about:blank');
+    await page.goto(path);
+    await expect(page.getByRole('link', { name: 'Read the story' }), path).toBeVisible();
+  }
+  await page.goto(`/artist/${SORE}?fbclid=x`);
+  await expect(page).toHaveURL(`/artist/${SORE}`);
+});
+
+test('a click changes the page without loading the site again, and a new tab works', async ({ page, context }) => {
+  await page.goto('/');
+  await page.evaluate(() => ((window as any).same = true));
+  await page.getByRole('link', { name: 'Stories' }).first().click();
+  await expect(page).toHaveURL('/stories');
+  await expect(page).toHaveTitle(/Stories/);
+  expect(await page.evaluate(() => (window as any).same)).toBe(true);
+  const [tab] = await Promise.all([
+    context.waitForEvent('page'),
+    page
+      .getByRole('link', { name: 'Whole map' })
+      .first()
+      .click({ modifiers: ['ControlOrMeta'] }),
+  ]);
+  await expect(tab).toHaveURL('/map');
+  await expect(page).toHaveURL('/stories');
+});
+
+test('a shared link has the title that the page itself shows, and a picture', async ({ page, request }) => {
+  for (const path of [
+    `/artist/${SORE}`,
+    '/release/17374660',
+    '/song/anginmalam-2813313',
+    `/route/${SORE}/${SARI}`,
+    '/era/1970',
+    '/era/unknown',
+    '/genre/Funk%20%2F%20Soul',
+    `/story/${stories[0]!.slug}`,
+    `/map/${SORE}`,
+    '/map',
+    '/stories',
+    '/about',
+    '/how-it-was-built',
+    '/duplicates',
+  ]) {
+    const html = await (await request.get(path)).text(),
+      title = html.match(/<title>([^<]*)/)![1]!;
+    expect(title, path).not.toBe('Indonesian Music Atlas');
+    await page.goto(path);
+    await expect(page.locator('main'), path).toHaveAttribute('aria-busy', 'false');
+    await expect(page.locator('main h2').first(), path).toBeVisible();
+    await expect(page, path).toHaveTitle(title);
+    const picture = new URL(html.match(/og:image" content="([^"]*)/)![1]!).pathname;
+    expect((await request.get(picture)).headers()['content-type'], picture).toMatch(/^image/);
+  }
+});
+
 test('a record shows who came in with each later edition', async ({ page }) => {
-  await page.goto('/#/release/17374660'); // Badai Pasti Berlalu
+  await page.goto('/release/17374660'); // Badai Pasti Berlalu
   const edition = (year: string) => page.locator('.editions ol > li').filter({ hasText: year });
   await expect(edition('1977')).toContainText('Where it starts');
   await expect(edition('1990')).toContainText('Fariz');
@@ -91,7 +155,7 @@ test('a record shows who came in with each later edition', async ({ page }) => {
 });
 
 test('a record leads to a song, with everyone who recorded it', async ({ page }) => {
-  await page.goto('/#/release/17374660'); // Badai Pasti Berlalu
+  await page.goto('/release/17374660'); // Badai Pasti Berlalu
   await page.getByRole('link', { name: /5 acts recorded it.*Angin Malam/ }).click();
   await expect(page.getByRole('heading', { level: 2, name: 'Angin Malam' })).toBeVisible();
   await expect(page).toHaveTitle(/Angin Malam/);
@@ -108,12 +172,12 @@ test('a record leads to a song, with everyone who recorded it', async ({ page })
 
 for (const story of stories) {
   test(`the story "${story.title}" has every record and name it links to`, async ({ page }) => {
-    await page.goto(`/#/story/${story.slug}`);
+    await page.goto(`/story/${story.slug}`);
     await expect(page.getByRole('heading', { level: 2, name: story.title })).toBeVisible();
     const missing = 'Not in test/data? Run: node test/browser/story-data.ts';
     for (const key of keys(story))
       await expect(
-        page.locator(`.tale .cover a[href="#/${key[0] === 'r' ? 'release' : 'artist'}/${key.slice(1)}"]`).first(),
+        page.locator(`.tale .cover a[href="/${key[0] === 'r' ? 'release' : 'artist'}/${key.slice(1)}"]`).first(),
         `${key}. ${missing}`,
       ).toBeVisible();
     await expect(page.locator('.chart thead th')).toHaveCount(keys(story).filter((k) => k[0] === 'r').length);
@@ -122,7 +186,7 @@ for (const story of stories) {
 }
 
 test('a story finds a credit under another name, and says which', async ({ page }) => {
-  await page.goto('/#/story/the-storm-that-came-back');
+  await page.goto('/story/the-storm-that-came-back');
   const row = page.locator('.chart tbody tr').filter({ hasText: 'Chrisye' });
   await expect(row.locator('td').nth(1)).toContainText('as Christian Rahadi'); // Guruh Gipsy, 1977
   await expect(row.locator('td').nth(1)).not.toContainText('edition');
@@ -132,7 +196,7 @@ test('a page that fails to load says so, and Try again loads it', async ({ page 
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 2 }).first()).toBeVisible();
   await page.route(`**/api/artists/${SORE}`, (route) => route.abort());
-  await page.goto(`/#/artist/${SORE}`);
+  await page.goto(`/artist/${SORE}`);
   await expect(page.getByRole('alert')).toContainText("This side won't play");
   await page.unroute(`**/api/artists/${SORE}`);
   await page.getByRole('button', { name: 'Try again' }).click();
@@ -140,15 +204,15 @@ test('a page that fails to load says so, and Try again loads it', async ({ page 
 });
 
 test('a wrong address says so, and is not called a server problem', async ({ page }) => {
-  for (const path of ['#/era/abc', '#/artist/abc', '#/artist/1', '#/nothing']) {
+  for (const path of ['/era/abc', '/artist/abc', '/artist/1', '/nothing']) {
     await page.goto('about:blank');
-    await page.goto(`/${path}`);
+    await page.goto(path || '/');
     await expect(page.getByRole('heading', { level: 2 }), path).toHaveText('That is not in the atlas.');
   }
 });
 
 test('the whole map is drawn, and clicking a dot opens that act', async ({ page }) => {
-  await page.goto('/#/map');
+  await page.goto('/map');
   await expect(page.getByRole('heading', { name: /acts$/ })).toBeVisible();
   const map = page.locator('canvas');
   /** The middle of an orange dot: a pixel with only orange around it. */
@@ -173,7 +237,7 @@ test('the whole map is drawn, and clicking a dot opens that act', async ({ page 
     });
   await expect.poll(dot).not.toBeNull();
   await map.click({ position: (await dot())! });
-  await expect(page).toHaveURL(/#\/map\/\d+$/);
+  await expect(page).toHaveURL(/\/map\/\d+$/);
   await expect(page.getByRole('link', { name: /^Open / })).toBeVisible();
 });
 
@@ -181,11 +245,11 @@ test('"How it was built" is linked where people look for it, and plays back a se
   const heading = page.getByRole('heading', { level: 2, name: 'How it was built' });
   for (const [path, name] of [
     ['', 'How it was built'],
-    [`#/route/${SORE}/${SARI}`, 'How does this search work?'],
-    ['#/about', 'How it was built'],
+    [`/route/${SORE}/${SARI}`, 'How does this search work?'],
+    ['/about', 'How it was built'],
   ] as const) {
     await page.goto('about:blank');
-    await page.goto(`/${path}`);
+    await page.goto(path || '/');
     await page.locator('main').getByRole('link', { name }).first().click();
     await expect(heading, path || 'opening page').toBeVisible();
   }
@@ -206,25 +270,25 @@ test('"How it was built" is linked where people look for it, and plays back a se
 test('no page scrolls sideways on a phone', async ({ page }) => {
   const pages = [
     '',
-    `#/artist/${SORE}`,
-    '#/release/17374660',
-    '#/song/anginmalam-2813313',
-    `#/route/${SORE}/${SARI}`,
-    '#/era/1970',
-    '#/genre/Jazz',
-    '#/stories',
-    `#/story/${stories[0]!.slug}`,
-    '#/about',
-    '#/how-it-was-built',
-    '#/duplicates',
-    '#/map',
-    `#/map/${SORE}`,
+    `/artist/${SORE}`,
+    '/release/17374660',
+    '/song/anginmalam-2813313',
+    `/route/${SORE}/${SARI}`,
+    '/era/1970',
+    '/genre/Jazz',
+    '/stories',
+    `/story/${stories[0]!.slug}`,
+    '/about',
+    '/how-it-was-built',
+    '/duplicates',
+    '/map',
+    `/map/${SORE}`,
   ];
   for (const width of [390, 320]) {
     await page.setViewportSize({ width, height: 844 });
     for (const path of pages) {
       await page.goto('about:blank');
-      await page.goto(`/${path}`);
+      await page.goto(path || '/');
       await expect(page.locator('main h2').first()).toBeVisible();
       await expect(page.locator('main'), path).toHaveAttribute('aria-busy', 'false');
       expect(

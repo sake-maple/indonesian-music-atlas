@@ -3,3 +3,4 @@ data
 test/data
 *.md
 web/src/fonts
+src/fonts

@@ -58,7 +58,7 @@ const paths = computed(() =>
         :style="{ '--i': i, flexGrow: t.size }"
       >
         <a
-          :href="`#/artist/${t.id}`"
+          :href="`/artist/${t.id}`"
           :title="t.name"
           :aria-label="`${t.name}, ${count(t.records, 'record')}`"
           @pointerenter="

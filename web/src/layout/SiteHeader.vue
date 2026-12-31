@@ -10,7 +10,7 @@ const hitLink = (h: Hit) => (h.type === 'genre' || h.type === 'style' ? tagLink(
   <header>
     <div class="brand">
       <h1>Indonesian Music Atlas</h1>
-      <a class="by" href="#/about">Made by 「ＲＩＣＫ」</a>
+      <a class="by" href="/about">Made by 「ＲＩＣＫ」</a>
     </div>
     <div class="find" role="search">
       <SearchBox
@@ -22,15 +22,15 @@ const hitLink = (h: Hit) => (h.type === 'genre' || h.type === 'style' ? tagLink(
     </div>
     <nav class="nav" aria-label="Main">
       <a
-        href="#/explore"
+        href="/"
         :aria-current="
           connecting || telling || ['map', 'about', 'how-it-was-built'].includes(at.page) ? undefined : 'page'
         "
         ><span>Explore</span></a
       >
       <a :href="connectLink" :aria-current="connecting ? 'page' : undefined"><span>Connect</span></a>
-      <a href="#/stories" :aria-current="telling ? 'page' : undefined"><span>Stories</span></a>
-      <a href="#/map" :aria-current="at.page === 'map' ? 'page' : undefined"><span>Whole map</span></a>
+      <a href="/stories" :aria-current="telling ? 'page' : undefined"><span>Stories</span></a>
+      <a href="/map" :aria-current="at.page === 'map' ? 'page' : undefined"><span>Whole map</span></a>
     </nav>
   </header>
 </template>

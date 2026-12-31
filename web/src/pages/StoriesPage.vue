@@ -25,7 +25,7 @@ const known = (p: { type: string; id: number }) =>
   </header>
   <ul class="tales">
     <li v-for="s in stories.filter((s) => s !== story)" :key="s.slug">
-      <a :href="`#/story/${s.slug}`"
+      <a :href="`/story/${s.slug}`"
         ><b>{{ s.title }}</b
         ><span>{{ s.summary }}</span></a
       >

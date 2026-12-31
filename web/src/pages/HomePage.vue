@@ -11,7 +11,7 @@ import { opener, openerGraph, start } from '../state/atlas.ts';
   <StoryInlay :title="opener.title" :graph="openerGraph!">
     <p>{{ opener.summary }}</p>
     <div class="row">
-      <a class="go" :href="`#/story/${opener.slug}`">Read the story</a>
+      <a class="go" :href="`/story/${opener.slug}`">Read the story</a>
       <a class="go alt" :href="connectLink">Connect two acts</a>
     </div>
     <p class="what">See who played on whose record, who was in which band, and how one act leads to another.</p>
@@ -33,7 +33,7 @@ import { opener, openerGraph, start } from '../state/atlas.ts';
       <h2>Start with an act</h2>
       <p>For each decade, the acts on the most compilations.</p>
       <div class="list">
-        <a v-for="s in start!.starts" :key="s.id" :href="`#/artist/${s.id}`"
+        <a v-for="s in start!.starts" :key="s.id" :href="`/artist/${s.id}`"
           ><div>{{ s.name }}</div>
           <span>{{ s.decade }}s</span></a
         >

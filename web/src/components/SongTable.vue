@@ -41,7 +41,7 @@ defineExpose({
           <th scope="row">
             <small v-if="s.position">{{ s.position }}</small> {{ s.title || 'Untitled' }}
             <div v-if="s.by.length" class="small"><NameLinks :list="s.by" /></div>
-            <a v-if="pageOf.get(i)" class="many" :href="`#/song/${pageOf.get(i)!.id}`"
+            <a v-if="pageOf.get(i)" class="many" :href="`/song/${pageOf.get(i)!.id}`"
               >{{ count(pageOf.get(i)!.acts, 'act') }}<span class="did"> recorded it</span
               ><span class="unseen">: {{ s.title }}</span></a
             >

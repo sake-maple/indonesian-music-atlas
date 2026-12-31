@@ -54,7 +54,7 @@ onUnmounted(() => clearTimeout(timer));
     </p>
     <ul class="rows">
       <li v-for="p in list.pairs" :key="`${p.a.id}-${p.b.id}`">
-        <a :href="`#/artist/${p.a.id}`">{{ p.a.name }}</a> and <a :href="`#/artist/${p.b.id}`">{{ p.b.name }}</a>
+        <a :href="`/artist/${p.a.id}`">{{ p.a.name }}</a> and <a :href="`/artist/${p.b.id}`">{{ p.b.name }}</a>
         <span class="small"
           >{{ p.reason }} · On Discogs:
           <a :href="`https://www.discogs.com/artist/${p.a.id}`" target="_blank" rel="noopener">{{ p.a.id }}</a>,

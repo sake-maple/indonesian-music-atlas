@@ -63,7 +63,7 @@ const listening = computed(() =>
         <p>
           {{ [release.country, release.formats.join(' + ')].filter(Boolean).join(' · ') }}<br />
           <template v-for="(l, i) in release.labels" :key="i"
-            >{{ i ? ', ' : 'Label: ' }}<a v-if="l.id" :href="`#/label/${l.id}`">{{ l.name }}</a
+            >{{ i ? ', ' : 'Label: ' }}<a v-if="l.id" :href="`/label/${l.id}`">{{ l.name }}</a
             ><template v-else>{{ l.name }}</template
             >{{ l.catalogNumber === 'none' ? '' : ` ${l.catalogNumber}` }}</template
           >
@@ -85,7 +85,7 @@ const listening = computed(() =>
         <h2>On this {{ release.year }} {{ medium(release.formats) }}</h2>
         <ul v-if="people.length">
           <li v-for="c in people" :key="c[0]!.artistId ?? c[0]!.name">
-            <a v-if="c[0]!.artistId" :href="`#/artist/${c[0]!.artistId}`">{{ c[0]!.name }}</a><b v-else>{{
+            <a v-if="c[0]!.artistId" :href="`/artist/${c[0]!.artistId}`">{{ c[0]!.name }}</a><b v-else>{{
               c[0]!.name
             }}</b>
             <CreditMarks :unverified="c.every((x) => !x.verified)" :twin="doubles.get(c[0]!.artistId ?? 0)" />
@@ -97,7 +97,7 @@ const listening = computed(() =>
           <h2>Only credited on other versions</h2>
           <ul>
             <li v-for="p in elsewhere" :key="p.id">
-              <a :href="`#/artist/${p.id}`">{{ p.name }}</a>
+              <a :href="`/artist/${p.id}`">{{ p.name }}</a>
               <CreditMarks :unverified="!p.link.verified" :twin="doubles.get(p.id)" />
               <span class="small">{{ linkRoles(p.link) }}</span>
             </li>

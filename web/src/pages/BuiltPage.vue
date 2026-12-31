@@ -68,7 +68,7 @@ const ONE_IN = 530; // 19.7 million releases, 37,167 of them in the atlas
       <div class="exhibit">
         <ol class="late">
           <li>
-            <b class="year">1977</b><a href="#/release/17374660">Badai Pasti Berlalu</a>
+            <b class="year">1977</b><a href="/release/17374660">Badai Pasti Berlalu</a>
             <span>Chrisye sings, Fariz RM plays drums</span>
           </li>
           <li>
@@ -97,7 +97,7 @@ const ONE_IN = 530; // 19.7 million releases, 37,167 of them in the atlas
     <section class="leaf">
       <h2>13,167 dots that move smoothly</h2>
       <p>
-        Redrawing every line each time you move the <a href="#/map">whole map</a> made it stutter in Firefox. Now the
+        Redrawing every line each time you move the <a href="/map">whole map</a> made it stutter in Firefox. Now the
         lines are kept as a picture that moves with the map, and they're only redrawn when it stops.
       </p>
       <div class="exhibit frames">

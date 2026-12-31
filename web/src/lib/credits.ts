@@ -53,7 +53,7 @@ const line = (list: string[]) => {
   return text.charAt(0).toUpperCase() + text.slice(1);
 };
 const and = (list: string[]) => (list.length < 2 ? list.join() : `${list.slice(0, -1).join(', ')} and ${list.at(-1)}`);
-const some = (list: string[], max: number) =>
+export const some = (list: string[], max: number) =>
   list.length <= max + 1 ? list.join(', ') : `${list.slice(0, max).join(', ')} and ${list.length - max} more`;
 
 /** Goes between two stops of a route, which can run from the artist to the record or back: "Ade Paloh | sang on | Centralismo | released by | Sore". */

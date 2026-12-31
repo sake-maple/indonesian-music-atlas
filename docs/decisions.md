@@ -18,7 +18,7 @@ Discogs has no field for it. [`src/who.ts`](../src/who.ts) reads the act's profi
 
 ### Possible duplicates are shown, never merged automatically
 
-Two profiles with one name can be one person or two. A wrong merge invents a link between people who never met, and that is worse than a missing one. So likely pairs are [listed on the site](https://indonesian-music-atlas.vercel.app/#/duplicates), and only pairs checked by hand are merged, in [`db/manual.sql`](../db/manual.sql).
+Two profiles with one name can be one person or two. A wrong merge invents a link between people who never met, and that is worse than a missing one. So likely pairs are [listed on the site](https://indonesian-music-atlas.vercel.app/duplicates), and only pairs checked by hand are merged, in [`db/manual.sql`](../db/manual.sql).
 
 **The cost:** some people are on the map twice.
 
@@ -79,6 +79,12 @@ Node runs the TypeScript directly, and Vite bundles only the site.
 SVG is easier to style and to make accessible, so the charts use it. The whole map has over 13,000 dots, which is too many for SVG, so [`web/src/map/whole.ts`](../web/src/map/whole.ts) draws it on a canvas.
 
 **The cost:** a canvas is one picture to a screen reader, so the map also has a search box and an index in text.
+
+### The page is a file, but its title is made for each address
+
+Apps that show a preview of a shared link don't run the site's code, so the title and picture have to be in the page they get. Rendering whole pages on the server would mean running Vue there too. Instead, [`src/pages.ts`](../src/pages.ts) looks up only a name and a few numbers, puts them into the built page, and [`src/picture.ts`](../src/picture.ts) draws the name on a cassette when an app asks for the picture. If the database is slow, the page goes out without its own title.
+
+**The cost:** the first visitor to a page waits for a small query. And search engines are told about some 1,700 pages of about 90,000, because a crawler going through all of them could use up the free database's month.
 
 ### Listening links are searches
 

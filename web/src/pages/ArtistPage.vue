@@ -67,14 +67,14 @@ const listening = computed(() =>
       <div class="row">
         <a class="go" :href="routeLink(artist.id, to === artist.id ? from : to)">Start route here</a>
         <a class="go" :href="routeLink(from === artist.id ? to : from, artist.id)">End route here</a>
-        <a v-if="works.some((w) => w.part === 'main')" class="go" :href="`#/map/${artist.id}`">Show on the map</a>
+        <a v-if="works.some((w) => w.part === 'main')" class="go" :href="`/map/${artist.id}`">Show on the map</a>
       </div>
       <nav v-if="listening.length" class="tags" aria-label="Listen">
         <a v-for="s in listening" :key="s.name" :href="s.url" target="_blank" rel="noopener">Search on {{ s.name }}</a>
       </nav>
       <p v-for="d in artist.possibleDuplicates" :key="d.id">
-        <span class="unsure-tag">Possible duplicate</span> of <a :href="`#/artist/${d.id}`">{{ d.name }}</a>:
-        {{ d.reason }}. <a href="#/duplicates">How to fix it</a>
+        <span class="unsure-tag">Possible duplicate</span> of <a :href="`/artist/${d.id}`">{{ d.name }}</a>:
+        {{ d.reason }}. <a href="/duplicates">How to fix it</a>
       </p>
       <p><a :href="`https://www.discogs.com/artist/${artist.id}`" target="_blank" rel="noopener">Open on Discogs</a></p>
     </section>
@@ -95,7 +95,7 @@ const listening = computed(() =>
         <h3>{{ name }}</h3>
         <ol>
           <li v-for="(w, i) in list" :key="w.id" :class="w.part" :style="{ '--i': Math.min(i, 24) }">
-            <a :href="`#/release/${w.id}`"
+            <a :href="`/release/${w.id}`"
               ><i class="tape">{{ w.year ?? '?' }}</i
               >{{ w.title }}</a
             >

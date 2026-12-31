@@ -255,22 +255,26 @@ select (select month from source) as month,
   (select coalesce(json_agg(json_build_object('id', a.id, 'name', a.display_name, 'decade', k.decade) order by k.decade, k.place), '[]')
    from ranked k join artists a using (id) where k.place = 1 or (k.place = 2 and k.compilations > 0)) as starts`;
 
-// Albums with something in common, and the acts that released them. $1: kind, $2: genre or style, $3: decade or label.
-// The totals count everything. The lists stop at 100, because a genre can hold thousands.
-export const GROUP = `
-with ${ALBUM_YEARS}, picked as materialized (
+// Albums with something in common. $1: kind, $2: genre or style, $3: decade or label.
+const PICKED = `with ${ALBUM_YEARS}, picked as materialized (
   select id, year from album where case $1
     when 'era' then coalesce(year / 10 * 10, 0) = $3::int
     when 'label' then id in (select al.album_id from al join release_labels rl using (release_id) join labels l on l.id = rl.label_id where l.id = $3 and ${REAL_LABEL})
     when 'genre' then id in (select al.album_id from al join releases r on r.id = al.release_id where $2 = any(r.genres))
     else id in (select al.album_id from al join releases r on r.id = al.release_id where $2 = any(r.styles)) end
-), act as (
+)`;
+const GROUP_NAME = `case $1 when 'era' then case $3::int when 0 then 'Year unknown' else $3 || 's' end
+    when 'label' then (select ${LABEL_NAME} from labels l where l.id = $3) else $2 end`;
+
+// Those albums, and the acts that released them.
+// The totals count everything. The lists stop at 100, because a genre can hold thousands.
+export const GROUP = `
+${PICKED}, act as (
   select artist_id as id, count(*)::int as records from released where album_id in (select id from picked) group by 1
 ), listed as (
   select p.id, r.title, p.year from picked p join releases r using (id) where $1 = 'label' or p.id not in (select album_id from released)
 )
-select case $1 when 'era' then case $3 when 0 then 'Year unknown' else $3 || 's' end
-    when 'label' then (select ${LABEL_NAME} from labels l where l.id = $3) else $2 end as name,
+select ${GROUP_NAME} as name,
   (select count(*)::int from picked) as records, (select count(*)::int from act) as "actCount", (select count(*)::int from listed) as "listedCount",
   (select coalesce(json_agg(x order by x.records desc, x.name, x.id), '[]') from (
     select a.id, a.display_name as name, act.records from act join artists a using (id) order by act.records desc, a.display_name, a.id limit 100) x) as acts,
@@ -306,6 +310,39 @@ export const FIND_SONGS = (short: boolean) => `
 select 'song' as type, s.id, s.title as name, 'song' as kind, s.act_count as acts, (select json_agg(w->>'name') from jsonb_array_elements(s.writers) w) as by
 from songs s where position(lower($1) in lower(s.title)) ${short ? '= 1' : '> 0'}
 order by lower(s.title) = lower($1) desc, s.act_count desc, s.id limit 3`;
+
+// For the title and picture of a shared link, so only what those say. $1: the ID.
+export const ARTIST_CARD = `
+with me as (select coalesce((select artist_id from artist_aliases where alias_id = $1), $1) as id), album as (
+  select al.album_id, min(r.year) as year from (select distinct al.album_id from links l join me on me.id = l.artist_id join albums al using (release_id)) x
+  join albums al using (album_id) join releases r on r.id = al.release_id group by 1
+)
+select a.id, a.display_name as name, (select count(*)::int from album) as records, (select min(year) from album) as first, (select max(year) from album) as last
+from artists a join me using (id) where a.id in (select artist_id from links)`;
+
+export const RELEASE_CARD = `
+select r.title, r.year, (select count(*)::int from links where release_id = r.id) as people,
+  (select json_agg(name order by place) from (
+    select coalesce(a.display_name, c.credited_as) as name, min(c.id) as place from credits c
+    left join artist_aliases x on x.alias_id = c.artist_id left join artists a on a.id = coalesce(x.artist_id, c.artist_id)
+    where c.release_id = r.id and c.kind = 'main' and c.artist_id is not null and a.flag is distinct from 'placeholder' group by 1) m) as by
+from releases r where r.id = $1`;
+
+export const SONG_CARD_OF = `
+select title, writers, either, act_count as acts, (select min((r->>'year')::int) from json_array_elements(acts) a, json_array_elements(a->'records') r) as first from songs where id = $1`;
+
+/** The same parameters as GROUP. */
+export const GROUP_CARD = `
+${PICKED}
+select ${GROUP_NAME} as name, count(*)::int as records, min(year) as first, max(year) as last from picked`;
+
+/** The acts with at least $1 records, and every song, decade and genre: the pages that search engines are told about. */
+export const FINDABLE = `
+select 'artist' as page, artist_id::text as name from (
+  select artist_id, count(distinct album_id) as n from links join albums using (release_id) group by 1) a where n >= $1
+union all select 'song', id from songs
+union all select distinct 'era', coalesce((min(r.year) / 10 * 10)::text, 'unknown') from albums al join releases r on r.id = al.release_id group by al.album_id
+union all select distinct 'genre', g from releases, unnest(genres) g`;
 
 export type Ids = number[] | null;
 interface MapRow {

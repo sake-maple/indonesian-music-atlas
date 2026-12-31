@@ -22,7 +22,7 @@ const tapes = computed(() => {
     <a
       v-for="t in tapes"
       :key="t.name"
-      :href="`#/era/${t.decade ?? 'unknown'}`"
+      :href="`/era/${t.decade ?? 'unknown'}`"
       :aria-current="at.page === 'era' && (at.id || null) === t.decade ? 'page' : undefined"
       :aria-label="`${t.decade ? t.name : 'Year unknown'}, ${count(t.records, 'record')}`"
       :style="{ '--full': Math.sqrt(t.full), '--rest': Math.sqrt(1 - t.full) }"

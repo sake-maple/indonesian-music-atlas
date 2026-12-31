@@ -58,7 +58,7 @@ const linked = computed(() => {
     <template v-if="more.length">
       <h2>More acts</h2>
       <div class="list many">
-        <a v-for="a in more" :key="a.id" :href="`#/artist/${a.id}`"
+        <a v-for="a in more" :key="a.id" :href="`/artist/${a.id}`"
           ><div>{{ a.name }}</div>
           <span>{{ count(a.records, 'record') }}</span></a
         >
@@ -71,7 +71,7 @@ const linked = computed(() => {
     <template v-if="group.listed.length">
       <h2>{{ at.page === 'label' ? 'Records' : 'Compilations' }}</h2>
       <div class="list many">
-        <a v-for="r in group.listed" :key="r.id" :href="`#/release/${r.id}`"
+        <a v-for="r in group.listed" :key="r.id" :href="`/release/${r.id}`"
           ><div>{{ r.title }}</div>
           <span>{{ r.year ?? '?' }}</span></a
         >

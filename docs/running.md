@@ -107,6 +107,16 @@ IDs are Discogs IDs. In a route, `nextVerified` is false when the link to the ne
 
 `npm run test:browser` opens the site in Google Chrome and does what a visitor does: search, go back, find a route, read the stories, try again after an error, and look at pages on a phone. It uses `test/data/`, a small part of the real data. When a test fails, `out/browser/` holds a picture and a recording of it.
 
+## Shared links
+
+Every page but the opening one is answered by `api/page.ts`, which puts the page's title, a sentence and the address of its picture into the built `web/index.html`. Only then can WhatsApp or LinkedIn show them, because they don't run the site's code. `src/pages.ts` decides the words and `src/picture.ts` draws the cassette, at `/picture/<page>.png`. Vercel keeps both until the next deployment.
+
+`npm run web` leaves this out: every page there has the title of the opening page until it has loaded. `npm run test:browser` has it.
+
+The letters in the pictures come from `src/fonts/`: Sofia Sans Extra Condensed at weight 900 and Sofia Sans at 700, made from the files in `web/src/fonts/`. They have no Chinese, Japanese or Arabic, so such names get the picture of the opening page.
+
+`/sitemap.xml` lists the pages that search engines may open: acts with 25 records or more, songs, decades, genres and stories. The others ask not to be listed, to stay within Neon's free plan.
+
 ## Add a story
 
 1. Write it in `web/src/lib/stories.ts`, like the ones that are there.
@@ -115,7 +125,7 @@ IDs are Discogs IDs. In a route, `nextVerified` is false when the link to the ne
 
 ## Put it online
 
-[Vercel](https://vercel.com) runs the site and the API (`api/index.ts`, `vercel.json`). [Neon](https://neon.com) runs the database. Both have free plans. Push this repo first, then set them up once:
+[Vercel](https://vercel.com) runs the site and the API (`api/page.ts`, `api/index.ts`, `vercel.json`). [Neon](https://neon.com) runs the database. Both have free plans. Push this repo first, then set them up once:
 
 1. **Neon:** create a project with PostgreSQL 18 in **AWS Singapore**. In its SQL editor, paste `db/reader.sql`, replace the password with a long random one, and run it. This makes `atlas_reader`, a user that can only read.
 2. **GitHub:** in Neon, choose **Connect**, turn connection pooling **off**, and copy the owner's address. In the GitHub repo, open **Settings > Secrets and variables > Actions** and save it as a secret named `NEON_ADMIN_URL`. Then run `npm run update` on your computer.
