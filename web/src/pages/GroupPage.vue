@@ -6,8 +6,7 @@ import DecadeTapes from '../components/DecadeTapes.vue';
 import TagLinks from '../components/TagLinks.vue';
 import type { Group } from '../lib/api.ts';
 import { count } from '../lib/words.ts';
-import { at } from '../state/address.ts';
-import { graph, start } from '../state/atlas.ts';
+import { graph, opened as at, start } from '../state/atlas.ts';
 import { huge, wide } from '../state/screen.ts';
 
 const props = defineProps<{ group: Group }>();
@@ -58,24 +57,6 @@ const linked = computed(() => { const on = new Set(shelved.value.map((a) => a.id
 </template>
 
 <style>
-.opening {
-  display: grid;
-  gap: 6px;
-  padding-top: 16px;
-  border-top: 6px solid var(--night);
-}
-
-.panel .opening h2 {
-  margin: 0;
-  font-size: 64px;
-  line-height: 0.92;
-}
-
-.opening p {
-  margin: 0;
-  text-wrap: pretty;
-}
-
 .panel .many > a {
   break-inside: avoid;
   border-color: var(--ink);
@@ -86,22 +67,6 @@ const linked = computed(() => { const on = new Set(shelved.value.map((a) => a.id
 }
 
 @media (min-width: 860px) {
-  .opening {
-    grid-template-columns: auto minmax(0, 62ch);
-    justify-content: space-between;
-    align-items: end;
-    gap: 40px;
-    padding-top: 26px;
-  }
-
-  .panel .opening h2 {
-    font-size: 112px;
-  }
-
-  .opening p {
-    font-size: 18px;
-  }
-
   .many {
     columns: 260px;
     column-gap: 32px;

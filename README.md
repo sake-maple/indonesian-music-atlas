@@ -8,7 +8,7 @@ A map of how Indonesian bands, records and people connect: who played on whose r
 
 It holds 13,167 acts and 30,052 records, from the 1920s to today (December 2026), built from the data [Discogs](https://www.discogs.com/) publishes every month.
 
-- **[Stories](https://indonesian-music-atlas.vercel.app/#/stories):** short tales of who worked with whom, drawn on the map
+- **[Stories](https://indonesian-music-atlas.vercel.app/#/stories):** short tales of who worked with whom, each with a chart
 - **[Connect](https://indonesian-music-atlas.vercel.app/#/route/2305947/1175876):** pick two names and see the records and people between them, such as God Bless to White Shoes And The Couples Company in 5 steps
 - **[Explore](https://indonesian-music-atlas.vercel.app/#/explore):** start from an act, decade, genre or label, and click your way from one to the next
 - **[Whole map](https://indonesian-music-atlas.vercel.app/#/map):** every act at once

@@ -43,7 +43,7 @@ Node 22.18+ runs the TypeScript directly, so there is no build step. Use only er
     - [x] 6.5 Opening page: for each decade, the two acts on the most compilations. Counting records favoured net labels with hundreds of small releases
   - [x] Portfolio polish: an About page (`#/about`), the credit "Made by 「ＲＩＣＫ」", and a picture for shared links (`web/public/preview.jpg`, a drawing of the December 2026 map that isn't updated monthly)
   - [x] Listening links: Spotify and YouTube searches on each act and record (`listen` in `web/src/lib/credits.ts`). Searches need no upkeep, unlike links to exact albums
-  - [x] Stories: `web/src/lib/stories.ts`, written by hand, checked against the credits. The map shows exactly what a story links to. The first story is also the chart on the opening page
+  - [x] Stories: `web/src/lib/stories.ts`, written by hand, checked against the credits. Its chart shows exactly what a story links to. The first story is also the chart on the opening page
   - [x] Redesign: Direction 1 "In order" (same red, maps with a reading order) plus the track-by-track table from Direction 2, from https://claude.ai/artifact/3zU9xDgqvzcdNkfRsnJVtU. One branch each:
     - [x] 1. Small screens: under 860 px the page scrolls, and one finger is for the page, two for the map. Credits above versions, page titles, focus, honest search errors
     - [x] 2. Later editions: the map always shows the year, at the free spot nearest the middle of the line
@@ -59,14 +59,15 @@ Node 22.18+ runs the TypeScript directly, so there is no build step. Use only er
     - [x] 4. Connect, without a map: tape that winds from one reel to the other (`RouteTape.vue`). The names and links read as one sentence (`hop` in `web/src/lib/credits.ts`), so there is no second list. Up to 7 steps run from left to right on a wide screen, and the rest run down
     - [x] 5. Record page, without a map: the unfolded card, and one tape with every edition and who came in with each (`EditionTape.vue`, `editions` in `web/src/lib/credits.ts`). The tape is drawn as it scrolls into view
     - [x] 6. Decades, genres, styles and labels, without a map: the 40 biggest acts as cassettes on a shelf, with arcs between linked acts (`ActShelf.vue`). `web/src/map/shelf.ts` picks the order that keeps the arcs short. Under 860 px the cassettes lie on their side
-    - [x] 7. Whole map: a grid with letters and numbers, the 36 biggest acts in orange and in an index that says which square they are in (`BIG` and `square` in `web/src/map/whole.ts`). Act pages, without a map: every record as a cassette, by decade, in the colour of what the act did on it (`part` in `web/src/lib/credits.ts`). The old map showed 40 of Chrisye's 178 records. Only stories and the whole map are still maps
+    - [x] 7. Whole map: a grid with letters and numbers, the 36 biggest acts in orange and in an index that says which square they are in (`BIG` and `square` in `web/src/map/whole.ts`). Act pages, without a map: every record as a cassette, by decade, in the colour of what the act did on it (`part` in `web/src/lib/credits.ts`). The old map showed 40 of Chrisye's 178 records. The whole map is the only map left
   - [ ] After the reviews of 31 December 2026, one branch each:
     - [x] 1. API: refuse unknown parameters, keep the whole map in memory, plain error messages, basic security headers
     - [x] 2. Search: the biggest act with exactly that name first, then how well a name fits plus how many records it has (`SEARCH` in `src/api.ts`). Rows show counts, years, whose record it is, and the other spelling that matched. One or two letters only find names that start with them
     - [x] 3. Loading and moving around: no page jump, a loading sign after 300 ms, `TroubleNote.vue` with Try again, own font files in `web/src/fonts/`, the introduction on phones. `state/place.ts` keeps the scroll position and the filter (`kept`) of every page in the browser's history
-    - [ ] 4. Stories: the chart from the opening page, with who was in which band under it
+    - [x] 4. Stories: the opening page's card on every story (`StoryInlay.vue`), with who was in which band under the chart. Pages change only when their data is there (`opened` in `state/atlas.ts`). Every page but the whole map has the full width, and the small map is gone
     - [ ] 5. Whole map: find any act, and move around without dragging
-    - [ ] 6. Wording and small fixes: roles as sentences, two names for one person, 320 px, contrast
+    - [ ] 6. Wording and small fixes: roles as sentences and visible on phones, two names for one person, 320 px, contrast
+    - [ ] 7. Browser tests with Playwright, about six, on `test/data/`: search, Back with the filter, a route, every story's chart, Try again, no sideways scrolling on a phone. What a page looks like and real Safari stay checks by hand
   - Later: cities. Discogs lacks them, so they need work by hand
 
 ## Front end
@@ -74,7 +75,7 @@ Node 22.18+ runs the TypeScript directly, so there is no build step. Use only er
 `web/src/`, from the outside in. A part may import from the ones below it, never from the ones above:
 
 - `App.vue`: the frame. Picks the page and moves the focus
-- `layout/`: header, map, key and footer, on every page
+- `layout/`: header and footer, on every page, and the whole map
 - `pages/`: one file per page, shown in the panel
 - `components/`: parts that pages share
 - `state/`: `address.ts` reads the address and makes links, `atlas.ts` loads a page's data and holds it, `search.ts` is one search box, `place.ts` remembers where you were for Back

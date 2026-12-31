@@ -1,24 +1,81 @@
 <script setup lang="ts">
 // One story, or the list of them.
-import TroubleNote from '../components/TroubleNote.vue';
+import StoryInlay from '../components/StoryInlay.vue';
 import { parts, stories } from '../lib/stories.ts';
 import { link } from '../state/address.ts';
-import { graph, problem, story } from '../state/atlas.ts';
+import { graph, story } from '../state/atlas.ts';
 
-const onMap = (p: { type: string; id: number }) => !!graph.value && (p.type === 'release' ? graph.value.albumOf.has(p.id) : graph.value.byKey.has(`a${p.id}`));
+const known = (p: { type: string; id: number }) => (p.type === 'release' ? graph.value!.albumOf.has(p.id) : graph.value!.byKey.has(`a${p.id}`));
 </script>
 
 <template>
-  <article class="story">
-    <TroubleNote v-if="problem" :text="problem" />
-    <template v-else-if="story">
-      <h2>{{ story.title }}</h2>
-      <p v-for="(text, i) in story.text" :key="i"><template v-for="(p, j) in parts(text)" :key="j"><a v-if="p.id && onMap(p)" class="name" :href="link(p)">{{ p.text }}</a><template v-else>{{ p.text }}</template></template></p>
-      <p v-if="graph!.edges.some((e) => e.link?.edition)" class="small">A year on a line means the person is only credited from that edition on.</p>
-      <h2>More stories</h2>
-    </template>
-    <ul class="rows">
-      <li v-for="s in stories.filter((s) => s !== story)" :key="s.slug"><a :href="`#/story/${s.slug}`">{{ s.title }}</a><span class="small">{{ s.summary }}</span></li>
-    </ul>
-  </article>
+  <StoryInlay v-if="story" :key="story.slug" class="tale" :title="story.title" :graph="graph!">
+    <p v-for="(text, i) in story.text" :key="i"><template v-for="(p, j) in parts(text)" :key="j"><a v-if="p.id && known(p)" class="name" :href="link(p)">{{ p.text }}</a><template v-else>{{ p.text }}</template></template></p>
+  </StoryInlay>
+  <h2 v-if="story">More stories</h2>
+  <header v-else class="opening">
+    <h2>Stories</h2>
+    <p>Short tales of who worked with whom, each with a chart of the records and the people on them.</p>
+  </header>
+  <ul class="tales">
+    <li v-for="s in stories.filter((s) => s !== story)" :key="s.slug"><a :href="`#/story/${s.slug}`"><b>{{ s.title }}</b><span>{{ s.summary }}</span></a></li>
+  </ul>
 </template>
+
+<style>
+.tale {
+  --front: 420px;
+}
+
+.tale .cover p {
+  margin: 0;
+  max-width: 68ch;
+  font-size: 17px;
+  line-height: 1.5;
+}
+
+.tales {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 14px;
+  margin: 16px 0 0;
+  padding: 0;
+}
+
+.tales a {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  height: 100%;
+  padding: 20px 18px 22px;
+  border-radius: 6px;
+  background: var(--c);
+  color: var(--t);
+  text-decoration: none;
+  transition:
+    transform 0.22s var(--spring),
+    box-shadow 0.22s var(--spring);
+}
+
+.tales b {
+  font: 900 44px/0.92 var(--big);
+}
+
+.tales span {
+  font-size: 17px;
+}
+
+@media (min-width: 860px) {
+  .panel .tale .cover h2 {
+    font-size: 72px;
+  }
+}
+
+@media (hover: hover) {
+  .tales a:hover {
+    transform: translateY(-6px);
+    box-shadow: 0 6px 0 var(--ink);
+  }
+}
+</style>
