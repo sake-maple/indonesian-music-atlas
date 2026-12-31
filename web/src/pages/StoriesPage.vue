@@ -17,6 +17,9 @@ const known = (p: { type: string; id: number }) =>
         ><template v-else>{{ p.text }}</template></template
       >
     </p>
+    <p v-if="story.song" class="row">
+      <a class="go" :href="link({ type: 'song', id: story.song })">Everyone who recorded it</a>
+    </p>
   </StoryInlay>
   <h2 v-if="story">More stories</h2>
   <header v-else class="opening">

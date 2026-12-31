@@ -8,6 +8,7 @@ export interface Story {
   title: string;
   summary: string;
   text: string[];
+  song?: string; // the ID of the song it is about, for a link to everyone who recorded it
 }
 
 export const stories: Story[] = [
@@ -42,6 +43,18 @@ export const stories: Story[] = [
       'By 1977 Indra was playing piano on his father’s [Jawaban Api Asmara](r5957475). Later the two led [a quartet](a7636700) together and recorded [Children Of Fantasy](r28168006). Indra went on to join [Krakatau](a4176190).',
       'In 2011, Indra’s trio [LLW](a3537271) released [Love Life Wisdom](r4810773). On bass was [Barry Likumahuwa](a3069278), Benny’s son.',
     ],
+  },
+  {
+    slug: 'not-a-traditional-song',
+    title: 'Not a traditional song',
+    summary: 'In 1958, a Dutch record listed “Bengawan Solo” as traditional. Its writer was very much alive.',
+    text: [
+      '[Gesang](a2279221) wrote “Bengawan Solo” in 1940, about the river of his home town, Surakarta. In 1958, [Oslan Husein](a3660278) sang it on [a record](r21581395) in Indonesia. That year it was also on [a Dutch record](r9315114) by [George de Fretes](a962964), which listed it as traditional.',
+      'In 1970, [Ivo Nilakreshna](a2949157) sang it on [Keronchong Gems](r5725904). This time Gesang was named as the writer, and De Fretes was too, for another song.',
+      'Japanese soldiers had liked the song during the war, and it became popular in Japan. [Detty Kurnia](a224508) sang it on [Dari Sunda](r3705709), released there in 1991 and produced by [Makoto Kubota](a218418). On [a Japanese album](r7385380) from 1994, with [Waldjinah](a1658695), Gesang sings it himself, in his seventies.',
+      'The song kept changing. [Widya](a7831441) recorded it for [Bossanova Jawa](r22396819) in 2000. Gesang died in 2010, and a year later [Addie MS](a4998662) conducted it with [an orchestra from Prague](a327448), on [The Sounds Of Indonesia](r35045777).',
+    ],
+    song: 'bengawansolo-2279221',
   },
 ];
 
