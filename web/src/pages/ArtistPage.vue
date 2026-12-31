@@ -86,11 +86,10 @@ const listening = computed(() => (props.artist.releases.some((r) => r.credits.so
 .credited.wall li{position:relative;min-height:64px;padding:0 0 14px 88px;border:0;animation:pop .3s var(--spring) backwards;animation-delay:calc(.3s + var(--i)*14ms)}
 .credited.wall li>a{font-size:17px;line-height:1.25}
 /* A cassette: the year on its label, and two hubs that turn when you point at it. */
-.tape{position:absolute;left:0;top:0;width:74px;aspect-ratio:1.48;padding-top:6.5%;border-radius:5px;text-align:center;font:900 19px/20px var(--big);color:#1c1358;background:linear-gradient(#fff,#fff) 50% 13%/84% 40% no-repeat var(--c);transition:transform .22s var(--spring)}
-.wall .tape{padding-top:5px}
-.tape::before,.tape::after{content:"";position:absolute;left:18%;bottom:10%;width:20%;aspect-ratio:1;border-radius:50%;border:2px solid #0d0830;background:repeating-conic-gradient(#fff 0 30deg,#1c1358 0 60deg);outline:1px solid #ffffff59}
-.tape::after{left:62%}
-.wall a:focus-visible .tape:is(:before,:after){animation:wind 1.2s linear infinite}
+.wall .tape{position:absolute;left:0;top:0;width:74px;aspect-ratio:1.48;padding-top:5px;border-radius:5px;text-align:center;font:900 19px/20px var(--big);color:#1c1358;background:linear-gradient(#fff,#fff) 50% 13%/84% 40% no-repeat var(--c);transition:transform .22s var(--spring)}
+.wall .tape::before,.wall .tape::after{content:"";position:absolute;left:18%;bottom:10%;width:20%;aspect-ratio:1;border-radius:50%;border:2px solid #0d0830;background:repeating-conic-gradient(#fff 0 30deg,#1c1358 0 60deg);outline:1px solid #ffffff59}
+.wall .tape::after{left:62%}
+.wall a:focus-visible .tape::before,.wall a:focus-visible .tape::after{animation:wind 1.2s linear infinite}
 @media(hover:hover){.wall a:hover .tape{transform:translateY(-6px) rotate(-1.5deg)}.wall a:hover .tape::before,.wall a:hover .tape::after{animation:wind 1.2s linear infinite}}
 @media(min-width:860px){
 .card.act{grid-template-columns:340px minmax(0,1fr);align-items:start}
