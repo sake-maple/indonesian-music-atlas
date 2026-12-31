@@ -192,7 +192,7 @@ const ONE_IN = 530; // 19.7 million releases, 37,167 of them in the atlas
   font-size: 34px;
 }
 
-.leaf > p {
+.problems .leaf > p {
   margin: 0 0 14px;
   text-wrap: pretty;
 }
