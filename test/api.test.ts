@@ -201,6 +201,27 @@ test('a release has the tags of all its versions, and only real labels can be op
   assert.deepEqual([body.genres, body.styles, body.labels.map((l: any) => [l.id, l.name])], [['Pop', 'Rock'], ['Punk'], [[1, 'Label'], [3, 'Rekaman'], [null, 'Not On Label (Ana Self-released)']]]);
 });
 
+test('unknown parameters, zero characters and mismatched groups never reach the database', async () => {
+  const { query } = db; let asked = 0;
+  db.query = ((...args: any[]) => { asked++; return (query as any).apply(db, args); }) as any;
+  try {
+    for (const u of ['/start?x=1', '/whole?x=1', '/artists/1?x=1', '/search?q=ana&x=1', '/start?constructor=1', '/search?q=%00', '/duplicates?q=%00', '/group?kind=genre&name=%00']) assert.equal((await get(u)).status, 400, u);
+    for (const u of ['/group?kind=era&name=abc', '/group?kind=era&name=x&id=1970', '/group?kind=label&name=x&id=1', '/group?kind=genre&name=Rock&id=7']) assert.equal((await get(u)).status, 404, u);
+    assert.equal(asked, 0);
+    assert.equal((await get('/group?kind=era&name=unknown&id=0')).status, 200); // what the site sends
+    assert.equal((await get('/group?kind=label&name=1&id=1')).status, 200);
+    asked = 0; await get('/whole'); await get('/whole');
+    assert.ok(asked <= 1);
+  } finally { db.query = query; }
+});
+
+test('an error inside the API is not shown to visitors', async () => {
+  const broken = buildApi({ query: async () => { throw new Error('password authentication failed for user "someone"'); } } as any);
+  const res = await broken.inject('/start');
+  assert.equal(res.statusCode, 500);
+  assert.deepEqual(res.json(), { statusCode: 500, error: 'Internal Server Error', message: 'The atlas is not responding' });
+});
+
 test('bad input is 400 and hidden or unknown IDs are 404', async () => {
   for (const u of ['/search', '/search?q=%20', '/artists/abc', '/artists/99999999999', '/route?from=1', '/map', '/map?open=x1', '/map?only=x1', '/map?open=a1&only=a1', '/map?open=a1,a2,a3,a4,a5,a6', '/group?kind=mood']) assert.equal((await get(u)).status, 400, u);
   for (const u of ['/artists/999', '/artists/7', '/artists/8', '/artists/9', '/releases/5', '/route?from=1&to=7']) assert.equal((await get(u)).status, 404, u);
