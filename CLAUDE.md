@@ -58,7 +58,7 @@ Node 22.18+ runs the TypeScript directly, so there is no build step. Use only er
     - [x] 3. Opening page, without a map: the first story as a chart (`chart` in `web/src/map/chart.ts`), one tape per person and a dot per credit, and decades as cassettes whose left reel is fuller with more records. The page scrolls at every size (`.full` in `style.css`)
     - [x] 4. Connect, without a map: tape that winds from one reel to the other (`RouteTape.vue`). The names and links read as one sentence (`hop` in `web/src/lib/credits.ts`), so there is no second list. Up to 7 steps run from left to right on a wide screen, and the rest run down
     - [x] 5. Record page, without a map: the unfolded card, and one tape with every edition and who came in with each (`EditionTape.vue`, `editions` in `web/src/lib/credits.ts`). The tape is drawn as it scrolls into view
-    - [ ] 6. Decade pages: a shelf of cassettes with arcs between acts
+    - [x] 6. Decades, genres, styles and labels, without a map: the 40 biggest acts as cassettes on a shelf, with arcs between linked acts (`ActShelf.vue`). `web/src/map/shelf.ts` picks the order that keeps the arcs short. Under 860 px the cassettes lie on their side
     - [ ] 7. Whole map: a grid with an index. Act pages in the same style
   - Later: cities. Discogs lacks them, so they need work by hand
 

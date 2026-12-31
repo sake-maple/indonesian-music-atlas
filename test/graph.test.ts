@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { columns, layOut, type Dot } from '../web/src/map/map.ts';
 import { chart } from '../web/src/map/chart.ts';
+import { shelf } from '../web/src/map/shelf.ts';
 import { buildGraph } from '../web/src/map/graph.ts';
 import type { Credit } from '../web/src/lib/api.ts';
 import { editions, hop, listen, medium, songs } from '../web/src/lib/credits.ts';
@@ -104,4 +105,15 @@ test('a story chart runs from old to new, and a tape runs on past records withou
   assert.deepEqual(rows.map((r) => r.person.name), ['Both', 'Later']);
   assert.deepEqual(rows[0]!.cells.map((c) => [!!c.credit, c.left, c.right]), [[true, false, true], [false, true, true], [true, true, false]]);
   assert.deepEqual(rows[1]!.cells.map((c) => [!!c.credit, c.left, c.right]), [[false, false, false], [true, false, false], [false, false, false]]);
+});
+
+test('linked acts stand close together on the shelf, and the rest at the end', () => {
+  const acts = [1, 2, 3, 4, 5, 6].map((id) => ({ id, name: `Act ${id}`, records: 7 - id }));
+  const graph = buildGraph({ albums: [], artists: acts.map((a) => ({ ...a, type: 'act' as const, links: 1 })), links: [], members: [{ bandId: 1, memberId: 6 }], near: [[1, 5], [5, 3], [1, 6]] });
+  const { tapes, arcs, total } = shelf(acts, graph.edges);
+  assert.equal(arcs.length, 3); // a band and its member get one arc, not two
+  assert.ok(arcs.every((a) => a.to - a.from === 1 && a.high <= 100)); // 6, 1, 5, 3: every arc goes to a neighbour
+  assert.deepEqual([arcs.filter((a) => a.member).length, tapes.slice(4).map((t) => t.id), tapes.filter((t) => t.linked).length], [1, [2, 4], 4]);
+  assert.ok(Math.abs(tapes.at(-1)!.at + tapes.at(-1)!.size / 2 - total) < 1e-9);
+  assert.deepEqual(shelf(acts.slice(1, 2), graph.edges).arcs, []);
 });

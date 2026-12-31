@@ -145,7 +145,7 @@ export function createMap(el: SVGSVGElement, onOpen: (n: Node) => void) {
       const a = dotOf.get(e.artist.key)!, b = dotOf.get(e.to.key)!;
       this.setAttribute('x1', String(a.sx)); this.setAttribute('y1', String(a.sy));
       this.setAttribute('x2', String(b.sx)); this.setAttribute('y2', String(b.sy));
-      this.setAttribute('class', `edge${e.near ? ' near' : !e.link ? ' member' : e.link.verified ? '' : ' unsure'}${e.link?.edition ? ' late' : ''}${state(hotEdges.has(e.key))}`);
+      this.setAttribute('class', `edge${!e.link ? ' member' : e.link.verified ? '' : ' unsure'}${e.link?.edition ? ' late' : ''}${state(hotEdges.has(e.key))}`);
       this.style.display = star && !hotEdges.has(e.key) ? 'none' : ''; // links between the others would run through the columns
     });
     groups.attr('transform', (d) => `translate(${d.sx},${d.sy})`).attr('class', (d) => `node${state(hot.has(d.n.key))}${d.n.key === focus ? ' here' : ''}`);

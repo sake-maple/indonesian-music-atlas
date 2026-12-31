@@ -39,7 +39,6 @@ onMounted(go);
 
 <template>
   <SiteHeader />
-  <p v-if="group" class="pitch">{{ group.name }}: who links to whom</p>
   <AtlasMap />
   <MapKey v-if="graph && !full && at.page !== 'map'" :graph="graph" />
 

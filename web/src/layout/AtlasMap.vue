@@ -3,7 +3,7 @@ import { nextTick, onMounted, useTemplateRef, watch } from 'vue';
 import { createMap } from '../map/map.ts';
 import { createWhole } from '../map/whole.ts';
 import { at, link, open } from '../state/address.ts';
-import { artist, full, group, shown, whole } from '../state/atlas.ts';
+import { artist, full, shown, whole } from '../state/atlas.ts';
 
 const svg = useTemplateRef('svg'), canvas = useTemplateRef('canvas');
 let map: ReturnType<typeof createMap> | undefined, wholeMap: ReturnType<typeof createWhole> | undefined;
@@ -21,7 +21,7 @@ watch(canvas, (el) => {
 </script>
 
 <template>
-  <div v-show="!full" class="map" :class="{ less: !group && at.page !== 'map', listed: artist }">
+  <div v-show="!full" class="map" :class="{ less: at.page !== 'map', listed: artist }">
     <canvas v-if="at.page === 'map' && whole" ref="canvas" role="img" aria-label="Map of every act. Search above for the same acts as text."></canvas>
     <svg v-show="at.page !== 'map'" ref="svg" role="img" aria-label="Map of records, bands and people. The panel holds the same information as text."></svg>
     <div class="tools">
@@ -42,7 +42,6 @@ watch(canvas, (el) => {
 .edge{stroke:#ffb3cf;stroke-opacity:.3;stroke-width:1.2}
 .few .edge{stroke-opacity:.7}
 .edge.late{stroke:#ff9a6b;stroke-opacity:.95}
-.edge.near{stroke-opacity:.6;stroke-width:1.5}
 .edge.unsure{stroke-dasharray:5 5}
 .edge.member{stroke-opacity:.8;stroke-width:3;stroke-dasharray:0 7;stroke-linecap:round}
 .edge.edge.dim{stroke-opacity:.08}

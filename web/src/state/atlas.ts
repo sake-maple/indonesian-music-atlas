@@ -5,7 +5,6 @@ import { get, type ArtistDetail, type Group, type MapData, type Pairs, type Rele
 import { keys, stories } from '../lib/stories.ts';
 import { buildGraph, type Edge, type Graph } from '../map/graph.ts';
 import { at, connecting, home, PAGES, telling } from './address.ts';
-import { wide } from './screen.ts';
 
 export const opener = stories[0]!; // the chart on the opening page
 export const openerGraph = shallowRef<Graph>();
@@ -25,7 +24,7 @@ export const names = reactive(new Map([[2305947, 'God Bless'], [1175876, 'White 
 /** The opening page, which is also what shows when a page can't open. */
 const front = computed(() => (graph.value ? !(artist.value || release.value || pairs.value || group.value || telling.value || at.value.page === 'about' || (at.value.page === 'map' && whole.value)) : home.value));
 /** These pages have no map and take the full width. */
-export const full = computed(() => connecting.value || !!release.value || front.value);
+export const full = computed(() => connecting.value || !!release.value || !!group.value || front.value);
 export const story = computed(() => (at.value.page === 'story' ? stories.find((s) => s.slug === at.value.name) : undefined));
 export const title = computed(() => {
   const ends = steps.value?.length ? `${steps.value[0]!.name} to ${steps.value.at(-1)!.name}` : 'Connect';
@@ -54,13 +53,6 @@ let opening: Promise<MapData> | undefined;
 const openingMap = () => (opening ??= get<MapData>(`/map?only=${keys(opener)}`).catch((e) => { opening = undefined; throw e; }));
 export const getPairs = (name = '', skip = 0) => get<Pairs>(`/duplicates?q=${encodeURIComponent(name.trim())}&skip=${skip}`);
 
-/** A hundred acts are too many for a phone, so it gets the 30 with the most records. */
-function biggest({ acts, map }: Group): MapData {
-  if (wide.value || acts.length <= 30) return map;
-  const keep = new Set(acts.slice(0, 30).map((a) => a.id));
-  return { ...map, artists: map.artists.filter((a) => keep.has(a.id)), members: map.members.filter((m) => keep.has(m.bandId) && keep.has(m.memberId)), links: map.links.filter((l) => keep.has(l.artistId)), near: map.near?.filter(([a, b]) => keep.has(a) && keep.has(b)) };
-}
-
 interface Data { steps?: Step[]; artist?: ArtistDetail; release?: ReleaseDetail; pairs?: Pairs; group?: Group; map?: MapData }
 async function read({ page, name, id, to: end, all }: typeof at.value): Promise<Data> {
   if (!PAGES.includes(page) || (page === 'story' && !story.value)) throw new Error('That is not in the atlas.');
@@ -75,7 +67,7 @@ async function read({ page, name, id, to: end, all }: typeof at.value): Promise<
   if (page === 'duplicates') return { pairs: await getPairs() };
   if (page === 'story') return { map: await get<MapData>(`/map?only=${keys(story.value!)}`) };
   if (page === 'map') whole.value ??= await get<Whole>('/whole');
-  if (['era', 'genre', 'style', 'label'].includes(page)) { const group = await get<Group>(`/group?kind=${page}&name=${encodeURIComponent(name)}&id=${id || 0}`); return { group, map: biggest(group) }; }
+  if (['era', 'genre', 'style', 'label'].includes(page)) { const group = await get<Group>(`/group?kind=${page}&name=${encodeURIComponent(name)}&id=${id || 0}`); return { group, map: group.map }; }
   return {};
 }
 
