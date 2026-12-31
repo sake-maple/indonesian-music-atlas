@@ -15,6 +15,7 @@ import RecordPage from './pages/RecordPage.vue';
 import StoriesPage from './pages/StoriesPage.vue';
 import { at } from './state/address.ts';
 import { arrive, leave, saveOnExit } from './state/place.ts';
+import { settle, turn } from './state/turn.ts';
 import {
   artist,
   failed,
@@ -27,6 +28,7 @@ import {
   pairs,
   problem,
   release,
+  search,
   start,
   story,
   title,
@@ -35,23 +37,44 @@ import {
 } from './state/atlas.ts';
 
 const panel = useTemplateRef('panel');
-let before = ''; // the page that was open
+let before = '', // the page that was open
+  shown = ''; // its address
+/** Puts a page on the screen. show: changes the data, or returns false if a newer click has replaced it. */
+async function change(show: () => boolean) {
+  const { page } = at.value,
+    update = async () => {
+      if (!show()) return undefined;
+      document.title = [title.value, 'Indonesian Music Atlas'].filter(Boolean).join(' · ');
+      const place = arrive();
+      // Changing a route keeps your place, because the boxes are still there. Another new page starts at the top.
+      const stay = !place && page === 'route' && before === page;
+      before = page || 'explore';
+      shown = location.hash;
+      await nextTick();
+      if (!stay) {
+        panel.value?.scrollTo(0, place?.panel ?? 0);
+        scrollTo(0, place?.page ?? 0);
+      }
+      if (place && panel.value) settle(panel.value);
+      return { back: !!place };
+    };
+  // A route and the whole map move by themselves.
+  const still = !before || !panel.value || (before === page && ['route', 'map'].includes(page));
+  return still ? update() : turn(panel.value!, shown, location.hash, update);
+}
 async function go() {
   leave(panel.value);
-  if (!(await load())) return;
-  const { page, id } = at.value;
-  document.title = [title.value, 'Indonesian Music Atlas'].filter(Boolean).join(' · ');
-  const place = arrive();
-  // The link that was clicked is often gone now. Go on from the new heading, not from the start of the document.
-  const arriving = !before;
-  // Changing a route keeps your place, because the boxes are still there. Another new page starts at the top.
-  const stay = !place && page === 'route' && before === page;
-  before = page || 'explore';
-  await nextTick();
-  if (!stay) {
-    panel.value?.scrollTo(0, place?.panel ?? 0);
-    scrollTo(0, place?.page ?? 0);
+  const arriving = !before,
+    { page, id } = at.value,
+    loaded = load();
+  // Connect shows that it is searching, but not when the route is there right away.
+  if (page === 'route' && before && before !== page) {
+    const slow = new Promise<true>((r) => setTimeout(() => r(true), 300));
+    if ((await Promise.race([loaded, slow])) === true) await change(search);
   }
+  const show = await loaded;
+  if (!show || !(await change(show))) return;
+  // The link that was clicked is often gone now. Go on from the new heading, not from the start of the document.
   // An act chosen on the map is at the top of the panel, also when its link in the index is still there.
   const picked = page === 'map' && !!id;
   if (arriving || !(picked || [document.body, panel.value].includes(document.activeElement as HTMLElement))) return;

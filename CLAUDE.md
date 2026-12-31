@@ -75,6 +75,7 @@ Node 22.18+ runs the TypeScript directly, so there is no build step. Use only er
     - [x] 2. Map and wording: the 36 biggest acts keep their names when zooming in, and a dot that is large enough has its name on it. More roles are in plain words, and the map's search says that only acts are on it. Browser tests for the words of a route, later editions, a wrong address and clicking a dot. Stories count what somebody did under a Discogs alias and say so (`creditedAs`): the 1977 Guruh Gipsy credits Chrisye as Christian Rahadi
     - [x] 3. Faster Connect: who was in which band is a table, `memberships` in `db/prepare.sql`. A typical route takes about 65 ms instead of 510, and an act's or record's part of the map 15 instead of 70.
     - Left alone on purpose: routes through a designer, colours that take turns on the shelves, decade links on long act pages, and cassettes with one artist on each side in "Skip compilations"
+  - [x] Page transitions (`web/src/state/turn.ts`), with the browser's own view transitions, so no library. The cassette, spine, story card or decade label you click on becomes the top of the new page, and Back returns it. A new kind of link with a picture goes in `picture()`. On Back nothing pops in again (`settle`). Older browsers and reduced motion change pages at once
   - Later: cities. Discogs lacks them, so they need work by hand
 
 ## Front end
@@ -85,7 +86,7 @@ Node 22.18+ runs the TypeScript directly, so there is no build step. Use only er
 - `layout/`: header and footer, on every page, and the whole map
 - `pages/`: one file per page, shown in the panel
 - `components/`: parts that pages share
-- `state/`: `address.ts` reads the address and makes links, `atlas.ts` loads a page's data and holds it, `search.ts` is one search box, `place.ts` remembers where you were for Back
+- `state/`: `address.ts` reads the address and makes links, `atlas.ts` loads a page's data and holds it, `search.ts` is one search box, `place.ts` remembers where you were for Back, `turn.ts` moves from one page to the next
 - `map/`: the drawing, without Vue
 - `lib/`: the API's types, and turning credits into words
 
