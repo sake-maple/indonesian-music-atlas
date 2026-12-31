@@ -14,7 +14,7 @@
   --hott: light-dark(#b93600, #ff9a6b); /* orange, for text */
   --spring: cubic-bezier(0.3, 1.5, 0.6, 1); /* a small bounce */
   --side: 420px; /* width of the panel beside the map */
-  --big: "Sofia Sans Extra Condensed", "Arial Narrow", sans-serif; /* headings */
+  --big: "Sofia Sans Extra Condensed", "Narrow", "Arial Narrow", sans-serif; /* headings */
 }
 
 /* ---------- Basics ---------- */
@@ -146,6 +146,7 @@ h2 ~ h2,
 /* ---------- Pages without a map: the whole page scrolls at every size ---------- */
 
 .panel.full {
+  display: flow-root; /* or the margins inside would move the panel itself */
   padding: 0;
   background: none;
 }

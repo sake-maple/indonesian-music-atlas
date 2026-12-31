@@ -19,8 +19,13 @@ export interface Pairs { total: number; pairs: Pair[] }
 export interface ArtistDetail { id: number; name: string; otherProfiles: string[]; alsoKnownAs: { id: number | null; name: string }[]; possibleDuplicates: { id: number; name: string; reason: string }[]; members: { id: number | null; name: string }[]; memberOf: { id: number; name: string }[]; releases: { id: number; albumId: number; title: string; year: number | null; credits: Credit[] }[] }
 export interface ReleaseDetail { id: number; title: string; year: number | null; country: string | null; formats: string[]; songs: [position: string, title: string][]; genres: string[]; styles: string[]; labels: { id: number | null; name: string; catalogNumber: string }[]; credits: Credit[]; versions: { id: number; year: number | null; country: string | null; formats: string[] }[] }
 
+export const MISSING = 'That is not in the atlas.';
 export async function get<T>(path: string): Promise<T> {
-  const res = await fetch(`/api${path}`);
-  if (!res.ok) throw new Error(res.status === 404 ? 'That is not in the atlas.' : 'The atlas is not responding. Try again in a moment.');
-  return res.json() as Promise<T>;
+  let missing = false;
+  try {
+    const res = await fetch(`/api${path}`, { signal: AbortSignal.timeout(20_000) });
+    if (res.ok) return await res.json() as T;
+    missing = res.status === 404 || res.status === 400; // 400: the address has something else than an ID
+  } catch { /* offline, too slow, or cut off halfway */ }
+  throw new Error(missing ? MISSING : 'The atlas is not responding. Try again in a moment.');
 }

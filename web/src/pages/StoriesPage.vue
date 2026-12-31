@@ -1,5 +1,6 @@
 <script setup lang="ts">
 // One story, or the list of them.
+import TroubleNote from '../components/TroubleNote.vue';
 import { parts, stories } from '../lib/stories.ts';
 import { link } from '../state/address.ts';
 import { graph, problem, story } from '../state/atlas.ts';
@@ -9,8 +10,8 @@ const onMap = (p: { type: string; id: number }) => !!graph.value && (p.type === 
 
 <template>
   <article class="story">
-    <p v-if="problem" role="alert">{{ problem }}</p>
-    <template v-if="story">
+    <TroubleNote v-if="problem" :text="problem" />
+    <template v-else-if="story">
       <h2>{{ story.title }}</h2>
       <p v-for="(text, i) in story.text" :key="i"><template v-for="(p, j) in parts(text)" :key="j"><a v-if="p.id && onMap(p)" class="name" :href="link(p)">{{ p.text }}</a><template v-else>{{ p.text }}</template></template></p>
       <p v-if="graph!.edges.some((e) => e.link?.edition)" class="small">A year on a line means the person is only credited from that edition on.</p>

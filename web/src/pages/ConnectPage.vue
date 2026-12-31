@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import RouteTape from '../components/RouteTape.vue';
+import TroubleNote from '../components/TroubleNote.vue';
 import SearchBox from '../components/SearchBox.vue';
 import type { Hit, Step } from '../lib/api.ts';
 import { count } from '../lib/words.ts';
@@ -28,7 +29,7 @@ const stops = computed<Step[]>(() => (found.value ? steps.value! : boxes.value.m
     </div>
     <div class="say" aria-live="polite">
       <p v-if="searching">Winding the tape…</p>
-      <p v-else-if="problem">{{ problem }}</p>
+      <TroubleNote v-else-if="problem" :text="problem" />
       <p v-else-if="!from || !to || from === to">Pick two different names to see how they connect.</p>
       <template v-else-if="steps && !steps.length">
         <h2>No route yet</h2>

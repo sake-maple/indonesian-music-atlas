@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, type Ref } from 'vue';
 import CreditMarks from '../components/CreditMarks.vue';
 import NameLinks from '../components/NameLinks.vue';
 import type { ArtistDetail, Credit } from '../lib/api.ts';
@@ -7,6 +7,7 @@ import { listen, part, PARTS, roles, type Part } from '../lib/credits.ts';
 import { count, titleSize } from '../lib/words.ts';
 import { from, routeLink, to } from '../state/address.ts';
 import { between, graph } from '../state/atlas.ts';
+import { kept } from '../state/place.ts';
 
 const props = defineProps<{ artist: ArtistDetail }>();
 
@@ -22,8 +23,8 @@ const works = computed(() => {
 });
 const years = computed(() => { const all = works.value.flatMap((w) => w.year ?? []); return all.length ? [...new Set([all[0], all.at(-1)])].join('–') : ''; });
 const kinds = computed(() => (Object.keys(PARTS) as Part[]).map((name) => ({ name, records: works.value.filter((w) => w.part === name).length })).filter((k) => k.records));
-const only = ref<Part>(); // show just these records
-watch(() => props.artist, () => { only.value = undefined; });
+const only = kept as Ref<Part | ''>; // show just these records. Back finds them the same way
+const showing = computed(() => kinds.value.find((k) => k.name === only.value)?.records);
 const decades = computed(() => {
   const found = new Map<string, typeof works.value>();
   for (const w of works.value) if (!only.value || w.part === only.value) { const name = w.year ? `${Math.floor(w.year / 10) * 10}s` : 'No year'; found.set(name, [...(found.get(name) ?? []), w]); }
@@ -55,9 +56,9 @@ const listening = computed(() => (props.artist.releases.some((r) => r.credits.so
       <p><a :href="`https://www.discogs.com/artist/${artist.id}`" target="_blank" rel="noopener">Open on Discogs</a></p>
     </section>
     <section class="credited wall">
-      <h2>{{ count(works.length, 'record') }}</h2>
+      <h2 aria-live="polite">{{ showing ? `${showing} of ` : '' }}{{ count(works.length, 'record') }}</h2>
       <div v-if="kinds.length > 1" class="kinds" role="group" aria-label="Show only">
-        <button v-for="k in kinds" :key="k.name" :class="k.name" :aria-pressed="only === k.name" @click="only = only === k.name ? undefined : k.name"><i></i>{{ PARTS[k.name] }} <b>{{ k.records }}</b></button>
+        <button v-for="k in kinds" :key="k.name" :class="k.name" :aria-pressed="only === k.name" @click="only = only === k.name ? '' : k.name"><i></i>{{ PARTS[k.name] }} <b>{{ k.records }}</b></button>
       </div>
       <template v-for="[name, list] in decades" :key="name">
         <h3>{{ name }}</h3>
@@ -74,6 +75,11 @@ const listening = computed(() => (props.artist.releases.some((r) => r.credits.so
 </template>
 
 <style>
+/* Only the front unfolds here. This sheet can be thousands of pixels long, and its records come in one by one. */
+.act .credited.wall {
+  animation: none;
+}
+
 .wall h3 {
   font: 900 30px/1 var(--big);
   margin: 22px 0 10px;

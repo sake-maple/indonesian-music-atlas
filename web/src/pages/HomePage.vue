@@ -100,8 +100,12 @@ import { opener, openerGraph, start } from '../state/atlas.ts';
 }
 
 @media (max-width: 859.9px) {
+  /* Above the story, to say what the site is. */
   .cover .what {
-    display: none;
+    order: -1;
+    padding-bottom: 12px;
+    border-bottom: 2px solid #ffffff55;
+    font-size: 16px;
   }
 }
 
