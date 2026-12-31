@@ -17,7 +17,8 @@ export interface Credit { artistId?: number | null; name?: string; creditedAs: s
 export interface Pair { a: { id: number; name: string }; b: { id: number; name: string }; reason: string }
 export interface Pairs { total: number; pairs: Pair[] }
 export interface ArtistDetail { id: number; name: string; otherProfiles: string[]; alsoKnownAs: { id: number | null; name: string }[]; possibleDuplicates: { id: number; name: string; reason: string }[]; members: { id: number | null; name: string }[]; memberOf: { id: number; name: string }[]; releases: { id: number; albumId: number; title: string; year: number | null; credits: Credit[] }[] }
-export interface ReleaseDetail { id: number; title: string; year: number | null; country: string | null; formats: string[]; songs: [position: string, title: string][]; genres: string[]; styles: string[]; labels: { id: number | null; name: string; catalogNumber: string }[]; credits: Credit[]; versions: { id: number; year: number | null; country: string | null; formats: string[] }[] }
+/** sameAs: two names on any version that may be one person, or are one person under another name. */
+export interface ReleaseDetail { id: number; title: string; year: number | null; country: string | null; formats: string[]; songs: [position: string, title: string][]; genres: string[]; styles: string[]; labels: { id: number | null; name: string; catalogNumber: string }[]; credits: Credit[]; versions: { id: number; year: number | null; country: string | null; formats: string[] }[]; sameAs: { a: number; b: number; alias: boolean }[] }
 
 export const MISSING = 'That is not in the atlas.';
 export async function get<T>(path: string): Promise<T> {

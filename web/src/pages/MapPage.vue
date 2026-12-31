@@ -95,7 +95,13 @@ const lists = computed(() => [{ name: 'Linked to', acts: linked.value.slice(0, M
   text-decoration: underline;
 }
 
+.index a span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .index b {
+  flex: none;
   color: var(--hott);
 }
 

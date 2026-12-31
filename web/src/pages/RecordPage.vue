@@ -5,7 +5,7 @@ import EditionTape from '../components/EditionTape.vue';
 import SongTable from '../components/SongTable.vue';
 import TagLinks from '../components/TagLinks.vue';
 import type { Credit, ReleaseDetail } from '../lib/api.ts';
-import { editions, linkRoles, listen, medium, roles, songs } from '../lib/credits.ts';
+import { editions, linkRoles, listen, medium, roles, songs, twins } from '../lib/credits.ts';
 import { titleSize } from '../lib/words.ts';
 import { graph, key } from '../state/atlas.ts';
 
@@ -29,6 +29,12 @@ const elsewhere = computed(() => {
   const here = new Set(props.release.credits.map((c) => c.artistId));
   return everyone.value.filter((p) => !p.link.edition && !here.has(p.id));
 });
+/** Everybody on the page from top to bottom, to say where one person has two names. */
+const doubles = computed(() => twins(props.release.sameAs, [
+  ...people.value.flatMap(([c]) => (c!.artistId ? [{ id: c!.artistId, name: c!.name ?? c!.creditedAs }] : [])),
+  ...elsewhere.value,
+  ...editions(props.release, everyone.value).flatMap((e) => e.people),
+].filter((p, i, all) => all.findIndex((o) => o.id === p.id) === i).map(({ id, name }) => ({ id, name }))));
 const listening = computed(() => listen(props.release.credits.find((c) => c.kind === 'main' && c.artistId)?.name ?? '', props.release.title));
 </script>
 
@@ -55,7 +61,7 @@ const listening = computed(() => listen(props.release.credits.find((c) => c.kind
         <ul v-if="people.length">
           <li v-for="c in people" :key="c[0]!.artistId ?? c[0]!.name">
             <a v-if="c[0]!.artistId" :href="`#/artist/${c[0]!.artistId}`">{{ c[0]!.name }}</a><b v-else>{{ c[0]!.name }}</b>
-            <CreditMarks :unverified="c.every((x) => !x.verified)" />
+            <CreditMarks :unverified="c.every((x) => !x.verified)" :twin="doubles.get(c[0]!.artistId ?? 0)" />
             <span class="small">{{ roles(c) }}</span>
           </li>
         </ul>
@@ -65,14 +71,14 @@ const listening = computed(() => listen(props.release.credits.find((c) => c.kind
           <ul>
             <li v-for="p in elsewhere" :key="p.id">
               <a :href="`#/artist/${p.id}`">{{ p.name }}</a>
-              <CreditMarks :unverified="!p.link.verified" />
-              <span class="small">{{ linkRoles(p.link).join(', ') }}</span>
+              <CreditMarks :unverified="!p.link.verified" :twin="doubles.get(p.id)" />
+              <span class="small">{{ linkRoles(p.link) }}</span>
             </li>
           </ul>
         </template>
       </section>
     </div>
-    <EditionTape v-if="release.versions.length" :release="release" :editions="editions(release, everyone)" />
+    <EditionTape v-if="release.versions.length" :release="release" :editions="editions(release, everyone)" :doubles="doubles" />
     <div v-if="songList.length" class="tracks"><SongTable ref="table" :songs="songList" /></div>
   </article>
 </template>

@@ -114,7 +114,12 @@ select r.id, r.master_id as "masterId", r.title, r.year, r.released, r.country, 
    left join artists a on a.id = coalesce(al.artist_id, c.artist_id) and a.flag is distinct from 'placeholder'
    where c.release_id = r.id) as credits,
   (select coalesce(json_agg(json_build_object('id', v.id, 'title', v.title, 'year', v.year, 'country', v.country, 'formats', v.formats) order by v.year, v.id), '[]')
-   from releases v where v.master_id = r.master_id and v.id <> r.id) as versions
+   from releases v where v.master_id = r.master_id and v.id <> r.id) as versions,
+  (with here as (select distinct l.artist_id as id from links l join albums al using (release_id) where al.album_id = (select album_id from albums where release_id = r.id)),
+     mine as (select id, id as profile from here union select artist_id, alias_id from artist_aliases where artist_id in (select id from here))
+   select coalesce(json_agg(json_build_object('a', a, 'b', b, 'alias', alias) order by a, b, alias desc), '[]') from (
+    select d.a_id as a, d.b_id as b, false as alias from possible_duplicates d join here x on x.id = d.a_id join here y on y.id = d.b_id
+    union select least(x.id, y.id), greatest(x.id, y.id), true from discogs_aliases d join mine x on x.profile = d.artist_id join mine y on y.profile = d.alias_id where x.id <> y.id) s) as "sameAs"
 from releases r where r.id = $1`;
 
 const CANONICAL = `

@@ -1,10 +1,10 @@
 <script setup lang="ts">
 // Every edition of a record on one tape, from old to new, and who is only credited from each one on.
 import type { ReleaseDetail } from '../lib/api.ts';
-import { linkRoles, type Edition } from '../lib/credits.ts';
+import { linkRoles, type Edition, type Twin } from '../lib/credits.ts';
 import CreditMarks from './CreditMarks.vue';
 
-defineProps<{ release: ReleaseDetail; editions: Edition[] }>();
+defineProps<{ release: ReleaseDetail; editions: Edition[]; doubles: Map<number, Twin> }>();
 </script>
 
 <template>
@@ -21,7 +21,7 @@ defineProps<{ release: ReleaseDetail; editions: Edition[] }>();
           <component :is="v.id === release.id ? 'span' : 'a'" :href="v.id === release.id ? undefined : `#/release/${v.id}`">{{ v.formats.join(' + ') || 'Unknown format' }}{{ v.country && v.country !== release.country ? `, ${v.country}` : '' }}</component>{{ v.id === release.id ? ' (this one)' : '' }}
         </div>
         <ul v-if="e.people.length">
-          <li v-for="p in e.people" :key="p.id"><a :href="`#/artist/${p.id}`">{{ p.name }}</a><CreditMarks :unverified="!p.link.verified" /><span>{{ linkRoles(p.link).join(', ') }}</span></li>
+          <li v-for="p in e.people" :key="p.id"><a :href="`#/artist/${p.id}`">{{ p.name }}</a><CreditMarks :unverified="!p.link.verified" :twin="doubles.get(p.id)" /><span>{{ linkRoles(p.link) }}</span></li>
         </ul>
         <p v-else-if="e.year && editions.length > 1">{{ i ? 'Nobody new' : 'Where it starts' }}</p>
       </li>
@@ -90,6 +90,11 @@ defineProps<{ release: ReleaseDetail; editions: Edition[] }>();
   background: var(--hot);
 }
 
+/* The usual orange is too light on pink. */
+.editions .unsure-tag {
+  color: light-dark(#8a2600, #ff9a6b);
+}
+
 .when {
   display: block;
   font: 900 38px/1 var(--big);
@@ -116,7 +121,7 @@ defineProps<{ release: ReleaseDetail; editions: Edition[] }>();
   border-top: 2px solid;
 }
 
-.editions ul a {
+.editions ul li > a {
   font-size: 19px;
   font-weight: 800;
 }
