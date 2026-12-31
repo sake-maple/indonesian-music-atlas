@@ -8,11 +8,23 @@ import { count } from '../lib/words.ts';
 import { from, open, routeLink, skip, to } from '../state/address.ts';
 import { hops, names, problem, searching, steps } from '../state/atlas.ts';
 
-const boxes = computed(() => ([['from', 'From', from.value], ['to', 'To', to.value]] as const).map(([side, label, id]) => ({ side, label, name: names.get(id) ?? '' })));
-const pickLink = (side: 'from' | 'to', h: Hit) => (side === 'from' ? routeLink(h.id, to.value) : routeLink(from.value, h.id));
+const boxes = computed(() =>
+  (
+    [
+      ['from', 'From', from.value],
+      ['to', 'To', to.value],
+    ] as const
+  ).map(([side, label, id]) => ({ side, label, name: names.get(id) ?? '' })),
+);
+const pickLink = (side: 'from' | 'to', h: Hit) =>
+  side === 'from' ? routeLink(h.id, to.value) : routeLink(from.value, h.id);
 const found = computed(() => !searching.value && !problem.value && !!hops.value.length);
 /** Without a route, the reels still show the two names. */
-const stops = computed<Step[]>(() => (found.value ? steps.value! : boxes.value.map((b, i) => ({ type: 'artist', id: i ? to.value : from.value, name: b.name, year: null }))));
+const stops = computed<Step[]>(() =>
+  found.value
+    ? steps.value!
+    : boxes.value.map((b, i) => ({ type: 'artist', id: i ? to.value : from.value, name: b.name, year: null })),
+);
 </script>
 
 <template>
@@ -20,10 +32,30 @@ const stops = computed<Step[]>(() => (found.value ? steps.value! : boxes.value.m
     <div class="pick">
       <div v-for="b in boxes" :key="b.side" :class="b.side">
         <label :for="`box-${b.side}`">{{ b.label }}</label>
-        <SearchBox :id="`box-${b.side}`" :name="b.name" :placeholder="b.name || 'Type a name'" artists-only :to="(h) => pickLink(b.side, h)" none="Nobody by that name in the atlas." @pick="(h) => names.set(h.id, h.name)" />
+        <SearchBox
+          :id="`box-${b.side}`"
+          :name="b.name"
+          :placeholder="b.name || 'Type a name'"
+          artists-only
+          :to="(h) => pickLink(b.side, h)"
+          none="Nobody by that name in the atlas."
+          @pick="(h) => names.set(h.id, h.name)"
+        />
       </div>
       <button class="swap" aria-label="Swap the two names" @click="open(routeLink(to, from))">
-        <svg width="24" height="24" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h15M14 3l4 4-4 4M19 15H4M8 11l-4 4 4 4" /></svg>
+        <svg
+          width="24"
+          height="24"
+          viewBox="0 0 22 22"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.4"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M3 7h15M14 3l4 4-4 4M19 15H4M8 11l-4 4 4 4" />
+        </svg>
       </button>
       <b class="total" aria-hidden="true">{{ found ? count(hops.length, 'step') : '' }}</b>
     </div>
@@ -33,13 +65,29 @@ const stops = computed<Step[]>(() => (found.value ? steps.value! : boxes.value.m
       <p v-else-if="!from || !to || from === to">Pick two different names to see how they connect.</p>
       <template v-else-if="steps && !steps.length">
         <h2>No route yet</h2>
-        <p>{{ skip ? 'Without compilations, these two never meet. Untick “Skip compilations” to look again.' : 'Nothing in the atlas links these two.' }}</p>
+        <p>
+          {{
+            skip
+              ? 'Without compilations, these two never meet. Untick “Skip compilations” to look again.'
+              : 'Nothing in the atlas links these two.'
+          }}
+        </p>
       </template>
-      <h2 v-else-if="found" class="unseen">{{ stops[0]!.name }} to {{ stops.at(-1)!.name }} in {{ count(hops.length, 'step') }}</h2>
+      <h2 v-else-if="found" class="unseen">
+        {{ stops[0]!.name }} to {{ stops.at(-1)!.name }} in {{ count(hops.length, 'step') }}
+      </h2>
     </div>
-    <RouteTape :key="`${found}-${stops.map((s) => s.id)}`" :stops="stops" :hops="found ? hops : []" :turning="searching" />
+    <RouteTape
+      :key="`${found}-${stops.map((s) => s.id)}`"
+      :stops="stops"
+      :hops="found ? hops : []"
+      :turning="searching"
+    />
   </div>
-  <label class="check"><input type="checkbox" :checked="skip" @change="open(routeLink(from, to, !skip))">Skip compilations, so routes run through people</label>
+  <label class="check"
+    ><input type="checkbox" :checked="skip" @change="open(routeLink(from, to, !skip))" />Skip compilations, so routes
+    run through people</label
+  >
 </template>
 
 <style>

@@ -11,6 +11,8 @@ A clickable prototype exists as a claude.ai artifact, with hand-collected credit
 
 - `npm run update` is the monthly update: import, check, and put online. Only the owner runs it
 - `npm test`, `npm run typecheck`, `npm run bench`
+- `npm run test:browser` tests the site in Chrome, on `test/data/`
+- `npm run lint` checks for mistakes (Oxlint, `.oxlintrc.json`) and code style (Prettier), `npm run format` fixes what it can. Pull requests fail without it. Not ESLint, because its TypeScript part doesn't work with TypeScript 7 yet
 - `npm run import -- 2027-01` updates `data/` from that month's dumps, `npm run db:report` shows what changed since last month's data
 - `npm run compare`
 - `npm run web` runs the site on port 5173. It needs the API running too
@@ -60,14 +62,14 @@ Node 22.18+ runs the TypeScript directly, so there is no build step. Use only er
     - [x] 5. Record page, without a map: the unfolded card, and one tape with every edition and who came in with each (`EditionTape.vue`, `editions` in `web/src/lib/credits.ts`). The tape is drawn as it scrolls into view
     - [x] 6. Decades, genres, styles and labels, without a map: the 40 biggest acts as cassettes on a shelf, with arcs between linked acts (`ActShelf.vue`). `web/src/map/shelf.ts` picks the order that keeps the arcs short. Under 860 px the cassettes lie on their side
     - [x] 7. Whole map: a grid with letters and numbers, the 36 biggest acts in orange and in an index that says which square they are in (`BIG` and `square` in `web/src/map/whole.ts`). Act pages, without a map: every record as a cassette, by decade, in the colour of what the act did on it (`part` in `web/src/lib/credits.ts`). The old map showed 40 of Chrisye's 178 records. The whole map is the only map left
-  - [ ] After the reviews of 31 December 2026, one branch each:
+  - [x] After the reviews of 31 December 2026, one branch each:
     - [x] 1. API: refuse unknown parameters, keep the whole map in memory, plain error messages, basic security headers
     - [x] 2. Search: the biggest act with exactly that name first, then how well a name fits plus how many records it has (`SEARCH` in `src/api.ts`). Rows show counts, years, whose record it is, and the other spelling that matched. One or two letters only find names that start with them
     - [x] 3. Loading and moving around: no page jump, a loading sign after 300 ms, `TroubleNote.vue` with Try again, own font files in `web/src/fonts/`, the introduction on phones. `state/place.ts` keeps the scroll position and the filter (`kept`) of every page in the browser's history
     - [x] 4. Stories: the opening page's card on every story (`StoryInlay.vue`), with who was in which band under the chart. Pages change only when their data is there (`opened` in `state/atlas.ts`). Every page but the whole map has the full width, and the small map is gone
     - [x] 5. Whole map: find any act by name, from its own page or by clicking a dot (`#/map/<id>`, `chosen` in `state/atlas.ts`), and see who it is linked to. Buttons and arrow keys move the map. It counts every record an act is on, like search and act pages, where it used to count only the act's own: 51 instead of 178 for Chrisye
     - [x] 6. Wording and small fixes: roles in plain words (`PLAIN` in `web/src/lib/credits.ts`) and readable on phones, a note where one person has two names on a record (`sameAs` in the API, `twins`), 320 px, contrast. `publish.yml` redeploys the site after a load, so no old answers stay in a cache
-    - [ ] 7. Browser tests with Playwright, about six, on `test/data/`: search, Back with the filter, a route, every story's chart, Try again, no sideways scrolling on a phone. What a page looks like and real Safari stay checks by hand
+    - [x] 7. Browser tests with Playwright (`test/browser/`), on every pull request: search, Back with the filter, a route, every story, Try again, no sideways scrolling at 390 and 320 px. They use the computer's own Chrome, so there is no browser to download. After adding a story, run `node test/browser/story-data.ts`. What a page looks like and real Safari stay checks by hand
   - Later: cities. Discogs lacks them, so they need work by hand
 
 ## Front end

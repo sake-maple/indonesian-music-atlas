@@ -9,23 +9,69 @@ import { wide } from '../state/screen.ts';
 const props = defineProps<{ acts: { id: number; name: string; records: number }[]; graph: Graph }>();
 const all = computed(() => shelf(props.acts, props.graph.edges));
 const over = ref(-1); // the cassette pointed at
-const beside = computed(() => new Set(all.value.arcs.flatMap((a) => (a.from === over.value ? [a.to] : a.to === over.value ? [a.from] : []))));
+const beside = computed(
+  () => new Set(all.value.arcs.flatMap((a) => (a.from === over.value ? [a.to] : a.to === over.value ? [a.from] : []))),
+);
 const tallest = computed(() => Math.max(0, ...all.value.arcs.map((a) => a.high)));
 /** A curve gets three quarters of the way to its handles. */
-const paths = computed(() => all.value.arcs.map((a) => {
-  const far = a.high / 0.75, [x, y] = [all.value.tapes[a.from]!.at, all.value.tapes[a.to]!.at], end = tallest.value;
-  return { ...a, d: wide.value ? `M${x} ${end}C${x} ${end - far},${y} ${end - far},${y} ${end}` : `M0 ${a.from + 0.5}C${far} ${a.from + 0.5},${far} ${a.to + 0.5},0 ${a.to + 0.5}` };
-}));
+const paths = computed(() =>
+  all.value.arcs.map((a) => {
+    const far = a.high / 0.75,
+      [x, y] = [all.value.tapes[a.from]!.at, all.value.tapes[a.to]!.at],
+      end = tallest.value;
+    return {
+      ...a,
+      d: wide.value
+        ? `M${x} ${end}C${x} ${end - far},${y} ${end - far},${y} ${end}`
+        : `M0 ${a.from + 0.5}C${far} ${a.from + 0.5},${far} ${a.to + 0.5},0 ${a.to + 0.5}`,
+    };
+  }),
+);
 </script>
 
 <template>
-  <div class="rack" :class="{ busy: over >= 0, linked: tallest }" :style="{ '--n': all.tapes.length, '--tall': tallest / 100 }">
-    <svg v-if="tallest" :viewBox="wide ? `0 0 ${all.total} ${tallest}` : `0 0 100 ${all.tapes.length}`" preserveAspectRatio="none" aria-hidden="true">
-      <path v-for="(p, i) in paths" :key="p.key" :d="p.d" :class="{ member: p.member, on: p.from === over || p.to === over }" :style="{ '--i': i }" vector-effect="non-scaling-stroke" />
+  <div
+    class="rack"
+    :class="{ busy: over >= 0, linked: tallest }"
+    :style="{ '--n': all.tapes.length, '--tall': tallest / 100 }"
+  >
+    <svg
+      v-if="tallest"
+      :viewBox="wide ? `0 0 ${all.total} ${tallest}` : `0 0 100 ${all.tapes.length}`"
+      preserveAspectRatio="none"
+      aria-hidden="true"
+    >
+      <path
+        v-for="(p, i) in paths"
+        :key="p.key"
+        :d="p.d"
+        :class="{ member: p.member, on: p.from === over || p.to === over }"
+        :style="{ '--i': i }"
+        vector-effect="non-scaling-stroke"
+      />
     </svg>
     <ol>
-      <li v-for="(t, i) in all.tapes" :key="t.id" :class="{ alone: !t.linked, on: i === over, beside: beside.has(i) }" :style="{ '--i': i, flexGrow: t.size }">
-        <a :href="`#/artist/${t.id}`" :title="t.name" :aria-label="`${t.name}, ${count(t.records, 'record')}`" @pointerenter="(e) => { if (e.pointerType === 'mouse') over = i; }" @pointerleave="over = -1" @focus="over = i" @blur="over = -1"><b>{{ t.name }}</b><span>{{ t.records }}</span></a>
+      <li
+        v-for="(t, i) in all.tapes"
+        :key="t.id"
+        :class="{ alone: !t.linked, on: i === over, beside: beside.has(i) }"
+        :style="{ '--i': i, flexGrow: t.size }"
+      >
+        <a
+          :href="`#/artist/${t.id}`"
+          :title="t.name"
+          :aria-label="`${t.name}, ${count(t.records, 'record')}`"
+          @pointerenter="
+            (e) => {
+              if (e.pointerType === 'mouse') over = i;
+            }
+          "
+          @pointerleave="over = -1"
+          @focus="over = i"
+          @blur="over = -1"
+          ><b>{{ t.name }}</b
+          ><span>{{ t.records }}</span></a
+        >
       </li>
     </ol>
   </div>
@@ -99,7 +145,7 @@ const paths = computed(() => all.value.arcs.map((a) => {
 }
 
 .rack li:not(.alone) a::after {
-  content: "";
+  content: '';
   position: absolute;
   z-index: 1;
   right: -8px;

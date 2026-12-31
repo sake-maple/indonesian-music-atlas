@@ -104,6 +104,14 @@ IDs are Discogs IDs. In a route, `nextVerified` is false when the link to the ne
 
 `npm test` also needs PostgreSQL running and `psql` on your `PATH`. It creates and removes its own test databases.
 
+`npm run test:browser` opens the site in Google Chrome and does what a visitor does: search, go back, find a route, read the stories, try again after an error, and look at pages on a phone. It uses `test/data/`, a small part of the real data. When a test fails, `out/browser/` holds a picture and a recording of it.
+
+## Add a story
+
+1. Write it in `web/src/lib/stories.ts`, like the ones that are there.
+2. Run `node test/browser/story-data.ts`. It copies the story's records from `data/` to `test/data/`, so the browser tests can check it.
+3. Run `npm run test:browser`. It fails if a link in the story doesn't work.
+
 ## Put it online
 
 [Vercel](https://vercel.com) runs the site and the API (`api/index.ts`, `vercel.json`). [Neon](https://neon.com) runs the database. Both have free plans. Push this repo first, then set them up once:
@@ -122,7 +130,7 @@ After that it runs by itself. A push to `main` updates the site. After each impo
 `main` is the live site, so changes go through a short-lived branch:
 
 1. Update `main`, then branch from it. Name the branch after the change, such as `add-stories-tab`.
-2. Commit and push the branch, then open a pull request on GitHub.
+2. Run `npm run format`, which tidies the code. Then commit and push the branch, and open a pull request on GitHub.
 3. Wait for [`test.yml`](../.github/workflows/test.yml) to pass, and look at Vercel's preview link. Previews read the live database, so changes in `db/` don't show there.
 4. Choose **Squash and merge**, then delete the branch. Merging puts it online.
 

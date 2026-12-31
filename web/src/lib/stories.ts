@@ -1,11 +1,17 @@
 // Stories written by hand. A link is [text](a<artist ID>) or [text](r<release ID>), with Discogs' IDs,
 // and its chart shows exactly what it links to. A name that leaves the atlas stays as plain text.
 // A chart has room for about 5 to 8 records. The first story is also on the opening page.
-export interface Story { slug: string; title: string; summary: string; text: string[] }
+export interface Story {
+  slug: string;
+  title: string;
+  summary: string;
+  text: string[];
+}
 
 export const stories: Story[] = [
   {
-    slug: 'the-storm-that-came-back', title: 'The storm that came back',
+    slug: 'the-storm-that-came-back',
+    title: 'The storm that came back',
     summary: 'A film score from 1977, and the people who kept returning to it.',
     text: [
       'In 1977, two albums came out with some of the same people on them. On [Guruh Gipsy](r38574258), [Keenan Nasution](a1797399) played drums, [Chrisye](a1797393) sang and played bass, [Berlian Hutauruk](a2813311) sang backing vocals, and [Eros Djarot](a2813313) was executive producer.',
@@ -15,7 +21,8 @@ export const stories: Story[] = [
     ],
   },
   {
-    slug: 'the-name-in-the-small-print', title: 'The name in the small print',
+    slug: 'the-name-in-the-small-print',
+    title: 'The name in the small print',
     summary: 'You may know the songs. One man’s name is on records by more than 150 acts.',
     text: [
       '[Aloysius Riyanto](a2838298), usually credited as A. Riyanto, has writing credits on records by more than 150 other acts in this atlas.',
@@ -25,7 +32,8 @@ export const stories: Story[] = [
     ],
   },
   {
-    slug: 'two-fathers-two-sons', title: 'Two fathers, two sons',
+    slug: 'two-fathers-two-sons',
+    title: 'Two fathers, two sons',
     summary: 'Two jazz families, on one record in 1974 and another in 2011.',
     text: [
       'In 1974, the pianist [Bubi Chen](a552935) released [Kau Dan Aku](r8752895). [Jack Lesmana](a661447) played guitar and [Benny Likumahuwa](a2588386) played bass. One of the writing credits went to Jack’s son [Indra](a1904322), who was born in 1966.',
@@ -36,9 +44,20 @@ export const stories: Story[] = [
 ];
 
 /** A paragraph as plain text and links, in order. */
-export const parts = (text: string) => text.split(/(\[[^\]]+\]\([ar]\d+\))/).filter(Boolean).map((part) => {
-  const [, words, type, id] = part.match(/^\[(.+)\]\(([ar])(\d+)\)$/) ?? [];
-  return { text: words ?? part, type: type === 'r' ? 'release' : 'artist', id: Number(id ?? 0) };
-});
+export const parts = (text: string) =>
+  text
+    .split(/(\[[^\]]+\]\([ar]\d+\))/)
+    .filter(Boolean)
+    .map((part) => {
+      const [, words, type, id] = part.match(/^\[(.+)\]\(([ar])(\d+)\)$/) ?? [];
+      return { text: words ?? part, type: type === 'r' ? 'release' : 'artist', id: Number(id ?? 0) };
+    });
 /** What the chart shows, such as a1797393 and r38574258. */
-export const keys = (story: Story) => [...new Set(story.text.flatMap(parts).filter((p) => p.id).map((p) => `${p.type[0]}${p.id}`))];
+export const keys = (story: Story) => [
+  ...new Set(
+    story.text
+      .flatMap(parts)
+      .filter((p) => p.id)
+      .map((p) => `${p.type[0]}${p.id}`),
+  ),
+];

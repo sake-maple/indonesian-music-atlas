@@ -33,12 +33,23 @@ export interface Summary {
 export type ScanOptions = Pick<ExtractOptions, 'source' | 'gzip' | 'checksum' | 'onProgress'>;
 
 /** Unzips a dump and hands over its records one by one. */
-export async function scan(kind: 'release' | 'artist', opts: ScanOptions, kept: () => number, onRecord: (xml: Buffer) => void) {
+export async function scan(
+  kind: 'release' | 'artist',
+  opts: ScanOptions,
+  kept: () => number,
+  onRecord: (xml: Buffer) => void,
+) {
   const splitter = new RecordSplitter(kind);
   const hash = createHash('sha256');
-  let compressedBytes = 0, xmlBytes = 0, nextReport = performance.now() + 5000;
+  let compressedBytes = 0,
+    xmlBytes = 0,
+    nextReport = performance.now() + 5000;
   const meter = new Transform({
-    transform(chunk: Buffer, _enc, done) { compressedBytes += chunk.length; hash.update(chunk); done(null, chunk); },
+    transform(chunk: Buffer, _enc, done) {
+      compressedBytes += chunk.length;
+      hash.update(chunk);
+      done(null, chunk);
+    },
   });
   const read = async (chunks: AsyncIterable<Buffer>) => {
     for await (const chunk of chunks) {
@@ -70,24 +81,34 @@ export async function extract(opts: ExtractOptions): Promise<{ releases: Release
   const failed: Summary['failed'] = [];
   let parsed = 0;
 
-  const stats = await scan('release', opts, () => releases.length, (xml) => {
-    const chosen = opts.keep?.(xml);
-    if (!chosen && !needles.some((n) => xml.includes(n))) return;
-    parsed++;
-    try {
-      const release = parseRelease(xml);
-      release.companies = release.companies.filter((c) => wanted.has(c.labelId));
-      // The byte search can also hit an artist, release or video whose own ID is the same number.
-      if (chosen || release.companies.length || release.labels.some((l) => wanted.has(l.labelId))) releases.push(release);
-    } catch (e) {
-      failed.push({ near: xml.toString('utf8', 0, 120).trim(), error: String(e) });
-    }
-  });
+  const stats = await scan(
+    'release',
+    opts,
+    () => releases.length,
+    (xml) => {
+      const chosen = opts.keep?.(xml);
+      if (!chosen && !needles.some((n) => xml.includes(n))) return;
+      parsed++;
+      try {
+        const release = parseRelease(xml);
+        release.companies = release.companies.filter((c) => wanted.has(c.labelId));
+        // The byte search can also hit an artist, release or video whose own ID is the same number.
+        if (chosen || release.companies.length || release.labels.some((l) => wanted.has(l.labelId)))
+          releases.push(release);
+      } catch (e) {
+        failed.push({ near: xml.toString('utf8', 0, 120).trim(), error: String(e) });
+      }
+    },
+  );
   releases.sort((a, b) => a.id - b.id);
   return {
     releases,
     summary: {
-      labelIds: opts.labelIds, parsed, matched: releases.length, failed, ...stats,
+      labelIds: opts.labelIds,
+      parsed,
+      matched: releases.length,
+      failed,
+      ...stats,
       seconds: Math.round((performance.now() - started) / 100) / 10,
       peakMemoryMB: Math.round(process.resourceUsage().maxRSS / 1024),
     },
@@ -96,16 +117,24 @@ export async function extract(opts: ExtractOptions): Promise<{ releases: Release
 
 export async function extractArtists(opts: ScanOptions & { ids: Set<number> }): Promise<Artist[]> {
   const artists: Artist[] = [];
-  await scan('artist', opts, () => artists.length, (xml) => {
-    const at = xml.indexOf('<id>') + 4; // the artist's own ID comes first
-    if (opts.ids.has(parseInt(xml.toString('latin1', at, at + 12), 10))) artists.push(parseArtist(xml));
-  });
+  await scan(
+    'artist',
+    opts,
+    () => artists.length,
+    (xml) => {
+      const at = xml.indexOf('<id>') + 4; // the artist's own ID comes first
+      if (opts.ids.has(parseInt(xml.toString('latin1', at, at + 12), 10))) artists.push(parseArtist(xml));
+    },
+  );
   return artists.sort((a, b) => a.id - b.id);
 }
 
 /** Discogs loses a few releases a month. Losing many means something is wrong with the dump. */
 export function checkDrop(before: number, after: number): void {
-  if (after < before * 0.9) throw new Error(`Only ${after} releases, down from ${before}. Nothing was written. If this is right, run it again with --force.`);
+  if (after < before * 0.9)
+    throw new Error(
+      `Only ${after} releases, down from ${before}. Nothing was written. If this is right, run it again with --force.`,
+    );
 }
 
 /** Writes beside the target, then renames, so a crash never leaves half a file. */

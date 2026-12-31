@@ -3,5 +3,9 @@ import { defineConfig } from 'vite';
 
 export default defineConfig({
   plugins: [vue()],
-  server: { proxy: { '/api': { target: process.env.API_URL ?? 'http://127.0.0.1:3100', rewrite: (path) => path.replace(/^\/api/, '') } } },
+  server: {
+    proxy: {
+      '/api': { target: process.env.API_URL ?? 'http://127.0.0.1:3100', rewrite: (path) => path.replace(/^\/api/, '') },
+    },
+  },
 });

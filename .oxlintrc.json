@@ -1,0 +1,21 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "unicorn", "oxc", "import", "promise", "vue"],
+  "categories": { "correctness": "error", "suspicious": "error" },
+  "env": { "browser": true, "node": true, "es2024": true },
+  "ignorePatterns": ["out", "data", "test/data"],
+  "rules": {
+    "eqeqeq": "error",
+    "no-var": "error",
+    "prefer-const": "error",
+    "typescript/consistent-type-imports": "error",
+
+    // Rules that don't fit here.
+    "import/no-named-as-default-member": "off", // pg has only a default export
+    "import/no-unassigned-import": "off", // styles, and d3-transition
+    "oxc/no-async-endpoint-handlers": "off", // about Express. Fastify waits for async handlers
+    "unicorn/consistent-function-scoping": "off",
+    "unicorn/no-array-reverse": "off",
+    "unicorn/no-array-sort": "off"
+  }
+}

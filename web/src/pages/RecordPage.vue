@@ -16,51 +16,78 @@ const people = computed(() => {
   const grouped = new Map<string, Credit[]>();
   for (const c of props.release.credits) {
     if (c.kind === 'main' && !c.artistId) continue; // "Various"
-    const key = String(c.artistId ?? c.name);
-    grouped.set(key, [...(grouped.get(key) ?? []), c]);
+    const person = String(c.artistId ?? c.name);
+    grouped.set(person, [...(grouped.get(person) ?? []), c]);
   }
   return [...grouped.values()];
 });
 const songList = computed(() => songs(props.release));
 const songCount = computed(() => songList.value.filter((s) => !s.heading).length);
-const everyone = computed(() => (graph.value?.byKey.get(key({ type: 'release', id: props.release.id }))?.links ?? []).flatMap((e) => (e.link ? [{ id: e.artist.id, name: e.artist.name, link: e.link }] : [])));
+const everyone = computed(() =>
+  (graph.value?.byKey.get(key({ type: 'release', id: props.release.id }))?.links ?? []).flatMap((e) =>
+    e.link ? [{ id: e.artist.id, name: e.artist.name, link: e.link }] : [],
+  ),
+);
 /** Credited on another version of this record, but not from a later year on. Those are on the tape below. */
 const elsewhere = computed(() => {
   const here = new Set(props.release.credits.map((c) => c.artistId));
   return everyone.value.filter((p) => !p.link.edition && !here.has(p.id));
 });
 /** Everybody on the page from top to bottom, to say where one person has two names. */
-const doubles = computed(() => twins(props.release.sameAs, [
-  ...people.value.flatMap(([c]) => (c!.artistId ? [{ id: c!.artistId, name: c!.name ?? c!.creditedAs }] : [])),
-  ...elsewhere.value,
-  ...editions(props.release, everyone.value).flatMap((e) => e.people),
-].filter((p, i, all) => all.findIndex((o) => o.id === p.id) === i).map(({ id, name }) => ({ id, name }))));
-const listening = computed(() => listen(props.release.credits.find((c) => c.kind === 'main' && c.artistId)?.name ?? '', props.release.title));
+const doubles = computed(() =>
+  twins(
+    props.release.sameAs,
+    [
+      ...people.value.flatMap(([c]) => (c!.artistId ? [{ id: c!.artistId, name: c!.name ?? c!.creditedAs }] : [])),
+      ...elsewhere.value,
+      ...editions(props.release, everyone.value).flatMap((e) => e.people),
+    ]
+      .filter((p, i, all) => all.findIndex((o) => o.id === p.id) === i)
+      .map(({ id, name }) => ({ id, name })),
+  ),
+);
+const listening = computed(() =>
+  listen(props.release.credits.find((c) => c.kind === 'main' && c.artistId)?.name ?? '', props.release.title),
+);
 </script>
 
 <template>
   <article :key="release.id">
     <div class="card">
-      <div class="spine" aria-hidden="true"><b>{{ release.title }}</b><span>{{ release.labels[0]?.name }}</span></div>
+      <div class="spine" aria-hidden="true">
+        <b>{{ release.title }}</b><span>{{ release.labels[0]?.name }}</span>
+      </div>
       <section class="front">
         <b v-if="release.year" class="year">{{ release.year }}</b>
         <h2 :style="{ '--size': `${titleSize(release.title)}px` }">{{ release.title }}</h2>
         <p>
-          {{ [release.country, release.formats.join(' + ')].filter(Boolean).join(' · ') }}<br>
-          <template v-for="(l, i) in release.labels" :key="i">{{ i ? ', ' : 'Label: ' }}<a v-if="l.id" :href="`#/label/${l.id}`">{{ l.name }}</a><template v-else>{{ l.name }}</template>{{ l.catalogNumber === 'none' ? '' : ` ${l.catalogNumber}` }}</template>
+          {{ [release.country, release.formats.join(' + ')].filter(Boolean).join(' · ') }}<br />
+          <template v-for="(l, i) in release.labels" :key="i"
+            >{{ i ? ', ' : 'Label: ' }}<a v-if="l.id" :href="`#/label/${l.id}`">{{ l.name }}</a
+            ><template v-else>{{ l.name }}</template
+            >{{ l.catalogNumber === 'none' ? '' : ` ${l.catalogNumber}` }}</template
+          >
         </p>
         <nav class="row" aria-label="Listen">
-          <a v-for="s in listening" :key="s.name" class="go" :href="s.url" target="_blank" rel="noopener">Search on {{ s.name }}</a>
-          <button v-if="songCount" class="go" @click="table?.go()">See {{ songCount === 1 ? 'the song' : `${songCount} songs` }}</button>
+          <a v-for="s in listening" :key="s.name" class="go" :href="s.url" target="_blank" rel="noopener"
+            >Search on {{ s.name }}</a
+          >
+          <button v-if="songCount" class="go" @click="table?.go()">
+            See {{ songCount === 1 ? 'the song' : `${songCount} songs` }}
+          </button>
         </nav>
         <TagLinks aria-label="Genres and styles" :genres="release.genres" :styles="release.styles" />
-        <p><a :href="`https://www.discogs.com/release/${release.id}`" target="_blank" rel="noopener">Open on Discogs</a></p>
+        <p>
+          <a :href="`https://www.discogs.com/release/${release.id}`" target="_blank" rel="noopener">Open on Discogs</a>
+        </p>
       </section>
       <section class="credited">
         <h2>On this {{ release.year }} {{ medium(release.formats) }}</h2>
         <ul v-if="people.length">
           <li v-for="c in people" :key="c[0]!.artistId ?? c[0]!.name">
-            <a v-if="c[0]!.artistId" :href="`#/artist/${c[0]!.artistId}`">{{ c[0]!.name }}</a><b v-else>{{ c[0]!.name }}</b>
+            <a v-if="c[0]!.artistId" :href="`#/artist/${c[0]!.artistId}`">{{ c[0]!.name }}</a><b v-else>{{
+              c[0]!.name
+            }}</b>
             <CreditMarks :unverified="c.every((x) => !x.verified)" :twin="doubles.get(c[0]!.artistId ?? 0)" />
             <span class="small">{{ roles(c) }}</span>
           </li>
@@ -78,7 +105,12 @@ const listening = computed(() => listen(props.release.credits.find((c) => c.kind
         </template>
       </section>
     </div>
-    <EditionTape v-if="release.versions.length" :release="release" :editions="editions(release, everyone)" :doubles="doubles" />
+    <EditionTape
+      v-if="release.versions.length"
+      :release="release"
+      :editions="editions(release, everyone)"
+      :doubles="doubles"
+    />
     <div v-if="songList.length" class="tracks"><SongTable ref="table" :songs="songList" /></div>
   </article>
 </template>

@@ -15,23 +15,44 @@ const props = defineProps<{ artist: ArtistDetail }>();
 const works = computed(() => {
   const grouped = new Map<number, { id: number; title: string; year: number | null; credits: Credit[] }>();
   for (const r of props.artist.releases) {
-    const id = r.albumId, known = grouped.get(id), album = graph.value?.byKey.get(`r${id}`);
-    grouped.set(id, { id, title: album?.name ?? r.title, year: album?.year ?? known?.year ?? r.year, credits: [...(known?.credits ?? []), ...r.credits] });
+    const id = r.albumId,
+      known = grouped.get(id),
+      album = graph.value?.byKey.get(`r${id}`);
+    grouped.set(id, {
+      id,
+      title: album?.name ?? r.title,
+      year: album?.year ?? known?.year ?? r.year,
+      credits: [...(known?.credits ?? []), ...r.credits],
+    });
   }
-  return [...grouped.values()].map((w) => ({ ...w, part: part(w.credits), edition: between(`a${props.artist.id}`, `r${w.id}`)?.link?.edition }))
+  return [...grouped.values()]
+    .map((w) => ({ ...w, part: part(w.credits), edition: between(`a${props.artist.id}`, `r${w.id}`)?.link?.edition }))
     .sort((a, b) => (a.year ?? 9999) - (b.year ?? 9999) || a.title.localeCompare(b.title));
 });
-const years = computed(() => { const all = works.value.flatMap((w) => w.year ?? []); return all.length ? [...new Set([all[0], all.at(-1)])].join('–') : ''; });
-const kinds = computed(() => (Object.keys(PARTS) as Part[]).map((name) => ({ name, records: works.value.filter((w) => w.part === name).length })).filter((k) => k.records));
+const years = computed(() => {
+  const all = works.value.flatMap((w) => w.year ?? []);
+  return all.length ? [...new Set([all[0], all.at(-1)])].join('–') : '';
+});
+const kinds = computed(() =>
+  (Object.keys(PARTS) as Part[])
+    .map((name) => ({ name, records: works.value.filter((w) => w.part === name).length }))
+    .filter((k) => k.records),
+);
 const only = kept as Ref<Part | ''>; // show just these records. Back finds them the same way
 const showing = computed(() => kinds.value.find((k) => k.name === only.value)?.records);
 const decades = computed(() => {
   const found = new Map<string, typeof works.value>();
-  for (const w of works.value) if (!only.value || w.part === only.value) { const name = w.year ? `${Math.floor(w.year / 10) * 10}s` : 'No year'; found.set(name, [...(found.get(name) ?? []), w]); }
+  for (const w of works.value)
+    if (!only.value || w.part === only.value) {
+      const name = w.year ? `${Math.floor(w.year / 10) * 10}s` : 'No year';
+      found.set(name, [...(found.get(name) ?? []), w]);
+    }
   return [...found];
 });
 /** Nothing for people who are only credited, such as designers: nobody can listen to them. */
-const listening = computed(() => (props.artist.releases.some((r) => r.credits.some((c) => c.kind !== 'credit')) ? listen(props.artist.name) : []));
+const listening = computed(() =>
+  props.artist.releases.some((r) => r.credits.some((c) => c.kind !== 'credit')) ? listen(props.artist.name) : [],
+);
 </script>
 
 <template>
@@ -52,20 +73,32 @@ const listening = computed(() => (props.artist.releases.some((r) => r.credits.so
         <a v-for="s in listening" :key="s.name" :href="s.url" target="_blank" rel="noopener">Search on {{ s.name }}</a>
       </nav>
       <p v-for="d in artist.possibleDuplicates" :key="d.id">
-        <span class="unsure-tag">Possible duplicate</span> of <a :href="`#/artist/${d.id}`">{{ d.name }}</a>: {{ d.reason }}. <a href="#/duplicates">How to fix it</a>
+        <span class="unsure-tag">Possible duplicate</span> of <a :href="`#/artist/${d.id}`">{{ d.name }}</a>:
+        {{ d.reason }}. <a href="#/duplicates">How to fix it</a>
       </p>
       <p><a :href="`https://www.discogs.com/artist/${artist.id}`" target="_blank" rel="noopener">Open on Discogs</a></p>
     </section>
     <section class="credited wall">
       <h2 aria-live="polite">{{ showing ? `${showing} of ` : '' }}{{ count(works.length, 'record') }}</h2>
       <div v-if="kinds.length > 1" class="kinds" role="group" aria-label="Show only">
-        <button v-for="k in kinds" :key="k.name" :class="k.name" :aria-pressed="only === k.name" @click="only = only === k.name ? '' : k.name"><i></i>{{ PARTS[k.name] }} <b>{{ k.records }}</b></button>
+        <button
+          v-for="k in kinds"
+          :key="k.name"
+          :class="k.name"
+          :aria-pressed="only === k.name"
+          @click="only = only === k.name ? '' : k.name"
+        >
+          <i></i>{{ PARTS[k.name] }} <b>{{ k.records }}</b>
+        </button>
       </div>
       <template v-for="[name, list] in decades" :key="name">
         <h3>{{ name }}</h3>
         <ol>
           <li v-for="(w, i) in list" :key="w.id" :class="w.part" :style="{ '--i': Math.min(i, 24) }">
-            <a :href="`#/release/${w.id}`"><i class="tape">{{ w.year ?? '?' }}</i>{{ w.title }}</a>
+            <a :href="`#/release/${w.id}`"
+              ><i class="tape">{{ w.year ?? '?' }}</i
+              >{{ w.title }}</a
+            >
             <CreditMarks :unverified="w.credits.every((c) => !c.verified)" :edition="w.edition" />
             <span class="small" :title="roles(w.credits)">{{ roles(w.credits) }}</span>
           </li>
@@ -125,7 +158,7 @@ const listening = computed(() => (props.artist.releases.some((r) => r.credits.so
   outline: 1.5px solid currentcolor;
 }
 
-.kinds :is(button:hover, [aria-pressed="true"]) {
+.kinds :is(button:hover, [aria-pressed='true']) {
   background: var(--ink);
   color: var(--card);
 }
@@ -168,7 +201,7 @@ const listening = computed(() => (props.artist.releases.some((r) => r.credits.so
 
 .wall .tape::before,
 .wall .tape::after {
-  content: "";
+  content: '';
   position: absolute;
   left: 18%;
   bottom: 10%;

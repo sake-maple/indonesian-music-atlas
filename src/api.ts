@@ -16,7 +16,8 @@ const KIND = (isBand: string, inBand: string, main: string, track: string) =>
 
 // $1 is the text. One or two letters fit too many names, so then only names that start with them count.
 const PATTERN = `replace(replace(replace($1, '\\', '\\\\'), '%', '\\%'), '_', '\\_') || '%'`;
-const MATCH = (name: string, short: boolean) => (short ? `${name} ilike ${PATTERN}` : `(${name} % $1 or $1 <% ${name} or ${name} ilike '%' || ${PATTERN})`);
+const MATCH = (name: string, short: boolean) =>
+  short ? `${name} ilike ${PATTERN}` : `(${name} % $1 or $1 <% ${name} or ${name} ilike '%' || ${PATTERN})`;
 /** Names starting with the text come first, then names containing it, then near misses. */
 const SCORE = (name: string) =>
   `(case position(lower($1) in lower(${name})) when 0 then 0 when 1 then 1 else 0.5 end + greatest(similarity($1, ${name}), word_similarity($1, ${name})))`;
@@ -152,21 +153,39 @@ const STEPS = `
 select case when n.id > 0 then 'artist' else 'release' end as type, abs(n.id) as id, coalesce(a.display_name, r.title) as name, r.year
 from unnest($1::int[]) with ordinality n(id, place) left join artists a on a.id = n.id left join releases r on r.id = -n.id order by n.place`;
 
-interface Stop { type: string; id: number; name: string; year: number | null; nextVerified: boolean | null }
+interface Stop {
+  type: string;
+  id: number;
+  name: string;
+  year: number | null;
+  nextVerified: boolean | null;
+}
 
 /** Whether two lists of songs, as written on Discogs, have one in common: "A1, B2 to B4" and "B3" do. A position such as "1-3" is song 3 of disc 1. */
 export function shareSong(a: string, b: string): boolean {
-  const spans = (text: string) => text.split(/[,;&]/).map((part) => {
-    const range = /^(\S{1,8}) to (\S{1,8})$/i.exec(part.trim()) ?? /^([a-z]\d+) ?- ?([a-z]\d+)$/i.exec(part.trim());
-    return range ? [range[1]!, range[2]!] as const : [part.trim(), part.trim()] as const;
-  });
+  const spans = (text: string) =>
+    text.split(/[,;&]/).map((part) => {
+      const range = /^(\S{1,8}) to (\S{1,8})$/i.exec(part.trim()) ?? /^([a-z]\d+) ?- ?([a-z]\d+)$/i.exec(part.trim());
+      return range ? ([range[1]!, range[2]!] as const) : ([part.trim(), part.trim()] as const);
+    });
   const others = spans(b);
-  return spans(a).some(([from, to]) => others.some(([start, end]) => ORDER.compare(from, end) <= 0 && ORDER.compare(start, to) <= 0));
+  return spans(a).some(([from, to]) =>
+    others.some(([start, end]) => ORDER.compare(from, end) <= 0 && ORDER.compare(start, to) <= 0),
+  );
 }
 const ORDER = new Intl.Collator('en', { numeric: true });
 
-interface Way { from: string; release: number; main: boolean; verified: boolean } // release 0 is a place in a band. main: it leads to the record's main artist
-interface Side { seen: Map<string, { depth: number; ways: Way[] }>; edge: string[]; depth: number }
+interface Way {
+  from: string;
+  release: number;
+  main: boolean;
+  verified: boolean;
+} // release 0 is a place in a band. main: it leads to the record's main artist
+interface Side {
+  seen: Map<string, { depth: number; ways: Way[] }>;
+  edge: string[];
+  depth: number;
+}
 const number = (stop: string) => parseInt(stop.slice(1), 10);
 /** Only a record's main artist links two of its guests. Its designer doesn't. */
 const mayReturn = (release: number) => (w: Way) => !w.release || w.release !== release || w.main;
@@ -175,7 +194,14 @@ const mayReturn = (release: number) => (w: Way) => !w.release || w.release !== r
 function* back(side: Side, stop: string, used = 0): Generator<Way[]> {
   const ways = side.seen.get(stop)!.ways;
   if (!ways.length) yield [];
-  for (const way of ways.filter((w) => stop[0] === 'r' || mayReturn(used)(w)).sort((a, b) => Number(b.verified) - Number(a.verified) || Number(!!b.release) - Number(!!a.release) || number(a.from) - number(b.from))) {
+  for (const way of ways
+    .filter((w) => stop[0] === 'r' || mayReturn(used)(w))
+    .sort(
+      (a, b) =>
+        Number(b.verified) - Number(a.verified) ||
+        Number(!!b.release) - Number(!!a.release) ||
+        number(a.from) - number(b.from),
+    )) {
     for (const rest of back(side, way.from, way.release)) yield [way, ...rest];
   }
 }
@@ -183,11 +209,13 @@ function* back(side: Side, stop: string, used = 0): Generator<Way[]> {
 /** The first way through this stop from end to end that visits nobody twice. */
 function through(sides: Side[], stop: string): [Way[], Way[]] | undefined {
   let tries = 500; // two busy stops can have far more ways than are worth trying
-  for (const start of back(sides[0]!, stop)) for (const end of back(sides[1]!, stop, start[0]?.release)) {
-    const stops = [...start, ...end].map((w) => w.from).concat(stop), artists = stops.filter((s) => s[0] === 'a');
-    if (new Set(artists).size === artists.length) return [start, end];
-    if (!--tries) return undefined;
-  }
+  for (const start of back(sides[0]!, stop))
+    for (const end of back(sides[1]!, stop, start[0]?.release)) {
+      const stops = [...start, ...end].map((w) => w.from).concat(stop),
+        artists = stops.filter((s) => s[0] === 'a');
+      if (new Set(artists).size === artists.length) return [start, end];
+      if (!--tries) return undefined;
+    }
   return undefined;
 }
 
@@ -196,31 +224,65 @@ function through(sides: Side[], stop: string): [Way[], Way[]] | undefined {
  * Stops are "a12" for an artist, "r34" for a release, or "r34/B1, B2" for a release reached by someone who is only on those songs.
  * From there it only leads to people who share a song or are on the whole record.
  */
-async function findRoute(db: Pool, from: number, to: number, skipCompilations: boolean, originals = true): Promise<Stop[]> {
-  const sides = [from, to].map((id): Side => ({ seen: new Map([[`a${id}`, { depth: 0, ways: [] }]]), edge: [`a${id}`], depth: 0 }));
-  let middle = `a${from}`, found: [Way[], Way[]] | undefined = from === to ? [[], []] : undefined;
+async function findRoute(
+  db: Pool,
+  from: number,
+  to: number,
+  skipCompilations: boolean,
+  originals = true,
+): Promise<Stop[]> {
+  const sides = [from, to].map((end): Side => ({
+    seen: new Map([[`a${end}`, { depth: 0, ways: [] }]]),
+    edge: [`a${end}`],
+    depth: 0,
+  }));
+  let middle = `a${from}`,
+    found: [Way[], Way[]] | undefined = from === to ? [[], []] : undefined;
   while (!found) {
-    const [near, far] = sides[0]!.edge.length <= sides[1]!.edge.length ? [sides[0]!, sides[1]!] : [sides[1]!, sides[0]!];
-    const artists = new Set(near.edge.filter((s) => s[0] === 'a').map(number)), releases = new Map<number, string[]>(), next = new Map<string, Way[]>();
+    const [near, far] =
+      sides[0]!.edge.length <= sides[1]!.edge.length ? [sides[0]!, sides[1]!] : [sides[1]!, sides[0]!];
+    const artists = new Set(near.edge.filter((s) => s[0] === 'a').map(number)),
+      releases = new Map<number, string[]>(),
+      next = new Map<string, Way[]>();
     for (const s of near.edge) if (s[0] === 'r') releases.set(number(s), [...(releases.get(number(s)) ?? []), s]);
-    const reach = (stop: string, way: Way) => { if (!near.seen.has(stop)) next.set(stop, [...(next.get(stop) ?? []), way]); };
-    const { rows } = await db.query<{ artist: number; release: number | null; member: number | null; verified: boolean; main: boolean; songs: string | null }>(NEXT, [[...artists], [...releases.keys()], skipCompilations, originals]);
+    const reach = (stop: string, way: Way) => {
+      if (!near.seen.has(stop)) next.set(stop, [...(next.get(stop) ?? []), way]);
+    };
+    const { rows } = await db.query<{
+      artist: number;
+      release: number | null;
+      member: number | null;
+      verified: boolean;
+      main: boolean;
+      songs: string | null;
+    }>(NEXT, [[...artists], [...releases.keys()], skipCompilations, originals]);
     for (const { artist, release, member, verified, main, songs } of rows) {
       const stop = `a${artist}`;
-      if (!release) { reach(`a${member}`, { from: stop, release: 0, main: false, verified }); continue; }
+      if (!release) {
+        reach(`a${member}`, { from: stop, release: 0, main: false, verified });
+        continue;
+      }
       const ways = near.seen.get(stop)?.ways;
-      if (artists.has(artist) && (!ways!.length || ways!.some(mayReturn(release)))) reach(`r${release}${songs ? `/${songs}` : ''}`, { from: stop, release, main: false, verified });
-      for (const s of releases.get(release) ?? []) if (!songs || !s.includes('/') || shareSong(songs, s.slice(s.indexOf('/') + 1))) reach(stop, { from: s, release, main, verified });
+      if (artists.has(artist) && (!ways!.length || ways!.some(mayReturn(release))))
+        reach(`r${release}${songs ? `/${songs}` : ''}`, { from: stop, release, main: false, verified });
+      for (const s of releases.get(release) ?? [])
+        if (!songs || !s.includes('/') || shareSong(songs, s.slice(s.indexOf('/') + 1)))
+          reach(stop, { from: s, release, main, verified });
     }
     near.depth++;
     near.edge = [...next.keys()];
     if (!near.edge.length) return originals ? findRoute(db, from, to, skipCompilations, false) : [];
     for (const [stop, ways] of next) near.seen.set(stop, { depth: near.depth, ways });
-    for (middle of near.edge.filter((s) => s[0] === 'a' && far.seen.has(s)).sort((a, b) => far.seen.get(a)!.depth - far.seen.get(b)!.depth || number(a) - number(b))) if (found = through(sides, middle)) break;
+    for (middle of near.edge
+      .filter((s) => s[0] === 'a' && far.seen.has(s))
+      .sort((a, b) => far.seen.get(a)!.depth - far.seen.get(b)!.depth || number(a) - number(b))) {
+      found = through(sides, middle);
+      if (found) break;
+    }
   }
   const [start, end] = found;
-  const id = (stop: string) => (stop[0] === 'a' ? 1 : -1) * number(stop);
-  const ids = [...start.map((w) => id(w.from)).reverse(), id(middle), ...end.map((w) => id(w.from))];
+  const signed = (stop: string) => (stop[0] === 'a' ? 1 : -1) * number(stop);
+  const ids = [...start.map((w) => signed(w.from)).reverse(), signed(middle), ...end.map((w) => signed(w.from))];
   const verified = [...start.map((w) => w.verified).reverse(), ...end.map((w) => w.verified)];
   return (await db.query(STEPS, [ids])).rows.map((s, i) => ({ ...s, nextVerified: verified[i] ?? null }));
 }
@@ -354,16 +416,30 @@ select case $1 when 'era' then case $3 when 0 then 'Year unknown' else $3 || 's'
     where $1 = 'genre' and al.album_id in (select id from picked) group by 1 order by 2 desc, 1 limit 10) t) as styles`;
 
 type Ids = number[] | null;
-interface MapRow { albums: { id: number; title: string; year: number | null; versions: number[] }[]; artists: { id: number; name: string; type: string; links: number }[]; links: { artistId: number; albumId: number; main: boolean; track: boolean; roles: string[]; verified: boolean }[]; members: { bandId: number; memberId: number }[] }
+interface MapRow {
+  albums: { id: number; title: string; year: number | null; versions: number[] }[];
+  artists: { id: number; name: string; type: string; links: number }[];
+  links: { artistId: number; albumId: number; main: boolean; track: boolean; roles: string[]; verified: boolean }[];
+  members: { bandId: number; memberId: number }[];
+}
 /** These artists and releases, or everything. */
-export const readMap = async (db: Pool, artists: Ids = null, releases: Ids = null, neighbours = false): Promise<MapRow> => (await db.query(MAP, [artists, releases, neighbours])).rows[0];
+export const readMap = async (
+  db: Pool,
+  artists: Ids = null,
+  releases: Ids = null,
+  neighbours = false,
+): Promise<MapRow> => (await db.query(MAP, [artists, releases, neighbours])).rows[0];
 
 async function findNames(db: Pool, short: boolean, values: [string, boolean]) {
   const client = await db.connect();
   try {
-    await client.query('begin; set local pg_trgm.similarity_threshold = 0.4; set local pg_trgm.word_similarity_threshold = 0.4');
+    await client.query(
+      'begin; set local pg_trgm.similarity_threshold = 0.4; set local pg_trgm.word_similarity_threshold = 0.4',
+    );
     return await client.query(SEARCH(short), values);
-  } finally { await client.query('rollback').finally(() => client.release()); }
+  } finally {
+    await client.query('rollback').finally(() => client.release());
+  }
 }
 
 export function buildApi(db: Pool, opts: FastifyServerOptions = {}) {
@@ -372,7 +448,10 @@ export function buildApi(db: Pool, opts: FastifyServerOptions = {}) {
   // Only the parameters a route knows, and no zero characters, which PostgreSQL can't store. This runs before any query.
   app.addHook('onRequest', async (req, reply) => {
     const known = (req.routeOptions.schema?.querystring as { properties?: object } | undefined)?.properties ?? {};
-    if (!req.is404 && (/%00/.test(req.url) || Object.keys(req.query as object).some((name) => !Object.hasOwn(known, name)))) {
+    if (
+      !req.is404 &&
+      (/%00/.test(req.url) || Object.keys(req.query as object).some((name) => !Object.hasOwn(known, name)))
+    ) {
       return reply.code(400).send({ statusCode: 400, error: 'Bad Request', message: 'Unknown parameter or character' });
     }
   });
@@ -380,40 +459,86 @@ export function buildApi(db: Pool, opts: FastifyServerOptions = {}) {
   app.setErrorHandler((err: FastifyError, req, reply) => {
     if (err.statusCode && err.statusCode < 500) return reply.send(err);
     req.log.error(err);
-    return reply.code(500).send({ statusCode: 500, error: 'Internal Server Error', message: 'The atlas is not responding' });
+    return reply
+      .code(500)
+      .send({ statusCode: 500, error: 'Internal Server Error', message: 'The atlas is not responding' });
   });
 
   const map = (artists: Ids, releases: Ids, neighbours = false) => readMap(db, artists, releases, neighbours);
 
-  app.get<{ Querystring: { q: string; artistsOnly: boolean } }>('/search', {
-    schema: { querystring: { type: 'object', required: ['q'], properties: { q: { type: 'string', maxLength: 60, pattern: '\\S' }, artistsOnly: { type: 'boolean', default: false } } } },
-  }, async (req) => {
-    const q = req.query.q.trim(), short = [...q].length < 3;
-    const [tags, found] = await Promise.all([req.query.artistsOnly ? { rows: [] } : db.query(TAGS(short), [q]), findNames(db, short, [q, req.query.artistsOnly])]);
-    return { results: [...tags.rows, ...found.rows] };
-  });
+  app.get<{ Querystring: { q: string; artistsOnly: boolean } }>(
+    '/search',
+    {
+      schema: {
+        querystring: {
+          type: 'object',
+          required: ['q'],
+          properties: {
+            q: { type: 'string', maxLength: 60, pattern: '\\S' },
+            artistsOnly: { type: 'boolean', default: false },
+          },
+        },
+      },
+    },
+    async (req) => {
+      const q = req.query.q.trim(),
+        short = [...q].length < 3;
+      const [tags, found] = await Promise.all([
+        req.query.artistsOnly ? { rows: [] } : db.query(TAGS(short), [q]),
+        findNames(db, short, [q, req.query.artistsOnly]),
+      ]);
+      return { results: [...tags.rows, ...found.rows] };
+    },
+  );
 
-  for (const [path, sql] of [['/artists/:id', ARTIST], ['/releases/:id', RELEASE]] as const) {
+  for (const [path, sql] of [
+    ['/artists/:id', ARTIST],
+    ['/releases/:id', RELEASE],
+  ] as const) {
     app.get<{ Params: { id: number } }>(path, { schema: { params: idParams } }, async (req, reply) => {
       const { rows } = await db.query(sql, [req.params.id]);
       return rows[0] ?? reply.code(404).send({ statusCode: 404, error: 'Not Found', message: 'Not in the atlas' });
     });
   }
 
-  app.get<{ Querystring: { q: string; skip: number } }>('/duplicates', {
-    schema: { querystring: { type: 'object', properties: { q: { type: 'string', maxLength: 100, default: '' }, skip: { type: 'integer', minimum: 0, maximum: 1000000, default: 0 } } } },
-  }, async (req) => (await db.query(DUPLICATES, [req.query.q.trim(), req.query.skip])).rows[0]);
+  app.get<{ Querystring: { q: string; skip: number } }>(
+    '/duplicates',
+    {
+      schema: {
+        querystring: {
+          type: 'object',
+          properties: {
+            q: { type: 'string', maxLength: 100, default: '' },
+            skip: { type: 'integer', minimum: 0, maximum: 1000000, default: 0 },
+          },
+        },
+      },
+    },
+    async (req) => (await db.query(DUPLICATES, [req.query.q.trim(), req.query.skip])).rows[0],
+  );
 
   // What the opened dots link to, such as ?open=a3675544,r5224981.
   // open: up to 5 dots with everything next to them. only: up to 30 dots and the links between them.
-  app.get<{ Querystring: { open?: string; only?: string } }>('/map', {
-    schema: { querystring: { type: 'object', oneOf: [{ required: ['open'] }, { required: ['only'] }], properties: {
-      open: { type: 'string', pattern: '^[ar][1-9]\\d{0,8}(,[ar][1-9]\\d{0,8}){0,4}$' }, only: { type: 'string', pattern: '^[ar][1-9]\\d{0,8}(,[ar][1-9]\\d{0,8}){0,29}$' } } } },
-  }, async (req) => {
-    const keys = (req.query.open ?? req.query.only)!.split(',');
-    const ids = (type: string) => keys.filter((k) => k[0] === type).map((k) => Number(k.slice(1)));
-    return map(ids('a'), ids('r'), !!req.query.open);
-  });
+  app.get<{ Querystring: { open?: string; only?: string } }>(
+    '/map',
+    {
+      schema: {
+        querystring: {
+          type: 'object',
+          oneOf: [{ required: ['open'] }, { required: ['only'] }],
+          properties: {
+            open: { type: 'string', pattern: '^[ar][1-9]\\d{0,8}(,[ar][1-9]\\d{0,8}){0,4}$' },
+            only: { type: 'string', pattern: '^[ar][1-9]\\d{0,8}(,[ar][1-9]\\d{0,8}){0,29}$' },
+          },
+        },
+      },
+    },
+    async (req) => {
+      const keys = (req.query.open ?? req.query.only)!.split(',');
+      const ids = (type: string) => keys.filter((k) => k[0] === type).map((k) => Number(k.slice(1)));
+      return map(ids('a'), ids('r'), !!req.query.open);
+    },
+  );
 
   // Kept for an hour: it is by far the biggest answer, and it changes once a month.
   let saved: { doc: string; until: number } | undefined;
@@ -423,39 +548,74 @@ export function buildApi(db: Pool, opts: FastifyServerOptions = {}) {
       saved = row && { doc: row.doc, until: Date.now() + 3_600_000 };
     }
     const doc = saved?.doc;
-    if (!doc) return reply.code(503).send({ statusCode: 503, error: 'Service Unavailable', message: 'The whole map is still being worked out' });
+    if (!doc)
+      return reply
+        .code(503)
+        .send({ statusCode: 503, error: 'Service Unavailable', message: 'The whole map is still being worked out' });
     return reply.type('application/json').send(doc);
   });
 
   app.get('/start', async () => (await db.query(START)).rows[0]);
 
-  app.get<{ Querystring: { kind: string; name: string; id: number } }>('/group', {
-    schema: { querystring: { type: 'object', required: ['kind'], properties: {
-      kind: { enum: ['era', 'genre', 'style', 'label'] }, name: { type: 'string', maxLength: 100, default: '' }, id: { type: 'integer', minimum: -2147483648, maximum: 2147483647, default: 0 },
-    } } },
-  }, async (req, reply) => {
-    // A decade or label goes by its ID, a genre or style by its name. The site sends both, and they have to agree.
-    const { kind, name, id: number } = req.query;
-    const agree = kind === 'genre' || kind === 'style' ? number === 0 : ['', String(number), number === 0 ? 'unknown' : ''].includes(name);
-    if (!agree) return reply.code(404).send({ statusCode: 404, error: 'Not Found', message: 'Not in the atlas' });
-    const group = (await db.query(GROUP, [req.query.kind, req.query.name, req.query.id])).rows[0];
-    if (!group.records) return reply.code(404).send({ statusCode: 404, error: 'Not Found', message: 'Not in the atlas' });
-    const ids = (list: { id: number }[]) => list.map((x) => x.id);
-    if (!group.acts.length) return { ...group, map: await map([], ids(group.listed)) };
-    const [drawn, near] = await Promise.all([map(ids(group.acts), []), db.query(NEAR, [ids(group.acts)])]);
-    return { ...group, map: { ...drawn, near: near.rows[0].near } };
-  });
+  app.get<{ Querystring: { kind: string; name: string; id: number } }>(
+    '/group',
+    {
+      schema: {
+        querystring: {
+          type: 'object',
+          required: ['kind'],
+          properties: {
+            kind: { enum: ['era', 'genre', 'style', 'label'] },
+            name: { type: 'string', maxLength: 100, default: '' },
+            id: { type: 'integer', minimum: -2147483648, maximum: 2147483647, default: 0 },
+          },
+        },
+      },
+    },
+    async (req, reply) => {
+      // A decade or label goes by its ID, a genre or style by its name. The site sends both, and they have to agree.
+      const { kind, name, id: given } = req.query;
+      const agree =
+        kind === 'genre' || kind === 'style'
+          ? given === 0
+          : ['', String(given), given === 0 ? 'unknown' : ''].includes(name);
+      if (!agree) return reply.code(404).send({ statusCode: 404, error: 'Not Found', message: 'Not in the atlas' });
+      const group = (await db.query(GROUP, [req.query.kind, req.query.name, req.query.id])).rows[0];
+      if (!group.records)
+        return reply.code(404).send({ statusCode: 404, error: 'Not Found', message: 'Not in the atlas' });
+      const ids = (list: { id: number }[]) => list.map((x) => x.id);
+      if (!group.acts.length) return { ...group, map: await map([], ids(group.listed)) };
+      const [drawn, near] = await Promise.all([map(ids(group.acts), []), db.query(NEAR, [ids(group.acts)])]);
+      return { ...group, map: { ...drawn, near: near.rows[0].near } };
+    },
+  );
 
   // An empty list means the two are not connected.
-  app.get<{ Querystring: { from: number; to: number; skipCompilations: boolean } }>('/route', {
-    schema: { querystring: { type: 'object', required: ['from', 'to'], properties: { from: id, to: id, skipCompilations: { type: 'boolean', default: false } } } },
-  }, async (req, reply) => {
-    const ends = (await db.query(CANONICAL, [[req.query.from, req.query.to]])).rows;
-    if (ends.length < 2) return reply.code(404).send({ statusCode: 404, error: 'Not Found', message: 'Not in the atlas' });
-    const steps = await findRoute(db, ends[0].id, ends[1].id, req.query.skipCompilations);
-    const ids = (type: string) => steps.filter((s) => s.type === type).map((s) => s.id);
-    return { from: ends[0], to: ends[1], steps, map: await map(steps.length ? ids('artist') : ends.map((e) => e.id), ids('release')) };
-  });
+  app.get<{ Querystring: { from: number; to: number; skipCompilations: boolean } }>(
+    '/route',
+    {
+      schema: {
+        querystring: {
+          type: 'object',
+          required: ['from', 'to'],
+          properties: { from: id, to: id, skipCompilations: { type: 'boolean', default: false } },
+        },
+      },
+    },
+    async (req, reply) => {
+      const ends = (await db.query(CANONICAL, [[req.query.from, req.query.to]])).rows;
+      if (ends.length < 2)
+        return reply.code(404).send({ statusCode: 404, error: 'Not Found', message: 'Not in the atlas' });
+      const steps = await findRoute(db, ends[0].id, ends[1].id, req.query.skipCompilations);
+      const ids = (type: string) => steps.filter((s) => s.type === type).map((s) => s.id);
+      return {
+        from: ends[0],
+        to: ends[1],
+        steps,
+        map: await map(steps.length ? ids('artist') : ends.map((e) => e.id), ids('release')),
+      };
+    },
+  );
 
   return app;
 }

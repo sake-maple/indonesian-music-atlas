@@ -13,7 +13,9 @@ const { values } = parseArgs({
 });
 const labelIds = values['label-id'].map(Number);
 if (!values.input || labelIds.some((n) => !Number.isInteger(n) || n <= 0)) {
-  console.error('Usage: npm run extract -- --input <releases.xml.gz | -> [--label-id 180441] [--out out] [--checksum <sha256>]');
+  console.error(
+    'Usage: npm run extract -- --input <releases.xml.gz | -> [--label-id 180441] [--out out] [--checksum <sha256>]',
+  );
   process.exit(2);
 }
 try {
@@ -22,10 +24,15 @@ try {
     gzip: !values.input.endsWith('.xml'),
     labelIds,
     checksum: values.checksum,
-    onProgress: (p) => console.error(`${(p.bytesRead / 1e9).toFixed(2)} GB read, ${p.scanned.toLocaleString('en')} releases scanned, ${p.matched} kept`),
+    onProgress: (p) =>
+      console.error(
+        `${(p.bytesRead / 1e9).toFixed(2)} GB read, ${p.scanned.toLocaleString('en')} releases scanned, ${p.matched} kept`,
+      ),
   });
   await save(values.out, releases, summary);
-  console.log(`Kept ${summary.matched} of ${summary.scanned.toLocaleString('en')} releases in ${summary.seconds}s, using at most ${summary.peakMemoryMB} MB of memory.`);
+  console.log(
+    `Kept ${summary.matched} of ${summary.scanned.toLocaleString('en')} releases in ${summary.seconds}s, using at most ${summary.peakMemoryMB} MB of memory.`,
+  );
   if (summary.failed.length) {
     console.error(`${summary.failed.length} matching release(s) could not be read. See ${values.out}/summary.json.`);
     process.exitCode = 1;

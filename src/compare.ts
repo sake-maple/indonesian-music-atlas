@@ -4,11 +4,22 @@ export interface Prototype {
   aliases: Record<string, string>;
   records: { title: string; releaseId?: number; masterId?: number; people: string[] }[];
 }
-export interface Result { title: string; versions: number[]; confirmed: string[]; notFound: string[]; extra: string[] }
+export interface Result {
+  title: string;
+  versions: number[];
+  confirmed: string[];
+  notFound: string[];
+  extra: string[];
+}
 
 /** Ignores case, accents, spaces, punctuation and the "(8)" that Discogs adds to shared names. */
 export const nameKey = (s: string) =>
-  s.replace(/\s\(\d+\)$/, '').normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+  s
+    .replace(/\s\(\d+\)$/, '')
+    .normalize('NFKD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]/gu, '');
 
 export function compare(prototype: Prototype, releases: Release[]): Result[] {
   const alias = new Map(Object.entries(prototype.aliases).map(([from, to]) => [nameKey(from), nameKey(to)]));

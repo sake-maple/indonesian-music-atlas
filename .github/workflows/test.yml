@@ -26,6 +26,10 @@ jobs:
       - uses: actions/setup-node@v5
         with: { node-version: 24, cache: npm }
       - run: npm ci
+      - run: npm run lint
       - run: npm run typecheck
       - run: npm test
-      - run: npm run web:build
+      - run: npm run test:browser # also builds the site. Uses the Chrome that GitHub's machines have
+      - if: failure()
+        uses: actions/upload-artifact@v5
+        with: { name: browser-tests, path: out/browser, if-no-files-found: ignore, retention-days: 7 }

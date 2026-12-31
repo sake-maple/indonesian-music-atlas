@@ -34,7 +34,8 @@ export class RecordSplitter {
 
   /** Call once at the end: a half-read record means the file was cut short. */
   finish(): void {
-    if (this.#carry.includes(this.#start)) throw new Error(`The dump ends in the middle of a ${this.#kind}. Download it again.`);
+    if (this.#carry.includes(this.#start))
+      throw new Error(`The dump ends in the middle of a ${this.#kind}. Download it again.`);
     if (this.count === 0) throw new Error(`No ${this.#kind}s found. Is this the ${this.#kind}s dump?`);
   }
 }

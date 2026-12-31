@@ -3,8 +3,18 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 test('Back finds the place and the filter of that visit, and a new visit to the same page starts fresh', async () => {
-  const fake: any = { history: { state: null as unknown, replaceState(s: unknown) { this.state = s; } }, sessionStorage: { getItem: () => null }, scrollY: 0 };
-  for (const [name, value] of Object.entries(fake)) Object.defineProperty(globalThis, name, { value, writable: true, configurable: true });
+  const fake: any = {
+    history: {
+      state: null as unknown,
+      replaceState(s: unknown) {
+        this.state = s;
+      },
+    },
+    sessionStorage: { getItem: () => null },
+    scrollY: 0,
+  };
+  for (const [name, value] of Object.entries(fake))
+    Object.defineProperty(globalThis, name, { value, writable: true, configurable: true });
   const { arrive, kept, leave } = await import('../web/src/state/place.ts');
   const { history } = fake;
 

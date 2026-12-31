@@ -5,12 +5,18 @@ import { parts, stories } from '../lib/stories.ts';
 import { link } from '../state/address.ts';
 import { graph, story } from '../state/atlas.ts';
 
-const known = (p: { type: string; id: number }) => (p.type === 'release' ? graph.value!.albumOf.has(p.id) : graph.value!.byKey.has(`a${p.id}`));
+const known = (p: { type: string; id: number }) =>
+  p.type === 'release' ? graph.value!.albumOf.has(p.id) : graph.value!.byKey.has(`a${p.id}`);
 </script>
 
 <template>
   <StoryInlay v-if="story" :key="story.slug" class="tale" :title="story.title" :graph="graph!">
-    <p v-for="(text, i) in story.text" :key="i"><template v-for="(p, j) in parts(text)" :key="j"><a v-if="p.id && known(p)" class="name" :href="link(p)">{{ p.text }}</a><template v-else>{{ p.text }}</template></template></p>
+    <p v-for="(text, i) in story.text" :key="i">
+      <template v-for="(p, j) in parts(text)" :key="j"
+        ><a v-if="p.id && known(p)" class="name" :href="link(p)">{{ p.text }}</a
+        ><template v-else>{{ p.text }}</template></template
+      >
+    </p>
   </StoryInlay>
   <h2 v-if="story">More stories</h2>
   <header v-else class="opening">
@@ -18,7 +24,12 @@ const known = (p: { type: string; id: number }) => (p.type === 'release' ? graph
     <p>Short tales of who worked with whom, each with a chart of the records and the people on them.</p>
   </header>
   <ul class="tales">
-    <li v-for="s in stories.filter((s) => s !== story)" :key="s.slug"><a :href="`#/story/${s.slug}`"><b>{{ s.title }}</b><span>{{ s.summary }}</span></a></li>
+    <li v-for="s in stories.filter((s) => s !== story)" :key="s.slug">
+      <a :href="`#/story/${s.slug}`"
+        ><b>{{ s.title }}</b
+        ><span>{{ s.summary }}</span></a
+      >
+    </li>
   </ul>
 </template>
 

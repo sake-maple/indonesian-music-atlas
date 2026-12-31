@@ -18,10 +18,20 @@ defineProps<{ release: ReleaseDetail; editions: Edition[]; doubles: Map<number, 
       <li v-for="(e, i) in editions" :key="e.year ?? 0" :class="{ has: e.people.length, much: e.people.length > 4 }">
         <b class="when">{{ e.year ?? 'No year' }}</b>
         <div v-for="v in e.versions" :key="v.id">
-          <component :is="v.id === release.id ? 'span' : 'a'" :href="v.id === release.id ? undefined : `#/release/${v.id}`">{{ v.formats.join(' + ') || 'Unknown format' }}{{ v.country && v.country !== release.country ? `, ${v.country}` : '' }}</component>{{ v.id === release.id ? ' (this one)' : '' }}
+          <component
+            :is="v.id === release.id ? 'span' : 'a'"
+            :href="v.id === release.id ? undefined : `#/release/${v.id}`"
+            >{{ v.formats.join(' + ') || 'Unknown format'
+            }}{{ v.country && v.country !== release.country ? `, ${v.country}` : '' }}</component
+          >{{ v.id === release.id ? ' (this one)' : '' }}
         </div>
         <ul v-if="e.people.length">
-          <li v-for="p in e.people" :key="p.id"><a :href="`#/artist/${p.id}`">{{ p.name }}</a><CreditMarks :unverified="!p.link.verified" :twin="doubles.get(p.id)" /><span>{{ linkRoles(p.link) }}</span></li>
+          <li v-for="p in e.people" :key="p.id">
+            <a :href="`#/artist/${p.id}`">{{ p.name }}</a><CreditMarks
+              :unverified="!p.link.verified"
+              :twin="doubles.get(p.id)"
+            /><span>{{ linkRoles(p.link) }}</span>
+          </li>
         </ul>
         <p v-else-if="e.year && editions.length > 1">{{ i ? 'Nobody new' : 'Where it starts' }}</p>
       </li>
@@ -60,7 +70,7 @@ defineProps<{ release: ReleaseDetail; editions: Edition[]; doubles: Map<number, 
 }
 
 .editions ol > li::before {
-  content: "";
+  content: '';
   position: absolute;
   left: 9px;
   top: 12px;
@@ -74,7 +84,7 @@ defineProps<{ release: ReleaseDetail; editions: Edition[]; doubles: Map<number, 
 }
 
 .editions ol > li::after {
-  content: "";
+  content: '';
   position: absolute;
   left: 0;
   top: 6px;

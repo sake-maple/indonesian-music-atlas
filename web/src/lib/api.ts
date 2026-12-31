@@ -1,32 +1,133 @@
 // What the API answers, and the one function that asks it.
-export interface Album { id: number; title: string; year: number | null; versions: number[] }
+export interface Album {
+  id: number;
+  title: string;
+  year: number | null;
+  versions: number[];
+}
 /** links counts the whole atlas, not just the part on the map. */
-export interface Artist { id: number; name: string; type: 'band' | 'act' | 'person'; links: number }
+export interface Artist {
+  id: number;
+  name: string;
+  type: 'band' | 'act' | 'person';
+  links: number;
+}
 /** edition: the year of a later version, such as a reissue, when no earlier one credits the artist. */
-export interface Link { artistId: number; albumId: number; main: boolean; track: boolean; roles: string[]; verified: boolean; edition: number | null }
-export interface MapData { albums: Album[]; artists: Artist[]; links: Link[]; members: { bandId: number; memberId: number }[]; near?: [number, number][] }
-export interface Named { id: number; name: string }
-export interface Start { month: string | null; decades: { decade: number | null; records: number }[]; genres: string[]; starts: (Named & { decade: number })[] }
+export interface Link {
+  artistId: number;
+  albumId: number;
+  main: boolean;
+  track: boolean;
+  roles: string[];
+  verified: boolean;
+  edition: number | null;
+}
+export interface MapData {
+  albums: Album[];
+  artists: Artist[];
+  links: Link[];
+  members: { bandId: number; memberId: number }[];
+  near?: [number, number][];
+}
+export interface Named {
+  id: number;
+  name: string;
+}
+export interface Start {
+  month: string | null;
+  decades: { decade: number | null; records: number }[];
+  genres: string[];
+  starts: (Named & { decade: number })[];
+}
 /** listed: a label's records, or elsewhere the ones without a main artist. The lists can be shorter than their counts. */
-export interface Group { name: string; records: number; actCount: number; acts: (Named & { records: number })[]; listedCount: number; listed: { id: number; title: string; year: number | null }[]; styles: string[]; map: MapData }
-export interface Step { type: 'artist' | 'release'; id: number; name: string; year: number | null }
-export interface Route { from: Named; to: Named; steps: Step[]; map: MapData }
+export interface Group {
+  name: string;
+  records: number;
+  actCount: number;
+  acts: (Named & { records: number })[];
+  listedCount: number;
+  listed: { id: number; title: string; year: number | null }[];
+  styles: string[];
+  map: MapData;
+}
+export interface Step {
+  type: 'artist' | 'release';
+  id: number;
+  name: string;
+  year: number | null;
+}
+export interface Route {
+  from: Named;
+  to: Named;
+  steps: Step[];
+  map: MapData;
+}
 /** spelling: the other name that matched. by: whose record it is. */
-export interface Hit { type: 'artist' | 'release' | 'label' | 'genre' | 'style'; id: number; name: string; kind: string; records?: number | null; year?: number | null; lastYear?: number | null; spelling?: string | null; by?: string[] | null }
-export interface Credit { artistId?: number | null; name?: string; creditedAs: string; kind: 'main' | 'track' | 'credit'; role: string | null; roleDetail: string | null; tracks: string | null; verified: boolean }
-export interface Pair { a: { id: number; name: string }; b: { id: number; name: string }; reason: string }
-export interface Pairs { total: number; pairs: Pair[] }
-export interface ArtistDetail { id: number; name: string; otherProfiles: string[]; alsoKnownAs: { id: number | null; name: string }[]; possibleDuplicates: { id: number; name: string; reason: string }[]; members: { id: number | null; name: string }[]; memberOf: { id: number; name: string }[]; releases: { id: number; albumId: number; title: string; year: number | null; credits: Credit[] }[] }
+export interface Hit {
+  type: 'artist' | 'release' | 'label' | 'genre' | 'style';
+  id: number;
+  name: string;
+  kind: string;
+  records?: number | null;
+  year?: number | null;
+  lastYear?: number | null;
+  spelling?: string | null;
+  by?: string[] | null;
+}
+export interface Credit {
+  artistId?: number | null;
+  name?: string;
+  creditedAs: string;
+  kind: 'main' | 'track' | 'credit';
+  role: string | null;
+  roleDetail: string | null;
+  tracks: string | null;
+  verified: boolean;
+}
+export interface Pair {
+  a: { id: number; name: string };
+  b: { id: number; name: string };
+  reason: string;
+}
+export interface Pairs {
+  total: number;
+  pairs: Pair[];
+}
+export interface ArtistDetail {
+  id: number;
+  name: string;
+  otherProfiles: string[];
+  alsoKnownAs: { id: number | null; name: string }[];
+  possibleDuplicates: { id: number; name: string; reason: string }[];
+  members: { id: number | null; name: string }[];
+  memberOf: { id: number; name: string }[];
+  releases: { id: number; albumId: number; title: string; year: number | null; credits: Credit[] }[];
+}
 /** sameAs: two names on any version that may be one person, or are one person under another name. */
-export interface ReleaseDetail { id: number; title: string; year: number | null; country: string | null; formats: string[]; songs: [position: string, title: string][]; genres: string[]; styles: string[]; labels: { id: number | null; name: string; catalogNumber: string }[]; credits: Credit[]; versions: { id: number; year: number | null; country: string | null; formats: string[] }[]; sameAs: { a: number; b: number; alias: boolean }[] }
+export interface ReleaseDetail {
+  id: number;
+  title: string;
+  year: number | null;
+  country: string | null;
+  formats: string[];
+  songs: [position: string, title: string][];
+  genres: string[];
+  styles: string[];
+  labels: { id: number | null; name: string; catalogNumber: string }[];
+  credits: Credit[];
+  versions: { id: number; year: number | null; country: string | null; formats: string[] }[];
+  sameAs: { a: number; b: number; alias: boolean }[];
+}
 
 export const MISSING = 'That is not in the atlas.';
 export async function get<T>(path: string): Promise<T> {
   let missing = false;
   try {
     const res = await fetch(`/api${path}`, { signal: AbortSignal.timeout(20_000) });
-    if (res.ok) return await res.json() as T;
+    if (res.ok) return (await res.json()) as T;
     missing = res.status === 404 || res.status === 400; // 400: the address has something else than an ID
-  } catch { /* offline, too slow, or cut off halfway */ }
+  } catch {
+    /* offline, too slow, or cut off halfway */
+  }
   throw new Error(missing ? MISSING : 'The atlas is not responding. Try again in a moment.');
 }
