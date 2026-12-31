@@ -24,7 +24,7 @@ export const names = reactive(new Map([[2305947, 'God Bless'], [1175876, 'White 
 /** The opening page, which is also what shows when a page can't open. */
 const front = computed(() => (graph.value ? !(artist.value || release.value || pairs.value || group.value || telling.value || at.value.page === 'about' || (at.value.page === 'map' && whole.value)) : home.value));
 /** These pages have no map and take the full width. */
-export const full = computed(() => connecting.value || !!release.value || !!group.value || front.value);
+export const full = computed(() => connecting.value || !!artist.value || !!release.value || !!group.value || front.value);
 export const story = computed(() => (at.value.page === 'story' ? stories.find((s) => s.slug === at.value.name) : undefined));
 export const title = computed(() => {
   const ends = steps.value?.length ? `${steps.value[0]!.name} to ${steps.value.at(-1)!.name}` : 'Connect';
@@ -41,13 +41,9 @@ export const hops = computed<Hop[]>(() => {
   return keys.slice(1).map((k, i) => { const edge = between(keys[i]!, k)!; return { edge, forward: edge.artist.key === keys[i] }; });
 });
 
-/** What the map draws: this part of the atlas, and what is lit up on it. */
-export const shown = shallowRef<{ graph: Graph; nodes: Set<string>; edges: Set<string>; chosen: string }>();
-function show(chosen: string) {
-  const g = graph.value!, nodes = new Set(chosen ? [chosen] : []), edges = new Set<string>();
-  for (const e of g.byKey.get(chosen)?.links ?? []) { nodes.add(e.artist.key); nodes.add(e.to.key); edges.add(e.key); }
-  shown.value = { graph: g, nodes, edges, chosen };
-}
+/** What the map draws: a story, or the opening one behind pages about something else. */
+export const shown = shallowRef<Graph>();
+export const pointed = ref(0); // the act to point out on the whole map
 
 let opening: Promise<MapData> | undefined;
 const openingMap = () => (opening ??= get<MapData>(`/map?only=${keys(opener)}`).catch((e) => { opening = undefined; throw e; }));
@@ -86,7 +82,6 @@ export async function load(): Promise<boolean> {
   openerGraph.value ??= buildGraph(openingData);
   graph.value = next.map ? buildGraph(next.map) : openerGraph.value;
   steps.value = next.steps; artist.value = next.artist; release.value = next.release; pairs.value = next.pairs; group.value = next.group; problem.value = error; searching.value = false;
-  // The dot's own key can differ from the address: a merged profile, or another version of the album.
-  show(next.artist ? `a${next.artist.id}` : next.release ? key({ type: 'release', id: next.release.id }) : '');
+  shown.value = graph.value; pointed.value = 0;
   return true;
 }

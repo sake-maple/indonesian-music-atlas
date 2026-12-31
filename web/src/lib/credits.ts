@@ -50,6 +50,11 @@ export function roles(credits: Credit[]): string {
   return [...new Set(text)].join(', ');
 }
 
+/** The most somebody did on a record: it is theirs, they have a song on it, or they are only credited. */
+export const PARTS = { main: 'Main artist', track: 'Track artist', credit: 'Credited' };
+export type Part = keyof typeof PARTS;
+export const part = (credits: Pick<Credit, 'kind'>[]): Part => (Object.keys(PARTS) as Part[]).find((p) => credits.some((c) => c.kind === p)) ?? 'credit';
+
 /** What somebody did on a record, from its link on the map. */
 export const linkRoles = (l: Link) => { const all = [l.main ? 'Main artist' : '', ...l.roles].filter(Boolean); return all.length ? all : [l.track ? 'Track artist' : 'Role unknown']; };
 

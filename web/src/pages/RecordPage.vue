@@ -6,6 +6,7 @@ import SongTable from '../components/SongTable.vue';
 import TagLinks from '../components/TagLinks.vue';
 import type { Credit, ReleaseDetail } from '../lib/api.ts';
 import { editions, linkRoles, listen, medium, roles, songs } from '../lib/credits.ts';
+import { titleSize } from '../lib/words.ts';
 import { graph, key } from '../state/atlas.ts';
 
 const props = defineProps<{ release: ReleaseDetail }>();
@@ -29,11 +30,6 @@ const elsewhere = computed(() => {
   return everyone.value.filter((p) => !p.link.edition && !here.has(p.id));
 });
 const listening = computed(() => listen(props.release.credits.find((c) => c.kind === 'main' && c.artistId)?.name ?? '', props.release.title));
-/** Big, but the title fits in a few lines and its longest word on one. */
-const size = computed(() => {
-  const { title } = props.release, longest = Math.max(...title.split(/[\s-]/).map((w) => w.length));
-  return Math.round(Math.max(40, Math.min(title.length < 26 ? 104 : title.length < 60 ? 68 : 40, 800 / longest)));
-});
 </script>
 
 <template>
@@ -42,7 +38,7 @@ const size = computed(() => {
       <div class="spine" aria-hidden="true"><b>{{ release.title }}</b><span>{{ release.labels[0]?.name }}</span></div>
       <section class="front">
         <b v-if="release.year" class="year">{{ release.year }}</b>
-        <h2 :style="{ '--size': `${size}px` }">{{ release.title }}</h2>
+        <h2 :style="{ '--size': `${titleSize(release.title)}px` }">{{ release.title }}</h2>
         <p>
           {{ [release.country, release.formats.join(' + ')].filter(Boolean).join(' · ') }}<br>
           <template v-for="(l, i) in release.labels" :key="i">{{ i ? ', ' : 'Label: ' }}<a v-if="l.id" :href="`#/label/${l.id}`">{{ l.name }}</a><template v-else>{{ l.name }}</template>{{ l.catalogNumber === 'none' ? '' : ` ${l.catalogNumber}` }}</template>

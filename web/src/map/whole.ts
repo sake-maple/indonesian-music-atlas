@@ -4,6 +4,16 @@ import 'd3-transition';
 import { zoom as d3zoom, zoomIdentity } from 'd3-zoom';
 import { radius, type Whole } from '../../../src/whole.ts';
 
+/** This many of the biggest acts are orange, always try to show their name, and are in the index. */
+export const BIG = 36;
+const ACROSS = 8, DOWN = 6;
+const bounds = (acts: Whole['acts']) => { const xs = acts.map((a) => a[3]), ys = acts.map((a) => a[4]); return [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)] as const; };
+/** Says which square of the map an act is in, like the index of a street atlas: A1 is at the top left, H6 at the bottom right. */
+export function square(acts: Whole['acts']) {
+  const [x0, x1, y0, y1] = bounds(acts), nth = (v: number, from: number, to: number, n: number) => Math.min(n - 1, Math.floor(((v - from) / (to - from || 1)) * n));
+  return (a: Whole['acts'][number]) => `${String.fromCharCode(65 + nth(a[3], x0, x1, ACROSS))}${nth(a[4], y0, y1, DOWN) + 1}`;
+}
+
 export function createWhole(el: HTMLCanvasElement, data: Whole, onOpen: (id: number) => void) {
   const ctx = el.getContext('2d')!, near: number[][] = data.acts.map(() => []);
   for (const [a, b] of data.lines) { near[a]!.push(b); near[b]!.push(a); }
@@ -11,7 +21,8 @@ export function createWhole(el: HTMLCanvasElement, data: Whole, onOpen: (id: num
   // Drawing the lines is slow, so they are kept as a picture that moves with the map and is redrawn when it stops.
   const picture = document.createElement('canvas'), pen = picture.getContext('2d')!;
   let drawn: typeof view | undefined, moving = 0;
-  const size = (records: number) => Math.max(0.9, radius(records) * view.k);
+  const [x0, x1, y0, y1] = bounds(data.acts), big = data.acts.slice(0, BIG).map((_, i) => i);
+  const size = (i: number) => Math.max(i < BIG ? 3.5 : 0.9, radius(data.acts[i]![2]) * view.k);
 
   function drawLines(at: [number, number][]) {
     const scale = devicePixelRatio || 1;
@@ -40,7 +51,7 @@ export function createWhole(el: HTMLCanvasElement, data: Whole, onOpen: (id: num
     const fill = (which: Iterable<number>, style: string, extra = 0) => {
       ctx.beginPath();
       for (const i of which) {
-        const [x, y] = at[i]!, r = size(acts[i]![2]) + extra;
+        const [x, y] = at[i]!, r = size(i) + extra;
         if (x < -r || y < -r || x > W + r || y > H + r) continue;
         ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, 7);
       }
@@ -52,8 +63,11 @@ export function createWhole(el: HTMLCanvasElement, data: Whole, onOpen: (id: num
     ctx.globalAlpha = over < 0 ? 0.2 : 0.08;
     ctx.drawImage(picture, view.x - drawn!.x * by, view.y - drawn!.y * by, W * by, H * by);
     ctx.globalAlpha = 1;
+    drawGrid();
     fill(all.filter((i) => !acts[i]![5]), 'rgba(255,255,255,.4)');
     fill(all.filter((i) => acts[i]![5]), over < 0 ? '#ffb3cf' : 'rgba(255,179,207,.5)');
+    fill(big, '#1c1358', 1.5);
+    fill(big, over < 0 ? '#ff7a3d' : 'rgba(255,122,61,.5)');
     if (over >= 0) {
       stroke(near[over]!.map((b) => [over, b]), '#ff7a3d', 2);
       fill(hot, '#ff7a3d', 2);
@@ -61,23 +75,43 @@ export function createWhole(el: HTMLCanvasElement, data: Whole, onOpen: (id: num
     }
 
     // Names: the act under the pointer, then the ones with the most records, wherever there is room.
-    const boxes: [number, number, number, number][] = [];
-    const large = all.filter((i) => size(acts[i]![2]) > 6); // names don't cover these
+    const boxes = drawEdge(), edge = boxes.length;
+    const large = all.filter((i) => size(i) > 6); // names don't cover these
     ctx.font = '700 14px "Sofia Sans","Trebuchet MS",sans-serif'; ctx.textAlign = 'center'; ctx.lineJoin = 'round'; ctx.lineWidth = 4;
     ctx.strokeStyle = getComputedStyle(el).backgroundColor; ctx.fillStyle = '#fff';
     const most = Math.round(Math.min(90, (W * H) / 9000));
     for (const i of new Set([...hot, ...all])) {
-      if (boxes.length >= most) break;
-      const [x, y] = at[i]!, a = acts[i]!, r = size(a[2]), focus = i === over;
+      if (boxes.length - edge >= most) break;
+      const [x, y] = at[i]!, a = acts[i]!, r = size(i), focus = i === over;
       if (x < 0 || y < 0 || x > W || y > H) continue;
-      if (!hot.includes(i) && (over >= 0 || (r < 3 && i >= 40))) continue; // the 40 biggest always try
+      if (!hot.includes(i) && (over >= 0 || (r < 3 && i >= BIG))) continue;
       const name = a[1].length > 28 ? `${a[1].slice(0, 26).trim()}…` : a[1], w = name.length * 6.9 + 6, top = y + r + 3;
       const box = [x - w / 2, top, x + w / 2, top + 16] as [number, number, number, number];
       if (!focus && (box[0] < 0 || box[2] > W || boxes.some((o) => box[0] < o[2] && box[2] > o[0] && box[1] < o[3] && box[3] > o[1])
-        || large.some((j) => { const [lx, ly] = at[j]!, lr = size(acts[j]![2]); return j !== i && box[0] < lx + lr && box[2] > lx - lr && box[1] < ly + lr && box[3] > ly - lr; }))) continue;
+        || large.some((j) => { const [lx, ly] = at[j]!, lr = size(j); return j !== i && box[0] < lx + lr && box[2] > lx - lr && box[1] < ly + lr && box[3] > ly - lr; }))) continue;
       boxes.push(box);
       ctx.strokeText(name, x, top + 12); ctx.fillText(name, x, top + 12);
     }
+  }
+  /** The lines move with the map. The letters and numbers stay in view, like on the edge of a page. */
+  const GRID = 'rgba(255,255,255,.28)';
+  function drawGrid() {
+    const [left, top] = view.apply([x0, y0]), [right, bottom] = view.apply([x1, y1]);
+    ctx.beginPath();
+    for (let i = 0; i <= ACROSS; i++) { const x = left + ((right - left) * i) / ACROSS; ctx.moveTo(x, top); ctx.lineTo(x, bottom); }
+    for (let i = 0; i <= DOWN; i++) { const y = top + ((bottom - top) * i) / DOWN; ctx.moveTo(left, y); ctx.lineTo(right, y); }
+    ctx.strokeStyle = GRID; ctx.lineWidth = 1; ctx.stroke();
+  }
+  function drawEdge(): [number, number, number, number][] {
+    const [left, top] = view.apply([x0, y0]), [right, bottom] = view.apply([x1, y1]), boxes: [number, number, number, number][] = [];
+    ctx.font = '900 22px "Sofia Sans Extra Condensed","Arial Narrow",sans-serif'; ctx.textAlign = 'center'; ctx.lineJoin = 'round'; ctx.lineWidth = 6;
+    ctx.strokeStyle = getComputedStyle(el).backgroundColor; ctx.fillStyle = '#fff';
+    const write = (text: string, x: number, y: number) => { ctx.strokeText(text, x, y); ctx.fillText(text, x, y); boxes.push([x - 9, y - 18, x + 9, y + 4]); };
+    /** The middle of the part of a square that is in view, or nothing if that part is too small. */
+    const middle = (from: number, step: number, i: number, end: number) => { const a = Math.max(30, from + step * i), b = Math.min(end, from + step * (i + 1)); return b - a < 16 ? null : (a + b) / 2; };
+    for (let i = 0; i < ACROSS; i++) { const x = middle(left, (right - left) / ACROSS, i, W); if (x) write(String.fromCharCode(65 + i), x, Math.max(22, top - 8)); }
+    for (let i = 0; i < DOWN; i++) { const y = middle(top, (bottom - top) / DOWN, i, H); if (y) write(String(i + 1), Math.max(14, left - 14), y + 8); }
+    return boxes;
   }
   const paint = () => { if (!queued) queued = requestAnimationFrame(draw); };
 
@@ -86,7 +120,7 @@ export function createWhole(el: HTMLCanvasElement, data: Whole, onOpen: (id: num
     const box = el.getBoundingClientRect(), x = ev.clientX - box.left, y = ev.clientY - box.top;
     let best = -1, least = Infinity;
     data.acts.forEach((a, i) => {
-      const gap = Math.hypot(view.applyX(a[3]) - x, view.applyY(a[4]) - y) - size(a[2]);
+      const gap = Math.hypot(view.applyX(a[3]) - x, view.applyY(a[4]) - y) - size(i);
       if (gap < reach && gap < least) { best = i; least = gap; }
     });
     return best;
@@ -106,22 +140,27 @@ export function createWhole(el: HTMLCanvasElement, data: Whole, onOpen: (id: num
     if (!W || !H) return;
     const scale = devicePixelRatio || 1;
     el.width = W * scale; el.height = H * scale;
-    const xs = data.acts.map((a) => a[3]), ys = data.acts.map((a) => a[4]);
-    const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
-    const room = H - Math.min(60, H * 0.2); // the buttons are at the bottom
-    const k = Math.min(W / (x1 - x0), room / (y1 - y0)) * 0.94;
+    const [left, top, rest] = [30, 32, 10]; // room for the letters and numbers
+    const k = Math.min((W - left - rest) / (x1 - x0), (H - top - rest) / (y1 - y0));
     zoomer.scaleExtent([k / 2, 4]);
-    select(el).call(zoomer.transform, zoomIdentity.translate(W / 2 - (k * (x0 + x1)) / 2, room / 2 - (k * (y0 + y1)) / 2).scale(k));
+    select(el).call(zoomer.transform, zoomIdentity.translate((W + left - rest) / 2 - (k * (x0 + x1)) / 2, (H + top - rest) / 2 - (k * (y0 + y1)) / 2).scale(k));
     drawn = undefined;
     draw();
   }
   const resize = new ResizeObserver(fit);
   resize.observe(el);
-  void document.fonts.load('700 14px "Sofia Sans"').then(paint, () => {}); // a canvas doesn't redraw itself when a font arrives
+  void Promise.all(['700 14px "Sofia Sans"', '900 22px "Sofia Sans Extra Condensed"'].map((f) => document.fonts.load(f))).then(paint, () => {}); // a canvas doesn't redraw itself when a font arrives
+  const time = () => (matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : 300);
   return {
+    /** Lights up an act, and brings it into view if it isn't. 0 is nobody. */
+    point(id: number) {
+      over = data.acts.findIndex((a) => a[0] === id);
+      const a = data.acts[over], [x, y] = a ? view.apply([a[3], a[4]]) : [1, 1];
+      if (a && (x < 0 || y < 0 || x > W || y > H)) select(el).transition().duration(time()).call(zoomer.translateTo, a[3], a[4]);
+      paint();
+    },
     zoom(by: number) {
-      const still = matchMedia('(prefers-reduced-motion:reduce)').matches;
-      select(el).transition().duration(still ? 0 : 300).call(zoomer.scaleBy, by);
+      select(el).transition().duration(time()).call(zoomer.scaleBy, by);
     },
     stop() { resize.disconnect(); cancelAnimationFrame(queued); clearTimeout(moving); },
   };

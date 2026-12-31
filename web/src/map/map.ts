@@ -4,7 +4,7 @@ import 'd3-transition';
 import { zoom as d3zoom, zoomIdentity } from 'd3-zoom';
 import type { Edge, Graph, Node } from './graph.ts';
 
-export interface Dot extends SimulationNodeDatum { n: Node; r: number; x: number; y: number; sx: number; sy: number; label: string; from?: { x: number; y: number }; when?: number; side?: 'left' | 'right' }
+export interface Dot extends SimulationNodeDatum { n: Node; r: number; x: number; y: number; sx: number; sy: number; label: string; when?: number }
 type Box = [number, number, number, number, string];
 const RADIUS = { record: 24, band: 13, act: 13, person: 7 };
 const SPOTS = [0.5, 0.55, 0.45, 0.6, 0.4, 0.65, 0.35, 0.7, 0.3, 0.75, 0.25, 0.8, 0.2]; // along a line, from the middle outwards
@@ -28,22 +28,6 @@ function offLines(dots: Dot[], lines: [Dot, Dot][]) {
   }
 }
 
-/**
- * An act in the middle and everything next to it in two columns, so every name fits and no line passes behind anyone: its records
- * from old to new, down the left and then the right, and its members or bands after them. False if there are too many for that.
- */
-export function columns(dots: Dot[], edges: Edge[], opened: string, [wide, high] = [460, 660]): boolean { // the space between the names
-  const hub = dots.find((d) => d.n.key === opened), near = new Map(edges.flatMap((e) => (e.artist.key === opened ? [[e.to.key, e]] : e.to.key === opened ? [[e.artist.key, e]] : []) as [string, Edge][]));
-  if (!hub || dots.some((d) => d !== hub && !near.has(d.n.key))) return false;
-  const year = (d: Dot) => (d.n.type === 'record' ? d.n.year ?? 9998 : 9999);
-  const all = dots.filter((d) => d !== hub).sort((a, b) => year(a) - year(b) || a.n.id - b.n.id);
-  const left = all.slice(0, Math.ceil(all.length / 2)), right = all.slice(left.length), most = left.length, row = 60;
-  if (most > 26) return false;
-  hub.x = hub.y = 0;
-  for (const [list, side, x] of [[left, 'left', -1], [right, 'right', 1]] as const) list.forEach((d, i) => { d.x = x * Math.max(110, Math.min(230, wide / 2), most * row * Math.max(0.25, Math.min(0.35, wide / high / 2))); d.y = (i - (list.length - 1) / 2) * row; d.side = side; });
-  return true;
-}
-
 /** Gives every dot a place. Dots with a time stand from old to new. */
 export function layOut(dots: Dot[], lines: [Dot, Dot][], wide: boolean, tidy = true) {
   const simulation = forceSimulation(dots)
@@ -56,7 +40,7 @@ export function layOut(dots: Dot[], lines: [Dot, Dot][], wide: boolean, tidy = t
 }
 
 export function createMap(el: SVGSVGElement, onOpen: (n: Node) => void) {
-  let hot = new Set<string>(), hotEdges = new Set<string>(), first = true, queued = 0, focus = '', placed = 0, placedFor = '', star = false;
+  let first = true, queued = 0;
   const still = matchMedia('(prefers-reduced-motion:reduce)');
   const svg = select(el);
   let dots: Dot[] = [], edges: Edge[] = [], dotOf = new Map<string, Dot>();
@@ -64,45 +48,30 @@ export function createMap(el: SVGSVGElement, onOpen: (n: Node) => void) {
   let lines = svg.append('g').selectAll<SVGLineElement, Edge>('line'), groups = svg.append('g').selectAll<SVGGElement, Dot>('g'), labels: SVGTextElement[] = [];
 
   const span = (v: number[]) => Math.max(...v) - Math.min(...v) || 1;
-  /** What the names beside a column get. */
-  const side = () => Math.min(285, el.clientWidth * 0.34);
   /** Leaves space for names and the buttons, less of it when the map is short. */
-  const room = () => { const W = el.clientWidth || 1, H = el.clientHeight || 1; return [W - 2 * (dots.some((d) => d.side === 'left') ? side() : Math.min(dots.some((d) => d.side) ? 125 : 70, W * 0.17)), H - Math.min(160, H * 0.4)] as const; };
+  const room = () => { const W = el.clientWidth || 1, H = el.clientHeight || 1; return [W - 2 * Math.min(70, W * 0.17), H - Math.min(160, H * 0.4)] as const; };
 
-  /** Lays out this part of the atlas. Dots that were already there slide to their new place, and new ones come from the one that was clicked. */
+  /** Lays out this part of the atlas: the records in order of year, and people near theirs. */
   function place(graph: Graph) {
-    if (graph.nodes.length === dotOf.size && graph.nodes.every((n) => dotOf.has(n.key)) && placedFor === focus) return;
-    const old = dotOf, act = focus.startsWith('a'); // an act's records have their year before the name
-    const long = focus ? Math.max(12, Math.min(28, Math.floor((side() - 32) / 6.9) - (act ? 7 : 0))) : 28;
-    dots = graph.nodes.map((n) => {
-      const name = n.name.length > long ? `${n.name.slice(0, long - 2).trim()}…` : n.name;
-      return { n, r: RADIUS[n.type], sx: 0, sy: 0, label: act && n.year ? `${n.year} · ${name}` : name } as Dot; // without x and y, d3 spreads the dots out itself
-    });
+    if (graph.nodes.length === dotOf.size && graph.nodes.every((n) => dotOf.has(n.key))) return;
+    dots = graph.nodes.map((n) => ({ n, r: RADIUS[n.type], sx: 0, sy: 0, label: n.name.length > 28 ? `${n.name.slice(0, 26).trim()}…` : n.name }) as Dot); // without x and y, d3 spreads the dots out itself
     dotOf = new Map(dots.map((d) => [d.n.key, d]));
     edges = graph.edges;
-    star = !!focus && columns(dots, edges, focus, [el.clientWidth - 2 * side(), room()[1]]);
-    if (!star) {
-      // With nothing opened, the records stand in order of year, and people near theirs.
-      const records = focus ? [] : dots.filter((d) => d.n.type === 'record').sort((a, b) => (a.n.year ?? 9999) - (b.n.year ?? 9999) || a.n.id - b.n.id);
-      records.forEach((d, i) => { d.when = (i - (records.length - 1) / 2) * 190; });
-      if (records.length) for (const d of dots) if (d.n.type !== 'record') { const own = d.n.links.flatMap((e) => dotOf.get(e.to.key)?.when ?? []); if (own.length) d.when = own.reduce((a, b) => a + b, 0) / own.length; }
-      layOut(dots, edges.map((e) => [dotOf.get(e.artist.key)!, dotOf.get(e.to.key)!]), el.clientWidth > el.clientHeight);
-    }
-    // With nothing opened, the map fills the space. Stretching never brings a dot closer to a line.
-    if (dots.length > 2 && !focus) {
+    const records = dots.filter((d) => d.n.type === 'record').sort((a, b) => (a.n.year ?? 9999) - (b.n.year ?? 9999) || a.n.id - b.n.id);
+    records.forEach((d, i) => { d.when = (i - (records.length - 1) / 2) * 190; });
+    for (const d of dots) if (d.n.type !== 'record') { const own = d.n.links.flatMap((e) => dotOf.get(e.to.key)?.when ?? []); if (own.length) d.when = own.reduce((a, b) => a + b, 0) / own.length; }
+    layOut(dots, edges.map((e) => [dotOf.get(e.artist.key)!, dotOf.get(e.to.key)!]), el.clientWidth > el.clientHeight);
+    // The map fills the space. Stretching never brings a dot closer to a line.
+    if (dots.length > 2) {
       const wide = span(dots.map((d) => d.x)), high = span(dots.map((d) => d.y)), [W, H] = room(), by = W / H / (wide / high);
       for (const d of dots) if (by > 1) d.x *= by; else d.y /= by;
     }
-    const source = old.get(focus);
-    if (source) for (const d of dots) { const { x, y } = old.get(d.n.key) ?? source; d.from = { x, y }; }
-    placedFor = focus;
-    placed = performance.now();
 
     svg.selectAll('*').remove();
     svg.classed('few', edges.length < 40);
     lines = svg.append('g').selectAll<SVGLineElement, Edge>('line').data(edges).join('line').attr('pathLength', (e) => (e.link?.verified ? 1 : null)); // for drawing the line in, see AtlasMap.vue
     editions = svg.append('g').selectAll<SVGTextElement, Edge>('text').data(edges.filter((e) => e.link?.edition)).join('text').attr('class', 'edition').attr('dy', 4).text((e) => e.link!.edition);
-    groups = svg.append('g').selectAll<SVGGElement, Dot>('g').data(dots).join('g').on('click', (_ev, d) => onOpen(d.n));
+    groups = svg.append('g').selectAll<SVGGElement, Dot>('g').data(dots).join('g').attr('class', 'node').on('click', (_ev, d) => onOpen(d.n));
     groups.each(function (d) {
       const g = select(this);
       g.append('title').text(d.n.name);
@@ -111,7 +80,6 @@ export function createMap(el: SVGSVGElement, onOpen: (n: Node) => void) {
       circle(24, 'transparent');
       if (d.n.type === 'record') {
         const box = (w: number, h: number, y: number, round: number, fill: string) => sym.append('rect').attr('x', -w / 2).attr('y', y).attr('width', w).attr('height', h).attr('rx', round).attr('fill', fill);
-        box(54, 38, -19, 7, 'none').attr('class', 'ring');
         box(48, 32, -16, 4, '#ff7a3d');
         box(38, 13, -12.5, 2, '#fff');
         for (const x of [-10, 10]) {
@@ -119,10 +87,7 @@ export function createMap(el: SVGSVGElement, onOpen: (n: Node) => void) {
           circle(3.2, 'none').attr('cx', x).attr('cy', 8).attr('class', 'reel').attr('stroke', '#ffb3cf').attr('stroke-width', 2).attr('stroke-dasharray', '1.7 1.65');
         }
         sym.append('text').attr('class', 'yr').attr('dy', -2).text(d.n.year ?? '?');
-      } else {
-        circle(d.r, d.n.type === 'person' ? '#c9bdf0' : '#ffb3cf');
-        circle(d.r + 4, 'none').attr('class', 'ring');
-      }
+      } else circle(d.r, d.n.type === 'person' ? '#c9bdf0' : '#ffb3cf');
       g.append('text').attr('class', 'lab').text(d.label);
     });
     labels = groups.select<SVGTextElement>('.lab').nodes() as SVGTextElement[];
@@ -133,38 +98,30 @@ export function createMap(el: SVGSVGElement, onOpen: (n: Node) => void) {
   function draw() {
     queued = 0;
     const k = Math.max(0.16, Math.min(1.35, view.k)), W = el.clientWidth, H = el.clientHeight, boxes: Box[] = [];
-    const time = still.matches ? 1 : Math.min(1, (performance.now() - placed) / 600), left = (1 - time) ** 3; // share of the slide still to go
     for (const d of dots) {
-      d.sx = view.applyX(d.x + ((d.from?.x ?? d.x) - d.x) * left); d.sy = view.applyY(d.y + ((d.from?.y ?? d.y) - d.y) * left);
-      // Faded dots don't take label space away from the highlighted ones.
-      if (!hot.size || hot.has(d.n.key)) boxes.push([d.sx - d.r * k, d.sy - d.r * k, d.sx + d.r * k, d.sy + d.r * k, d.n.key]);
+      d.sx = view.applyX(d.x); d.sy = view.applyY(d.y);
+      boxes.push([d.sx - d.r * k, d.sy - d.r * k, d.sx + d.r * k, d.sy + d.r * k, d.n.key]);
     }
     svg.classed('tiny', k < 0.8);
-    const state = (on: boolean) => (on ? ' on' : hot.size ? ' dim' : '');
     lines.each(function (e) {
       const a = dotOf.get(e.artist.key)!, b = dotOf.get(e.to.key)!;
       this.setAttribute('x1', String(a.sx)); this.setAttribute('y1', String(a.sy));
       this.setAttribute('x2', String(b.sx)); this.setAttribute('y2', String(b.sy));
-      this.setAttribute('class', `edge${!e.link ? ' member' : e.link.verified ? '' : ' unsure'}${e.link?.edition ? ' late' : ''}${state(hotEdges.has(e.key))}`);
-      this.style.display = star && !hotEdges.has(e.key) ? 'none' : ''; // links between the others would run through the columns
+      this.setAttribute('class', `edge${!e.link ? ' member' : e.link.verified ? '' : ' unsure'}${e.link?.edition ? ' late' : ''}`);
     });
-    groups.attr('transform', (d) => `translate(${d.sx},${d.sy})`).attr('class', (d) => `node${state(hot.has(d.n.key))}${d.n.key === focus ? ' here' : ''}`);
+    groups.attr('transform', (d) => `translate(${d.sx},${d.sy})`);
     groups.select('.sym').attr('transform', `scale(${k})`);
 
     // Place the most important labels first, and only where they cover nothing. On the whole map, band names may cover dots.
     const free = (b: Box, key: string, overDots: boolean) => b[0] > 2 && b[2] < W - 2 && b[1] > 2 && b[3] < H - 2 && !boxes.some((o) => o[4] !== key && !(overDots && !o[4].endsWith('_')) && b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1]);
-    const rank = (d: Dot) => (d.n.key === focus ? -10 : 0) + (hot.has(d.n.key) ? 0 : 10) + RANK[d.n.type] - Math.min(d.n.degree, 50) / 100;
+    const rank = (d: Dot) => RANK[d.n.type] - Math.min(d.n.degree, 50) / 100;
     dots.map((d, i) => [d, labels[i]!] as const).sort((a, b) => rank(a[0]) - rank(b[0])).forEach(([d, text]) => {
-      const w = d.label.length * 6.9, r = d.r * k + (hot.has(d.n.key) ? 5 : 0);
+      const w = d.label.length * 6.9, r = d.r * k;
       let at: [number, number] | null = null;
-      if (!hot.size || hot.has(d.n.key)) {
-        const under = [0, r + 14], over = [0, -r - 5], right = [r + 6 + w / 2, 4], left = [-r - 6 - w / 2, 4];
-        for (const [dx, dy] of (d.side === 'left' ? [left] : d.side === 'right' ? [right] : [under, over, right, left]) as [number, number][]) {
-          const box: Box = [d.sx + dx - w / 2, d.sy + dy - 12, d.sx + dx + w / 2, d.sy + dy + 4, `${d.n.key}_`];
-          if (free(box, d.n.key, !hot.size && d.n.type === 'band')) { at = [dx, dy]; boxes.push(box); break; }
-        }
+      for (const [dx, dy] of [[0, r + 14], [0, -r - 5], [r + 6 + w / 2, 4], [-r - 6 - w / 2, 4]] as [number, number][]) { // under, over, right, left
+        const box: Box = [d.sx + dx - w / 2, d.sy + dy - 12, d.sx + dx + w / 2, d.sy + dy + 4, `${d.n.key}_`];
+        if (free(box, d.n.key, d.n.type === 'band')) { at = [dx, dy]; boxes.push(box); break; }
       }
-      if (!at && (d.n.key === focus || (hot.has(d.n.key) && hot.size < 12))) { at = [0, r + 14]; boxes.push([d.sx - w / 2, d.sy + r + 2, d.sx + w / 2, d.sy + r + 18, `${d.n.key}_`]); } // always name the focus, and everyone on a small map
       text.style.display = at ? '' : 'none';
       if (at) { text.setAttribute('x', String(at[0] && Math.sign(at[0]) * (r + 6))); text.setAttribute('y', String(at[1])); text.style.textAnchor = !at[0] ? 'middle' : at[0] > 0 ? 'start' : 'end'; }
     });
@@ -173,7 +130,7 @@ export function createMap(el: SVGSVGElement, onOpen: (n: Node) => void) {
     editions.each(function (e) {
       const a = dotOf.get(e.artist.key)!, b = dotOf.get(e.to.key)!;
       let best: Box | undefined, least = Infinity;
-      if (!hot.size || hotEdges.has(e.key)) for (const t of SPOTS) {
+      for (const t of SPOTS) {
         const x = a.sx + (b.sx - a.sx) * t, y = a.sy + (b.sy - a.sy) * t, box: Box = [x - 16, y - 8, x + 16, y + 8, `${e.key}_`];
         if (x < 16 || y < 8 || x > W - 16 || y > H - 8) continue;
         const covers = boxes.reduce((sum, o) => sum + (o[4].endsWith('_') ? 1 : 4) * Math.max(0, Math.min(box[2], o[2]) - Math.max(box[0], o[0])) * Math.max(0, Math.min(box[3], o[3]) - Math.max(box[1], o[1])), 0);
@@ -183,7 +140,6 @@ export function createMap(el: SVGSVGElement, onOpen: (n: Node) => void) {
       if (best) { boxes.push(best); this.setAttribute('x', String(best[0] + 16)); this.setAttribute('y', String(best[1] + 8)); }
       this.style.display = best ? '' : 'none';
     });
-    if (left) paint();
   }
   const paint = () => { if (!queued) queued = requestAnimationFrame(draw); };
   // On a small screen the page scrolls, so one finger or the wheel is for the page. Two fingers, or Ctrl and the wheel, are for the map.
@@ -193,10 +149,9 @@ export function createMap(el: SVGSVGElement, onOpen: (n: Node) => void) {
   svg.call(zoomer).on('dblclick.zoom', null);
 
   function fit() {
-    const inView = dots.filter((d) => (hot.size ? hot.has(d.n.key) : true));
     const W = el.clientWidth, H = el.clientHeight;
-    if (!inView.length || !W || !H) return;
-    const xs = inView.map((d) => d.x), ys = inView.map((d) => d.y);
+    if (!dots.length || !W || !H) return;
+    const xs = dots.map((d) => d.x), ys = dots.map((d) => d.y);
     const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
     const k = Math.min(1.5, room()[0] / (x1 - x0 || 1), room()[1] / (y1 - y0 || 1));
     const to = zoomIdentity.translate(W / 2 - (k * (x0 + x1)) / 2, (H - Math.min(60, H * 0.2)) / 2 - (k * (y0 + y1)) / 2).scale(k);
@@ -208,6 +163,6 @@ export function createMap(el: SVGSVGElement, onOpen: (n: Node) => void) {
   resize.observe(el);
 
   return {
-    show(graph: Graph, nodes: Set<string>, lit: Set<string>, chosen = '') { focus = chosen; place(graph); hot = nodes; hotEdges = lit; paint(); fit(); },
+    show(graph: Graph) { place(graph); paint(); fit(); },
   };
 }
