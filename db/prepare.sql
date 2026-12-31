@@ -23,5 +23,7 @@ union
 select coalesce(al.artist_id, v.artist_id), v.name from name_variations v left join artist_aliases al on al.alias_id = v.artist_id;
 delete from names where id not in (select artist_id from links);
 create index on names using gin (name gin_trgm_ops);
+create index on releases using gin (title gin_trgm_ops); -- for search too
+create index on release_labels (label_id);
 
 analyze;

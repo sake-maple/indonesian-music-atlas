@@ -14,42 +14,67 @@ const LABEL_NAME = `regexp_replace(l.name, '\\s\\(\\d+\\)$', '')`;
 const KIND = (isBand: string, inBand: string, main: string, track: string) =>
   `case when ${isBand} then 'band' when ${main} or (${track} and not ${inBand}) then 'act' else 'person' end`;
 
-// Every spelling of everyone, from db/prepare.sql. $1 is the text. Finds what score() below gives 0.4 or more, through the index.
-const NAMES = `select id, name from names
-  where name % $1 or $1 <% name or name ilike '%' || replace(replace(replace($1, '\\', '\\\\'), '%', '\\%'), '_', '\\_') || '%'`;
-const SEARCH = `
-with found as (${NAMES}
+// $1 is the text. One or two letters fit too many names, so then only names that start with them count.
+const PATTERN = `replace(replace(replace($1, '\\', '\\\\'), '%', '\\%'), '_', '\\_') || '%'`;
+const MATCH = (name: string, short: boolean) => (short ? `${name} ilike ${PATTERN}` : `(${name} % $1 or $1 <% ${name} or ${name} ilike '%' || ${PATTERN})`);
+/** Names starting with the text come first, then names containing it, then near misses. */
+const SCORE = (name: string) =>
+  `(case position(lower($1) in lower(${name})) when 0 then 0 when 1 then 1 else 0.5 end + greatest(similarity($1, ${name}), word_similarity($1, ${name})))`;
+
+// names has every spelling of everyone, from db/prepare.sql. The shown name counts for more than another spelling.
+// Many records lift a name too, so the 200 best names are counted. Of the names that are exactly the text, the biggest is on top.
+const SEARCH = (short: boolean) => `
+with titles as materialized ( -- on its own, or PostgreSQL goes through every album instead of the index
+  select r.id, r.title from releases r where ${MATCH('r.title', short)} and not $2::boolean
 ), scored as (
-  select 'artist' as type, a.id, a.display_name as name, null::smallint as year, max(s.score) as score
-  from found n join artists a on a.id = n.id, lateral (select ${score('n.name')}) s(score)
-  where n.id in (select artist_id from links) group by a.id
+  select 'artist' as type, a.id, a.display_name as name, max(s.score) as score, (array_agg(n.name order by s.score desc, n.name))[1] as spelling
+  from names n join artists a on a.id = n.id, lateral (select ${SCORE('n.name')} - case when n.name = a.display_name then 0 else 0.3 end) s(score)
+  where ${MATCH('n.name', short)} group by a.id
   union all
-  select 'release', r.id, r.title, r.year, s.score from releases r join albums al on al.album_id = r.id and al.release_id = r.id, lateral (select ${score('r.title')}) s(score)
+  select 'release', r.id, r.title, ${SCORE('r.title')}, r.title
+  from titles r join albums al on al.album_id = r.id and al.release_id = r.id
   union all
-  select 'label', l.id, n.name, null, s.score from labels l, lateral (select ${LABEL_NAME}) n(name), lateral (select ${score('n.name')}) s(score)
-  where ${REAL_LABEL} and l.id in (select label_id from release_labels)
+  select 'label', l.id, n.name, ${SCORE('n.name')}, n.name from labels l, lateral (select ${LABEL_NAME}) n(name)
+  where ${MATCH('n.name', short)} and ${REAL_LABEL} and l.id in (select label_id from release_labels) and not $2::boolean
+), best as (
+  select *, lower(name) = lower($1) as exact from scored order by exact desc, score desc, name, id limit 200
+), counted as (
+  select b.*, w.records, score + case when exact then 0.3 else 0 end + 0.2 * ln(greatest(w.records, 1)) as total from best b, lateral (
+    select count(distinct al.album_id)::int as records from (
+      select release_id from links where b.type = 'artist' and artist_id = b.id
+      union all select release_id from release_labels where b.type = 'label' and label_id = b.id) o join albums al using (release_id)) w
+), hit as (
+  select *, exact and rank() over (partition by exact order by total desc) = 1 as top from counted order by top desc, total desc, name, id limit 20
 )
-select s.type, s.id, s.name, s.year, case s.type when 'release' then 'record' when 'label' then 'label' else k.kind end as kind
-from (select * from scored where score >= 0.4 and (type = 'artist' or not $2::boolean) order by score desc, name, id limit 20) s
+select s.type, s.id, s.name, case s.type when 'release' then 'record' when 'label' then 'label' else k.kind end as kind,
+  case when s.type <> 'release' then s.records end as records, y.first as year, y.last as "lastYear",
+  case when s.type = 'artist' and position(lower($1) in lower(s.name)) = 0 and position(lower($1) in lower(s.spelling)) > 0 then s.spelling end as spelling, m.by
+from hit s
 left join lateral (
   select ${KIND('bool_or(p.is_band)', 'bool_or(p.in_band)', "bool_or(c.kind = 'main')", "bool_or(c.kind = 'track')")} as kind
   from (select s.id union all select alias_id from artist_aliases where artist_id = s.id) o join artists p on p.id = o.id
   left join credits c on c.artist_id = p.id and c.kind <> 'credit'
   where s.type = 'artist') k on true
-order by s.score desc, s.name, s.id`;
+left join lateral (
+  select min(year) as first, max(year) as last from (
+    select min(r.year) as year from (
+      select al.album_id from links l join albums al using (release_id) where s.type = 'artist' and l.artist_id = s.id
+      union select al.album_id from release_labels l join albums al using (release_id) where s.type = 'label' and l.label_id = s.id
+      union select s.id where s.type = 'release') o join albums al using (album_id) join releases r on r.id = al.release_id group by al.album_id) x) y on true
+left join lateral (
+  select json_agg(name order by name) as by from (
+    select distinct coalesce(x.display_name, a.display_name) as name from credits c join artists a on a.id = c.artist_id
+    left join artist_aliases al on al.alias_id = a.id left join artists x on x.id = al.artist_id
+    where s.type = 'release' and c.release_id = s.id and c.kind = 'main' and a.flag is distinct from 'placeholder') t) m on true
+order by s.top desc, s.total desc, s.name, y.first nulls last, s.id`;
 
-/** Genres and styles whose name contains the text, the three most common of each. */
-const TAGS = `
+/** Genres and styles whose name contains the text, or starts with one or two letters, the three most common of each. */
+const TAGS = (short: boolean) => `
 select type, null as id, name, null as year, type as kind from (
   select t.type, t.name, count(*) as n, row_number() over (partition by t.type order by count(*) desc, t.name) as place
   from releases r, lateral (select 'genre' as type, unnest(r.genres) as name union all select 'style', unnest(r.styles)) t
-  where position(lower($1) in lower(t.name)) > 0 group by 1, 2) x
+  where position(lower($1) in lower(t.name)) ${short ? '= 1' : '> 0'} group by 1, 2) x
 where place <= 3 order by type, place`;
-
-/** Names starting with the text come first, then names containing it, then near misses. */
-function score(name: string) {
-  return `(case position(lower($1) in lower(${name})) when 0 then 0 when 1 then 2 else 1 end) + greatest(similarity($1, ${name}), word_similarity($1, ${name}))`;
-}
 
 const CREDIT = `'creditedAs', c.credited_as, 'kind', c.kind, 'role', c.role, 'roleDetail', c.role_detail, 'tracks', c.tracks, 'verified', c.verified`;
 
@@ -328,11 +353,11 @@ interface MapRow { albums: { id: number; title: string; year: number | null; ver
 /** These artists and releases, or everything. */
 export const readMap = async (db: Pool, artists: Ids = null, releases: Ids = null, neighbours = false): Promise<MapRow> => (await db.query(MAP, [artists, releases, neighbours])).rows[0];
 
-async function findNames(db: Pool, values: [string, boolean]) {
+async function findNames(db: Pool, short: boolean, values: [string, boolean]) {
   const client = await db.connect();
   try {
     await client.query('begin; set local pg_trgm.similarity_threshold = 0.4; set local pg_trgm.word_similarity_threshold = 0.4');
-    return await client.query(SEARCH, values);
+    return await client.query(SEARCH(short), values);
   } finally { await client.query('rollback').finally(() => client.release()); }
 }
 
@@ -356,10 +381,10 @@ export function buildApi(db: Pool, opts: FastifyServerOptions = {}) {
   const map = (artists: Ids, releases: Ids, neighbours = false) => readMap(db, artists, releases, neighbours);
 
   app.get<{ Querystring: { q: string; artistsOnly: boolean } }>('/search', {
-    schema: { querystring: { type: 'object', required: ['q'], properties: { q: { type: 'string', maxLength: 100, pattern: '\\S' }, artistsOnly: { type: 'boolean', default: false } } } },
+    schema: { querystring: { type: 'object', required: ['q'], properties: { q: { type: 'string', maxLength: 60, pattern: '\\S' }, artistsOnly: { type: 'boolean', default: false } } } },
   }, async (req) => {
-    const q = req.query.q.trim();
-    const [tags, found] = await Promise.all([req.query.artistsOnly ? { rows: [] } : db.query(TAGS, [q]), findNames(db, [q, req.query.artistsOnly])]);
+    const q = req.query.q.trim(), short = [...q].length < 3;
+    const [tags, found] = await Promise.all([req.query.artistsOnly ? { rows: [] } : db.query(TAGS(short), [q]), findNames(db, short, [q, req.query.artistsOnly])]);
     return { results: [...tags.rows, ...found.rows] };
   });
 

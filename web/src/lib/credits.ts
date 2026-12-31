@@ -1,5 +1,6 @@
 // Turns credits into words.
-import type { Credit, Link, ReleaseDetail } from './api.ts';
+import type { Credit, Hit, Link, ReleaseDetail } from './api.ts';
+import { count } from './words.ts';
 
 const some = (list: string[], max: number) => (list.length <= max + 1 ? list.join(', ') : `${list.slice(0, max).join(', ')} and ${list.length - max} more`);
 
@@ -15,6 +16,10 @@ export function hop(l: Link | null, fromArtist: boolean): string {
   if (l.track || l.roles.length) return fromArtist ? 'performed on' : 'with a performance by';
   return fromArtist ? 'worked on' : 'with work by';
 }
+
+/** What tells one search result from another with the same name: "act · 178 records · 1977–2021", and "by Chrisye" under a record. */
+export const facts = (h: Hit) => [h.kind, h.records && count(h.records, 'record'), h.year && (h.lastYear && h.lastYear !== h.year ? `${h.year}–${h.lastYear}` : h.year)].filter(Boolean).join(' · ');
+export const aside = (h: Hit) => (h.spelling ? `also “${h.spelling}”` : h.by?.length ? `by ${some(h.by, 2)}` : '');
 
 /** Searches, not links to one album: Discogs has no listening links. A title like "Ketabo / Ampar Ampar Pisang" is two songs, and "=" starts a translation, so only the first part counts. */
 export function listen(artist: string, title = ''): { name: string; url: string }[] {
