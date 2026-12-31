@@ -23,7 +23,9 @@ const hitLink = (h: Hit) => (h.type === 'genre' || h.type === 'style' ? tagLink(
     <nav class="nav" aria-label="Main">
       <a
         href="#/explore"
-        :aria-current="connecting || telling || ['map', 'about'].includes(at.page) ? undefined : 'page'"
+        :aria-current="
+          connecting || telling || ['map', 'about', 'how-it-was-built'].includes(at.page) ? undefined : 'page'
+        "
         ><span>Explore</span></a
       >
       <a :href="connectLink" :aria-current="connecting ? 'page' : undefined"><span>Connect</span></a>

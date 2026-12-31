@@ -42,9 +42,10 @@ import { connectLink } from '../state/address.ts';
         acts show up only where they share a record with one of these.
       </p>
       <p>
-        Connect looks for the shortest route from both ends at once, until the two searches meet. The site is built with
-        TypeScript, Vue, D3, Fastify and PostgreSQL.
+        The site is built with TypeScript, Vue, D3, Fastify and PostgreSQL. See how a route is found, and which problems
+        were worth solving.
       </p>
+      <p class="row"><a class="go" href="#/how-it-was-built">How it was built</a></p>
       <h2>Something wrong or missing?</h2>
       <p>
         The atlas only knows what people have added to Discogs. Fix it there, and it will show here after a later

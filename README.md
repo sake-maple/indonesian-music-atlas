@@ -41,7 +41,7 @@ TypeScript throughout, run directly by Node without a build step. Only the site 
 
 **Drawing 13,167 dots smoothly.** Redrawing every line on each movement took 231 ms a frame in Firefox. Keeping the lines as a picture that moves with the map, and redrawing it when the map stops, brought that down to 24 ms.
 
-[Decisions](docs/decisions.md) explains the bigger choices, and what each one costs.
+[How it was built](https://indonesian-music-atlas.vercel.app/#/how-it-was-built) plays back a real route search, round by round. [Decisions](docs/decisions.md) explains the bigger choices, and what each one costs.
 
 ## Known limits
 
