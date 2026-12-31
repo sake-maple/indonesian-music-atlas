@@ -144,18 +144,22 @@ export function createWhole(el: HTMLCanvasElement, data: Whole, onOpen: (id: num
       if (!hot.includes(i) && (over >= 0 || (r < 3 && i >= BIG))) continue;
       const name = a[1].length > 28 ? `${a[1].slice(0, 26).trim()}…` : a[1],
         w = name.length * 6.9 + 6,
-        top = y + r + 3;
+        inside = r > 18 && w < r * 3.2, // on its own dot, where it hardly touches another
+        top = inside ? y - 8 : y + r + 3;
       const box = [x - w / 2, top, x + w / 2, top + 16] as [number, number, number, number];
       if (
         !focus &&
         (box[0] < 0 ||
           box[2] > W ||
           boxes.some((o) => box[0] < o[2] && box[2] > o[0] && box[1] < o[3] && box[3] > o[1]) ||
-          large.some((j) => {
-            const [lx, ly] = at[j]!,
-              lr = size(j);
-            return j !== i && box[0] < lx + lr && box[2] > lx - lr && box[1] < ly + lr && box[3] > ly - lr;
-          }))
+          // The biggest acts always need their name, and zoomed in there is a large dot everywhere.
+          (!inside &&
+            (over >= 0 || i >= BIG) &&
+            large.some((j) => {
+              const [lx, ly] = at[j]!,
+                lr = size(j);
+              return j !== i && box[0] < lx + lr && box[2] > lx - lr && box[1] < ly + lr && box[3] > ly - lr;
+            })))
       )
         continue;
       boxes.push(box);

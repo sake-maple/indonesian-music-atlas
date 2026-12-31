@@ -1,5 +1,7 @@
 // Stories written by hand. A link is [text](a<artist ID>) or [text](r<release ID>), with Discogs' IDs,
 // and its chart shows exactly what it links to. A name that leaves the atlas stays as plain text.
+// Someone credited under another name is linked by the known one, and the text says so: "[Chrisye](a1797393), credited as Christian Rahadi".
+// The chart finds such credits by itself, through Discogs' aliases.
 // A chart has room for about 5 to 8 records. The first story is also on the opening page.
 export interface Story {
   slug: string;
@@ -14,7 +16,7 @@ export const stories: Story[] = [
     title: 'The storm that came back',
     summary: 'A film score from 1977, and the people who kept returning to it.',
     text: [
-      'In 1977, two albums came out with some of the same people on them. On [Guruh Gipsy](r38574258), [Keenan Nasution](a1797399) played drums, [Chrisye](a1797393) sang and played bass, [Berlian Hutauruk](a2813311) sang backing vocals, and [Eros Djarot](a2813313) was executive producer.',
+      'In 1977, two albums came out with some of the same people on them. On [Guruh Gipsy](r38574258), [Keenan Nasution](a1797399) played drums, [Berlian Hutauruk](a2813311) sang backing vocals, and [Eros Djarot](a2813313) was executive producer. [Chrisye](a1797393), credited as Christian Rahadi, sang and played bass.',
       'The other was [Badai Pasti Berlalu](r17374660), “the storm will surely pass”, with songs from the film of the same name. This time Eros Djarot directed the music, Chrisye and Berlian Hutauruk were the singers, and [Fariz RM](a3675544) played drums. Thirty years later, Rolling Stone Indonesia ranked it the best Indonesian album of all time.',
       'Chrisye recorded it again [in 1999](r16311756), with [Erwin Gutawa](a3540903) arranging. In 2007 the film was remade [with a new soundtrack](r27396153), and [Glenn Fredly](a3702042) and [Ari Lasso](a2368940) were among the singers.',
       'One of the people who recorded and mixed that soundtrack was [Fay Ismail](a2099658). Two years earlier, Fay had engineered [Centralismo](r5224981), by the Jakarta band [Sore](a3609750).',

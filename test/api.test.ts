@@ -257,6 +257,7 @@ test('the whole map has one entry per album, merges aliases and leaves out hidde
     roles: ['Drums'],
     verified: true,
     edition: null,
+    creditedAs: null,
   });
 });
 
@@ -285,6 +286,12 @@ test('opened dots bring their neighbours, with the links between them', async ()
     [body.artists.map((a: any) => a.id), body.albums.map((a: any) => a.id), body.links.length],
     [[1], [1], 1],
   );
+  // A story also counts what somebody did under an alias, and says under which name: Dewi is Ana on record 1.
+  const as = async (q: string) =>
+    (await get(`/map?${q}`)).body.links.map((l: any) => [l.artistId, l.albumId, l.creditedAs]);
+  assert.deepEqual(await as('only=a4,r1'), [[4, 1, 'Ana']]);
+  assert.deepEqual(await as('only=a4,a1,r1'), [[1, 1, null]]); // not when the story names both
+  assert.deepEqual(await as('open=a4'), [[4, 3, null]]);
   assert.equal((await get('/map?open=a1')).body.artists[1].links, 3); // counts links outside this part too
   assert.deepEqual(await open('r5'), [[], [], 0, 0]); // hidden
 });

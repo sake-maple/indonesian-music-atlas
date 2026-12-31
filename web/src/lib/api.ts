@@ -21,6 +21,7 @@ export interface Link {
   roles: string[];
   verified: boolean;
   edition: number | null;
+  creditedAs?: string | null; // only in a story: the alias this credit is under
 }
 export interface MapData {
   albums: Album[];

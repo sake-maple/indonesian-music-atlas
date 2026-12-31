@@ -42,6 +42,7 @@ const lines = computed(() => chart(props.graph));
           <template v-if="c.credit?.link">
             <i></i>
             <span class="role">{{ linkRoles(c.credit.link, 2) }}</span>
+            <span v-if="c.credit.link.creditedAs" class="role">as {{ c.credit.link.creditedAs }}</span>
             <em v-if="c.credit.link.edition"><span>from the </span>{{ c.credit.link.edition }}<span> edition</span></em>
             <em v-if="!c.credit.link.verified">Unverified</em>
           </template>
@@ -58,7 +59,8 @@ const lines = computed(() => chart(props.graph));
           <p v-for="c in cells.filter((c) => c.credit?.link)" :key="c.record.key">
             <b>{{ c.record.name }}, {{ c.record.year ?? 'no year' }}</b
             ><br />{{ linkRoles(c.credit!.link!)
-            }}<template v-if="c.credit!.link!.edition">, from the {{ c.credit!.link!.edition }} edition</template>
+            }}<template v-if="c.credit!.link!.creditedAs">, credited as {{ c.credit!.link!.creditedAs }}</template
+            ><template v-if="c.credit!.link!.edition">, from the {{ c.credit!.link!.edition }} edition</template>
           </p>
         </dd>
       </div>
