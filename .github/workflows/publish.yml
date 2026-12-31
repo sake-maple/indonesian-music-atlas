@@ -28,10 +28,10 @@ jobs:
           gh release download --pattern atlas-data.tar.gz --dir out
           tar -xzf out/atlas-data.tar.gz
           PGDATABASE="$NEON_ADMIN_URL" npm run --silent db:load
-      # Vercel and the API keep answers for an hour. A new deployment starts without them, so nobody sees the old data.
+      # Vercel keeps answers for up to 30 days. A new deployment starts without them, so nobody sees the old data.
       - name: Redeploy the site
         env:
           VERCEL_DEPLOY_HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK }}
         run: |
-          if [ -z "$VERCEL_DEPLOY_HOOK" ]; then echo "::warning::Not redeployed, so old answers can stay for an hour. The VERCEL_DEPLOY_HOOK secret is not set."; exit 0; fi
-          curl -fsS -o /dev/null --retry 3 -X POST "$VERCEL_DEPLOY_HOOK" || echo "::warning::The data is loaded, but Vercel did not start a redeploy. Old answers can stay for an hour."
+          if [ -z "$VERCEL_DEPLOY_HOOK" ]; then echo "::warning::Not redeployed, so old answers can stay for up to 30 days. Redeploy in Vercel. The VERCEL_DEPLOY_HOOK secret is not set."; exit 0; fi
+          curl -fsS -o /dev/null --retry 3 -X POST "$VERCEL_DEPLOY_HOOK" || echo "::warning::The data is loaded, but Vercel did not start a redeploy. Old answers can stay for up to 30 days, so redeploy there."

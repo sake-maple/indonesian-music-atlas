@@ -7,10 +7,10 @@ const app = buildApi(db, {
   logger: { level: 'warn' },
   rewriteUrl: (req) => req.url!.replace(/^\/api(?=\/|$)/, '') || '/',
 });
-// The data changes monthly, so Vercel may answer from its own copy and refresh it in the background.
+// The data changes monthly, and publish.yml redeploys after each load, which starts without copies. So Vercel may keep an answer for 30 days:
+// a search engine that comes back doesn't wake the database again.
 app.addHook('onSend', async (_req, reply) => {
-  if (reply.statusCode === 200)
-    reply.header('cache-control', 'public, max-age=0, s-maxage=3600, stale-while-revalidate=86400');
+  if (reply.statusCode === 200) reply.header('cache-control', 'public, max-age=0, s-maxage=2592000');
 });
 await app.ready();
 

@@ -537,7 +537,7 @@ test('the Vercel entry point answers under /api and only lets good answers be ca
     fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}${path}`, { headers: { connection: 'close' } });
   const [found, missing] = [await call('/api/search?q=bud'), await call('/api/releases/5')];
   assert.equal(((await found.json()) as any).results[0].name, 'Budi Narottama');
-  assert.match(found.headers.get('cache-control')!, /s-maxage=3600/);
+  assert.match(found.headers.get('cache-control')!, /s-maxage=2592000/);
   assert.deepEqual([missing.status, missing.headers.get('cache-control')], [404, null]);
   server.close();
 });
