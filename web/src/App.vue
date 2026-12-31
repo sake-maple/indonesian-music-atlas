@@ -15,13 +15,30 @@ import RecordPage from './pages/RecordPage.vue';
 import StoriesPage from './pages/StoriesPage.vue';
 import { at } from './state/address.ts';
 import { arrive, leave, saveOnExit } from './state/place.ts';
-import { artist, failed, full, graph, group, load, loading, opened, pairs, problem, release, start, story, title, tries, whole } from './state/atlas.ts';
+import {
+  artist,
+  failed,
+  full,
+  graph,
+  group,
+  load,
+  loading,
+  opened,
+  pairs,
+  problem,
+  release,
+  start,
+  story,
+  title,
+  tries,
+  whole,
+} from './state/atlas.ts';
 
 const panel = useTemplateRef('panel');
 let before = ''; // the page that was open
 async function go() {
   leave(panel.value);
-  if (!await load()) return;
+  if (!(await load())) return;
   const { page, id } = at.value;
   document.title = [title.value, 'Indonesian Music Atlas'].filter(Boolean).join(' · ');
   const place = arrive();
@@ -31,11 +48,15 @@ async function go() {
   const stay = !place && page === 'route' && before === page;
   before = page || 'explore';
   await nextTick();
-  if (!stay) { panel.value?.scrollTo(0, place?.panel ?? 0); scrollTo(0, place?.page ?? 0); }
+  if (!stay) {
+    panel.value?.scrollTo(0, place?.panel ?? 0);
+    scrollTo(0, place?.page ?? 0);
+  }
   // An act chosen on the map is at the top of the panel, also when its link in the index is still there.
   const picked = page === 'map' && !!id;
   if (arriving || !(picked || [document.body, panel.value].includes(document.activeElement as HTMLElement))) return;
-  const heading = ['', 'explore'].includes(page) || (page === 'map' && !picked) ? null : panel.value?.querySelector('h2');
+  const heading =
+    ['', 'explore'].includes(page) || (page === 'map' && !picked) ? null : panel.value?.querySelector('h2');
   if (heading) heading.tabIndex = -1;
   (heading ?? panel.value)?.focus({ preventScroll: true });
 }
@@ -65,7 +86,9 @@ saveOnExit(() => panel.value);
     </template>
     <SiteFooter />
   </main>
-  <p class="winding" role="status"><span v-if="loading"><i></i><i></i>Loading…</span></p>
+  <p class="winding" role="status">
+    <span v-if="loading"><i></i><i></i>Loading…</span>
+  </p>
 </template>
 
 <style>

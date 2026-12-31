@@ -14,19 +14,40 @@ const ids = computed(() => new Set(props.whole.acts.map((a) => a[0])));
 const index = computed(() => props.whole.acts.slice(0, BIG).sort((a, b) => a[1].localeCompare(b[1])));
 /** The acts at the other end of the chosen act's lines, the ones with the most records first. */
 const linked = computed(() => {
-  const { acts, lines } = props.whole, me = chosen.value ? acts.indexOf(chosen.value) : -1;
-  return lines.filter((l) => l.includes(me)).map(([a, b]) => (a === me ? b : a)).sort((a, b) => a - b).map((i): Act => acts[i]!);
+  const { acts, lines } = props.whole,
+    me = chosen.value ? acts.indexOf(chosen.value) : -1;
+  return lines
+    .filter((l) => l.includes(me))
+    .map(([a, b]) => (a === me ? b : a))
+    .sort((a, b) => a - b)
+    .map((i): Act => acts[i]!);
 });
-const lists = computed(() => [{ name: 'Linked to', acts: linked.value.slice(0, MOST) }, { name: 'Index', acts: index.value }].filter((l) => l.acts.length));
+const lists = computed(() =>
+  [
+    { name: 'Linked to', acts: linked.value.slice(0, MOST) },
+    { name: 'Index', acts: index.value },
+  ].filter((l) => l.acts.length),
+);
 </script>
 
 <template>
   <section class="index">
     <label for="find-act">Find an act on the map</label>
-    <SearchBox id="find-act" :key="chosen?.[0]" :name="chosen?.[1]" artists-only :only="(h) => ids.has(h.id)" :to="(h) => `#/map/${h.id}`" none="No act by that name on the map. People without a record of their own aren't on it." placeholder="For example God Bless" />
+    <SearchBox
+      id="find-act"
+      :key="chosen?.[0]"
+      :name="chosen?.[1]"
+      artists-only
+      :only="(h) => ids.has(h.id)"
+      :to="(h) => `#/map/${h.id}`"
+      none="No act by that name on the map. People without a record of their own aren't on it."
+      placeholder="For example God Bless"
+    />
     <template v-if="chosen">
       <h2>{{ chosen[1] }}</h2>
-      <p><b>{{ at(chosen) }}</b> on the map · {{ count(chosen[2], 'record') }}</p>
+      <p>
+        <b>{{ at(chosen) }}</b> on the map · {{ count(chosen[2], 'record') }}
+      </p>
       <div class="row">
         <a class="go" :href="`#/artist/${chosen[0]}`">Open {{ chosen[1] }}</a>
         <a class="go alt" href="#/map">Whole map</a>
@@ -35,15 +56,35 @@ const lists = computed(() => [{ name: 'Linked to', acts: linked.value.slice(0, M
     </template>
     <template v-else>
       <h2>{{ whole.acts.length.toLocaleString('en') }} acts</h2>
-      <p>{{ whole.connected.toLocaleString('en') }} of them connect through the records and people they share. The outer grooves are everyone else. A bigger dot is on more records. Zoom in for more names.</p>
+      <p>
+        {{ whole.connected.toLocaleString('en') }} of them connect through the records and people they share. The outer
+        grooves are everyone else. A bigger dot is on more records. Zoom in for more names.
+      </p>
     </template>
     <template v-for="l in lists" :key="l.name">
       <h2>{{ l.name }}</h2>
-      <p v-if="l.name === 'Index'" class="small">The {{ index.length }} acts on the most records, in orange on the map, and the square to look in.</p>
-      <p v-else class="small">{{ linked.length > MOST ? `The ${MOST} on the most records, of ${linked.length}. ` : '' }}They share a record or a person. The map draws only the strongest links.</p>
+      <p v-if="l.name === 'Index'" class="small">
+        The {{ index.length }} acts on the most records, in orange on the map, and the square to look in.
+      </p>
+      <p v-else class="small">
+        {{ linked.length > MOST ? `The ${MOST} on the most records, of ${linked.length}. ` : '' }}They share a record or
+        a person. The map draws only the strongest links.
+      </p>
       <ul>
         <li v-for="a in l.acts" :key="a[0]">
-          <a :href="`#/map/${a[0]}`" @pointerenter="(e) => { if (e.pointerType === 'mouse') pointed = a[0]; }" @pointerleave="pointed = 0" @focus="pointed = a[0]" @blur="pointed = 0"><span>{{ a[1] }}</span><b>{{ at(a) }}</b></a>
+          <a
+            :href="`#/map/${a[0]}`"
+            @pointerenter="
+              (e) => {
+                if (e.pointerType === 'mouse') pointed = a[0];
+              }
+            "
+            @pointerleave="pointed = 0"
+            @focus="pointed = a[0]"
+            @blur="pointed = 0"
+            ><span>{{ a[1] }}</span
+            ><b>{{ at(a) }}</b></a
+          >
         </li>
       </ul>
     </template>

@@ -14,7 +14,7 @@
   --hott: light-dark(#b93600, #ff9a6b); /* orange, for text */
   --spring: cubic-bezier(0.3, 1.5, 0.6, 1); /* a small bounce */
   --side: 420px; /* width of the panel beside the map */
-  --big: "Sofia Sans Extra Condensed", "Narrow", "Arial Narrow", sans-serif; /* headings */
+  --big: 'Sofia Sans Extra Condensed', 'Narrow', 'Arial Narrow', sans-serif; /* headings */
 }
 
 /* ---------- Basics ---------- */
@@ -38,8 +38,8 @@ body {
   background: var(--ground);
   color: var(--ink);
   font:
-    16px/1.45 "Sofia Sans",
-    "Trebuchet MS",
+    16px/1.45 'Sofia Sans',
+    'Trebuchet MS',
     sans-serif;
 }
 
@@ -67,7 +67,7 @@ a {
   outline-offset: 2px;
 }
 
-[tabindex="-1"]:focus {
+[tabindex='-1']:focus {
   outline: 0;
 }
 
@@ -117,7 +117,7 @@ h2 ~ h2,
   }
 
   #app::before {
-    content: "";
+    content: '';
     grid-area: 2/1/4/2;
     background: var(--night);
     border-radius: 6px 0 0 6px;

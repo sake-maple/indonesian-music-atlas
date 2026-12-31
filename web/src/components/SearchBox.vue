@@ -8,38 +8,86 @@ import { useSearch } from '../state/search.ts';
 
 defineOptions({ inheritAttrs: false }); // they belong on the input
 /** `name` is what the box holds until somebody types in it, and isn't searched for. `only` leaves out results that don't fit. The results are links, so they can open in a new tab. */
-const props = defineProps<{ name?: string; artistsOnly?: boolean; only?: (hit: Hit) => boolean; to: (hit: Hit) => string; none: string }>();
+const props = defineProps<{
+  name?: string;
+  artistsOnly?: boolean;
+  only?: (hit: Hit) => boolean;
+  to: (hit: Hit) => string;
+  none: string;
+}>();
 const emit = defineEmits<{ pick: [hit: Hit] }>();
 
 const { q, found: all, answered, failed, search, clear } = useSearch(props.artistsOnly);
 const found = computed(() => (props.only ? all.value?.filter(props.only) : all.value));
 const typing = ref(false);
-const text = computed(() => (typing.value || q.value ? q.value : props.name ?? ''));
+const text = computed(() => (typing.value || q.value ? q.value : (props.name ?? '')));
 const list = useTemplateRef('list');
 let waiting = ''; // Enter came before the results for this text did
 watch(found, async () => {
   const first = found.value?.[0];
-  if (first && waiting && waiting === q.value) { open(props.to(first)); pick(first); }
+  if (first && waiting && waiting === q.value) {
+    open(props.to(first));
+    pick(first);
+  }
   waiting = '';
   await nextTick();
   list.value?.highlightFirstItem?.(); // so Enter opens it
 });
 /** Until the results fit the text, Enter would open the best match for what was typed before. */
-function enter(e: KeyboardEvent) { if (q.value.trim() && q.value !== answered.value) { e.preventDefault(); e.stopPropagation(); waiting = q.value; } }
+function enter(e: KeyboardEvent) {
+  if (q.value.trim() && q.value !== answered.value) {
+    e.preventDefault();
+    e.stopPropagation();
+    waiting = q.value;
+  }
+}
 /** Leaving the box shows its new name, closes a phone's keyboard, and lets the page move the focus to what was opened. */
-function pick(hit: Hit) { emit('pick', hit); (document.activeElement as HTMLElement | null)?.blur(); }
+function pick(hit: Hit) {
+  emit('pick', hit);
+  (document.activeElement as HTMLElement | null)?.blur();
+}
 </script>
 
 <template>
-  <ComboboxRoot ref="list" class="search" :open="!!found" :model-value="null" ignore-filter :reset-search-term-on-blur="false" @update:open="$event || clear()" @keydown.enter.capture="enter">
+  <ComboboxRoot
+    ref="list"
+    class="search"
+    :open="!!found"
+    :model-value="null"
+    ignore-filter
+    :reset-search-term-on-blur="false"
+    @update:open="$event || clear()"
+    @keydown.enter.capture="enter"
+  >
     <ComboboxAnchor as-child>
-      <ComboboxInput v-bind="$attrs" type="search" maxlength="60" :model-value="text" :display-value="() => ''" @update:model-value="typing && (q = $event)" @focus="typing = true" @blur="typing = false" @keydown.esc="clear()" />
+      <ComboboxInput
+        v-bind="$attrs"
+        type="search"
+        maxlength="60"
+        :model-value="text"
+        :display-value="() => ''"
+        @update:model-value="typing && (q = $event)"
+        @focus="typing = true"
+        @blur="typing = false"
+        @keydown.esc="clear()"
+      />
     </ComboboxAnchor>
     <ComboboxContent class="hits">
-      <ComboboxItem v-for="h in found" :key="`${h.type}-${h.id ?? h.name}`" as="a" :href="to(h)" :value="h" @select="pick(h)">
-        <span class="what">{{ h.name }}<small v-if="aside(h)">{{ aside(h) }}</small></span><span class="kind">{{ facts(h) }}</span>
+      <ComboboxItem
+        v-for="h in found"
+        :key="`${h.type}-${h.id ?? h.name}`"
+        as="a"
+        :href="to(h)"
+        :value="h"
+        @select="pick(h)"
+      >
+        <span class="what"
+          >{{ h.name }}<small v-if="aside(h)">{{ aside(h) }}</small></span
+        ><span class="kind">{{ facts(h) }}</span>
       </ComboboxItem>
-      <div v-if="failed" class="row" role="alert">Search isn't answering. <button class="go alt" @mousedown.prevent @click="search()">Try again</button></div>
+      <div v-if="failed" class="row" role="alert">
+        Search isn't answering. <button class="go alt" @mousedown.prevent @click="search()">Try again</button>
+      </div>
       <p v-else-if="!found?.length" role="status">{{ none }}</p>
     </ComboboxContent>
   </ComboboxRoot>
@@ -50,7 +98,7 @@ function pick(hit: Hit) { emit('pick', hit); (document.activeElement as HTMLElem
   position: relative;
 }
 
-input[type="search"] {
+input[type='search'] {
   width: 100%;
   height: 48px;
   border: 2px solid var(--ink);
@@ -62,13 +110,13 @@ input[type="search"] {
   color: var(--ink);
 }
 
-input[type="search"]::placeholder {
+input[type='search']::placeholder {
   color: var(--soft);
   opacity: 1;
 }
 
 /* Leaves the whole box for the name. */
-input[type="search"]:not(:focus)::-webkit-search-cancel-button {
+input[type='search']:not(:focus)::-webkit-search-cancel-button {
   display: none;
 }
 

@@ -53,10 +53,14 @@ after(async () => {
   await admin.end();
 });
 
-const get = async (url: string) => { const r = await app.inject(url); return { status: r.statusCode, body: r.json() }; };
+const get = async (url: string) => {
+  const r = await app.inject(url);
+  return { status: r.statusCode, body: r.json() };
+};
 
 test('search finds partial, misspelled and alias names', async () => {
-  const names = async (q: string) => (await get(`/search?q=${encodeURIComponent(q)}`)).body.results.map((r: any) => `${r.type} ${r.id} ${r.name}`);
+  const names = async (q: string) =>
+    (await get(`/search?q=${encodeURIComponent(q)}`)).body.results.map((r: any) => `${r.type} ${r.id} ${r.name}`);
   assert.deepEqual(await names('bud'), ['artist 2 Budi Narottama']);
   assert.deepEqual(await names('Budi Narotama'), ['artist 2 Budi Narottama']);
   assert.deepEqual(await names('Citra Lama'), ['artist 3 Citra']);
@@ -68,70 +72,137 @@ test('search finds partial, misspelled and alias names', async () => {
 
 test('artist details merge duplicate profiles', async () => {
   const { body } = await get('/artists/6');
-  assert.deepEqual([body.id, body.name, body.otherProfiles, body.releases.map((r: any) => r.id)], [3, 'Citra', ['Citra Lama'], [2, 3]]);
+  assert.deepEqual(
+    [body.id, body.name, body.otherProfiles, body.releases.map((r: any) => r.id)],
+    [3, 'Citra', ['Citra Lama'], [2, 3]],
+  );
   assert.equal(body.releases[0].credits[0].verified, false);
-  assert.deepEqual((await get('/artists/1')).body.releases.map((r: any) => r.id), [1]);
+  assert.deepEqual(
+    (await get('/artists/1')).body.releases.map((r: any) => r.id),
+    [1],
+  );
 });
 
 test('Discogs aliases and possible duplicates are shown, not merged', async () => {
   const dewi = (await get('/artists/4')).body;
-  assert.deepEqual(dewi.alsoKnownAs, [{ id: 1, name: 'Ana' }, { id: null, name: 'Dewi Solo' }]);
+  assert.deepEqual(dewi.alsoKnownAs, [
+    { id: 1, name: 'Ana' },
+    { id: null, name: 'Dewi Solo' },
+  ]);
   assert.deepEqual(dewi.possibleDuplicates, [{ id: 2, name: 'Budi Narottama', reason: 'similar spelling' }]);
-  assert.deepEqual((await get('/artists/2')).body.possibleDuplicates.map((d: any) => d.id), [4]);
+  assert.deepEqual(
+    (await get('/artists/2')).body.possibleDuplicates.map((d: any) => d.id),
+    [4],
+  );
   assert.deepEqual((await get('/artists/3')).body.alsoKnownAs, []);
-  assert.deepEqual((await get('/duplicates')).body, { total: 1, pairs: [{ a: { id: 2, name: 'Budi Narottama' }, b: { id: 4, name: 'Dewi' }, reason: 'similar spelling' }] });
+  assert.deepEqual((await get('/duplicates')).body, {
+    total: 1,
+    pairs: [{ a: { id: 2, name: 'Budi Narottama' }, b: { id: 4, name: 'Dewi' }, reason: 'similar spelling' }],
+  });
 });
 
 test('possible duplicates come in parts, the ones on the same record first, and can be searched by either name', async () => {
   await db.query(`insert into artists (id, name) select 7000 + n, case n when 150 then '100% Zebra' else 'Orang ' || lpad(n::text, 3, '0') end from generate_series(1, 240) n;
     insert into possible_duplicates select 7000 + n, 7120 + n, case n when 120 then 'same name, on the same record' else 'same name' end from generate_series(1, 120) n`);
   try {
-    const one = (await get('/duplicates')).body, two = (await get('/duplicates?skip=100')).body;
-    assert.deepEqual([one.total, one.pairs.length, two.total, two.pairs.length, one.pairs[0].a.id], [121, 100, 121, 21, 7120]);
+    const one = (await get('/duplicates')).body,
+      two = (await get('/duplicates?skip=100')).body;
+    assert.deepEqual(
+      [one.total, one.pairs.length, two.total, two.pairs.length, one.pairs[0].a.id],
+      [121, 100, 121, 21, 7120],
+    );
     assert.equal(new Set([...one.pairs, ...two.pairs].map((p: any) => p.a.id)).size, 121);
     assert.deepEqual((await get('/duplicates?skip=500')).body, { total: 121, pairs: [] });
     // The second name, in other capitals. "%" is a plain character, not "anything".
-    for (const q of ['zEBRA', '100%25', '%20Zebra%20']) assert.deepEqual((await get(`/duplicates?q=${q}`)).body.pairs.map((p: any) => p.b.id), [7150], q);
+    for (const q of ['zEBRA', '100%25', '%20Zebra%20'])
+      assert.deepEqual(
+        (await get(`/duplicates?q=${q}`)).body.pairs.map((p: any) => p.b.id),
+        [7150],
+        q,
+      );
     assert.equal((await get('/duplicates?q=nobody')).body.total, 0);
     assert.equal((await get('/duplicates?skip=-1')).status, 400);
-  } finally { await db.query('delete from possible_duplicates where a_id > 7000; delete from artists where id > 7000'); }
+  } finally {
+    await db.query('delete from possible_duplicates where a_id > 7000; delete from artists where id > 7000');
+  }
 });
 
 test('band members link both ways, once per person', async () => {
-  assert.deepEqual((await get('/artists/1')).body.members, [{ id: 3, name: 'Citra' }, { id: null, name: 'Not Credited' }]);
+  assert.deepEqual((await get('/artists/1')).body.members, [
+    { id: 3, name: 'Citra' },
+    { id: null, name: 'Not Credited' },
+  ]);
   assert.deepEqual((await get('/artists/3')).body.memberOf, [{ id: 1, name: 'Ana' }]);
 });
 
 test('release details list credits and other versions', async () => {
   const { body } = await get('/releases/1');
-  assert.deepEqual(body.versions.map((v: any) => v.id), [6]);
+  assert.deepEqual(
+    body.versions.map((v: any) => v.id),
+    [6],
+  );
   assert.deepEqual(body.songs, [['A1', 'Pagi']]);
-  assert.deepEqual(body.credits.map((c: any) => [c.artistId, c.name, c.creditedAs]), [[1, 'Ana', 'Ana'], [2, 'Budi Narottama', 'Budi N.']]);
-  assert.deepEqual((await get('/releases/3')).body.credits.map((c: any) => c.artistId), [3, 4, null]);
+  assert.deepEqual(
+    body.credits.map((c: any) => [c.artistId, c.name, c.creditedAs]),
+    [
+      [1, 'Ana', 'Ana'],
+      [2, 'Budi Narottama', 'Budi N.'],
+    ],
+  );
+  assert.deepEqual(
+    (await get('/releases/3')).body.credits.map((c: any) => c.artistId),
+    [3, 4, null],
+  );
   assert.equal((await get('/releases/2')).body.credits[0].artistId, null);
 });
 
 test('a record says which two names on any of its versions may be one person', async () => {
   const same = async (id: number) => (await get(`/releases/${id}`)).body.sameAs;
   assert.deepEqual(await same(3), []);
-  await db.query(`insert into possible_duplicates values (1,2,'similar spelling'),(3,4,'similar spelling'); insert into discogs_aliases values (4,6,'Citra Lama')`);
+  await db.query(
+    `insert into possible_duplicates values (1,2,'similar spelling'),(3,4,'similar spelling'); insert into discogs_aliases values (4,6,'Citra Lama')`,
+  );
   try {
     assert.deepEqual(await same(6), [{ a: 1, b: 2, alias: false }]); // 6 is another version of 1
-    assert.deepEqual(await same(3), [{ a: 3, b: 4, alias: true }, { a: 3, b: 4, alias: false }]); // 6 was merged into 3
-  } finally { await db.query(`delete from possible_duplicates where (a_id, b_id) in ((1,2),(3,4)); delete from discogs_aliases where (artist_id, alias_id) = (4,6)`); }
+    assert.deepEqual(await same(3), [
+      { a: 3, b: 4, alias: true },
+      { a: 3, b: 4, alias: false },
+    ]); // 6 was merged into 3
+  } finally {
+    await db.query(
+      `delete from possible_duplicates where (a_id, b_id) in ((1,2),(3,4)); delete from discogs_aliases where (artist_id, alias_id) = (4,6)`,
+    );
+  }
 });
 
 test('route is the shortest path, through aliases, and marks unverified links', async () => {
   const { body } = await get('/route?from=2&to=4');
-  assert.deepEqual(body.steps.map((s: any) => s.name), ['Budi Narottama', 'Dua', 'Citra', 'Tiga', 'Dewi']);
-  assert.deepEqual(body.steps.map((s: any) => s.nextVerified), [true, false, true, true, null]);
-  assert.deepEqual((await get('/route?from=6&to=3')).body.steps.map((s: any) => s.id), [3]);
+  assert.deepEqual(
+    body.steps.map((s: any) => s.name),
+    ['Budi Narottama', 'Dua', 'Citra', 'Tiga', 'Dewi'],
+  );
+  assert.deepEqual(
+    body.steps.map((s: any) => s.nextVerified),
+    [true, false, true, true, null],
+  );
+  assert.deepEqual(
+    (await get('/route?from=6&to=3')).body.steps.map((s: any) => s.id),
+    [3],
+  );
   assert.deepEqual((await get('/route?from=1&to=5')).body.steps, []);
   assert.equal((await get('/route?from=1&to=2&skipCompilations=true')).body.steps.length, 3);
 });
 
 test('a route comes with its part of the map, or just the two ends', async () => {
-  const part = async (q: string) => { const { body } = await get(`/route?${q}`); return [body.from.name, body.to.name, body.map.artists.map((a: any) => a.id), body.map.albums.map((a: any) => a.id)]; };
+  const part = async (q: string) => {
+    const { body } = await get(`/route?${q}`);
+    return [
+      body.from.name,
+      body.to.name,
+      body.map.artists.map((a: any) => a.id),
+      body.map.albums.map((a: any) => a.id),
+    ];
+  };
   assert.deepEqual(await part('from=6&to=4'), ['Citra', 'Dewi', [3, 4], [3]]);
   assert.deepEqual(await part('from=1&to=5'), ['Ana', 'Eko', [1, 5], []]);
 });
@@ -140,7 +211,14 @@ test('route goes through band members, also when compilations are skipped', asyn
   const names = async (q: string) => (await get(`/route?${q}`)).body.steps.map((s: any) => s.name);
   assert.deepEqual(await names('from=1&to=4'), ['Ana', 'Citra', 'Tiga', 'Dewi']);
   assert.deepEqual(await names('from=6&to=1'), ['Citra', 'Ana']);
-  assert.deepEqual(await names('from=2&to=4&skipCompilations=true'), ['Budi Narottama', 'Satu', 'Ana', 'Citra', 'Tiga', 'Dewi']);
+  assert.deepEqual(await names('from=2&to=4&skipCompilations=true'), [
+    'Budi Narottama',
+    'Satu',
+    'Ana',
+    'Citra',
+    'Tiga',
+    'Dewi',
+  ]);
 });
 
 const names = (list: any[]) => list.map((x) => x.name ?? x.title);
@@ -148,10 +226,38 @@ const names = (list: any[]) => list.map((x) => x.name ?? x.title);
 test('the whole map has one entry per album, merges aliases and leaves out hidden releases', async () => {
   const { albums, artists, links, members } = await readMap(db);
   assert.deepEqual(members, [{ bandId: 1, memberId: 3 }]); // once, though Citra has two profiles there
-  assert.deepEqual(albums.map((a: any) => [a.id, a.versions]), [[1, [1, 6]], [2, [2]], [3, [3]], [4, [4]]]);
-  assert.deepEqual(artists.map((a: any) => [a.id, a.type, a.links]), [[1, 'band', 2], [2, 'act', 2], [3, 'person', 3], [4, 'act', 1], [5, 'person', 1]]);
-  assert.deepEqual(links.map((l: any) => `${l.artistId}-${l.albumId}`), ['1-1', '2-1', '2-2', '3-2', '3-3', '4-3', '5-4']);
-  assert.deepEqual(links[1], { artistId: 2, albumId: 1, main: false, track: false, roles: ['Drums'], verified: true, edition: null });
+  assert.deepEqual(
+    albums.map((a: any) => [a.id, a.versions]),
+    [
+      [1, [1, 6]],
+      [2, [2]],
+      [3, [3]],
+      [4, [4]],
+    ],
+  );
+  assert.deepEqual(
+    artists.map((a: any) => [a.id, a.type, a.links]),
+    [
+      [1, 'band', 2],
+      [2, 'act', 2],
+      [3, 'person', 3],
+      [4, 'act', 1],
+      [5, 'person', 1],
+    ],
+  );
+  assert.deepEqual(
+    links.map((l: any) => `${l.artistId}-${l.albumId}`),
+    ['1-1', '2-1', '2-2', '3-2', '3-3', '4-3', '5-4'],
+  );
+  assert.deepEqual(links[1], {
+    artistId: 2,
+    albumId: 1,
+    main: false,
+    track: false,
+    roles: ['Drums'],
+    verified: true,
+    edition: null,
+  });
 });
 
 test('the site gets the whole map that the last load saved', async () => {
@@ -162,40 +268,78 @@ test('the site gets the whole map that the last load saved', async () => {
 });
 
 test('opened dots bring their neighbours, with the links between them', async () => {
-  const open = async (keys: string) => { const { body } = await get(`/map?open=${keys}`); return [body.artists.map((a: any) => a.id), body.albums.map((a: any) => a.id), body.links.length, body.members.length]; };
+  const open = async (keys: string) => {
+    const { body } = await get(`/map?open=${keys}`);
+    return [
+      body.artists.map((a: any) => a.id),
+      body.albums.map((a: any) => a.id),
+      body.links.length,
+      body.members.length,
+    ];
+  };
   assert.deepEqual(await open('a1'), [[1, 3], [1], 1, 1]); // Ana, her band member and her record
   assert.deepEqual(await open('a6'), await open('a3')); // a merged profile
   assert.deepEqual(await open('r6'), [[1, 2], [1], 2, 0]); // another version of 1
   assert.deepEqual(await open('a1,r2'), [[1, 2, 3], [1, 2], 4, 1]);
   const { body } = await get('/map?only=a1,r1'); // a story: only what it names
-  assert.deepEqual([body.artists.map((a: any) => a.id), body.albums.map((a: any) => a.id), body.links.length], [[1], [1], 1]);
+  assert.deepEqual(
+    [body.artists.map((a: any) => a.id), body.albums.map((a: any) => a.id), body.links.length],
+    [[1], [1], 1],
+  );
   assert.equal((await get('/map?open=a1')).body.artists[1].links, 3); // counts links outside this part too
   assert.deepEqual(await open('r5'), [[], [], 0, 0]); // hidden
 });
 
 test('groups count each album once, with the genres, styles and labels of all its versions', async () => {
-  const group = async (q: string) => { const { body } = await get(`/group?${q}`); return [body.name, body.records, names(body.acts), names(body.listed)]; };
+  const group = async (q: string) => {
+    const { body } = await get(`/group?${q}`);
+    return [body.name, body.records, names(body.acts), names(body.listed)];
+  };
   assert.deepEqual(await group('kind=genre&name=Pop'), ['Pop', 1, ['Ana'], []]);
   assert.deepEqual((await get('/group?kind=genre&name=Rock')).body.styles, ['Punk']);
   assert.deepEqual(await group('kind=style&name=Punk'), ['Punk', 1, ['Ana'], []]);
   assert.deepEqual(await group('kind=label&id=3'), ['Rekaman', 1, ['Ana'], ['Satu']]);
   assert.deepEqual(await group('kind=era'), ['Year unknown', 4, ['Ana', 'Dewi'], ['Dua', 'Empat']]); // the last two have no main artist
-  assert.deepEqual((await get('/group?kind=label&id=1')).body.map.artists.map((a: any) => a.id), [1, 4]);
+  assert.deepEqual(
+    (await get('/group?kind=label&id=1')).body.map.artists.map((a: any) => a.id),
+    [1, 4],
+  );
   // Its acts are joined as on the whole map, and only to each other.
-  const { body: { acts, map } } = await get('/group?kind=era'), saved = (await get('/whole')).body;
-  const lines = saved.lines.map((l: number[]) => l.map((i) => saved.acts[i][0])).filter((l: number[]) => l.every((id) => acts.some((x: any) => x.id === id)));
+  const {
+      body: { acts, map },
+    } = await get('/group?kind=era'),
+    saved = (await get('/whole')).body;
+  const lines = saved.lines
+    .map((l: number[]) => l.map((i) => saved.acts[i][0]))
+    .filter((l: number[]) => l.every((id) => acts.some((x: any) => x.id === id)));
   assert.deepEqual(map.near, lines);
-  for (const q of ['kind=label&id=4', 'kind=label&id=99', 'kind=genre&name=Dangdut', 'kind=era&id=1970']) assert.equal((await get(`/group?${q}`)).status, 404, q);
+  for (const q of ['kind=label&id=4', 'kind=label&id=99', 'kind=genre&name=Dangdut', 'kind=era&id=1970'])
+    assert.equal((await get(`/group?${q}`)).status, 404, q);
 });
 
 test('the opening page: decades by earliest version, and acts with three dated records, in the decade most are from', async () => {
-  await db.query("update releases set year = 1990 where id = 1; update releases set year = 1989 where id = 6; update releases set year = 1995 where id in (2, 3); insert into credits (release_id, artist_id, credited_as, kind) values (2, 1, 'Ana', 'main'), (3, 1, 'Ana', 'main')");
+  await db.query(
+    "update releases set year = 1990 where id = 1; update releases set year = 1989 where id = 6; update releases set year = 1995 where id in (2, 3); insert into credits (release_id, artist_id, credited_as, kind) values (2, 1, 'Ana', 'main'), (3, 1, 'Ana', 'main')",
+  );
   try {
     const { body } = await get('/start');
-    assert.deepEqual([body.month, body.decades, body.genres], ['2026-12', [{ decade: 1980, records: 1 }, { decade: 1990, records: 2 }, { decade: null, records: 1 }], ['Pop', 'Rock']]);
+    assert.deepEqual(
+      [body.month, body.decades, body.genres],
+      [
+        '2026-12',
+        [
+          { decade: 1980, records: 1 },
+          { decade: 1990, records: 2 },
+          { decade: null, records: 1 },
+        ],
+        ['Pop', 'Rock'],
+      ],
+    );
     assert.deepEqual(body.starts, [{ id: 1, name: 'Ana', decade: 1990 }]);
     assert.equal((await get('/group?kind=era&id=1980')).body.name, '1980s');
-  } finally { await db.query("update releases set year = null; delete from credits where artist_id = 1 and release_id in (2, 3)"); }
+  } finally {
+    await db.query('update releases set year = null; delete from credits where artist_id = 1 and release_id in (2, 3)');
+  }
 });
 
 test('search puts the exact name first, then the ones with most records, and tells equal names apart', async () => {
@@ -206,11 +350,23 @@ test('search puts the exact name first, then the ones with most records, and tel
     insert into names select distinct c.artist_id, n.name from credits c join artists a on a.id = c.artist_id, lateral (values (a.display_name), (c.credited_as)) n(name) where c.release_id > 300`);
   try {
     const { results } = (await get('/search?q=nada')).body;
-    assert.deepEqual(results.filter((r: any) => r.id > 200).map((r: any) => [r.id, r.records, r.year, r.lastYear, r.spelling]), [[202, 2, 1970, 1985, null], [201, 1, 1990, 1990, null], [203, 3, 1970, 1990, null], [204, 1, 1990, 1990, 'Nada']]);
+    assert.deepEqual(
+      results.filter((r: any) => r.id > 200).map((r: any) => [r.id, r.records, r.year, r.lastYear, r.spelling]),
+      [
+        [202, 2, 1970, 1985, null],
+        [201, 1, 1990, 1990, null],
+        [203, 3, 1970, 1990, null],
+        [204, 1, 1990, 1990, 'Nada'],
+      ],
+    );
     const [record] = (await get('/search?q=lagu%20satu')).body.results;
     assert.deepEqual([record.id, record.records, record.year, record.by], [301, null, 1970, ['Nada']]);
     assert.deepEqual((await get('/search?q=na')).body.results.map((r: any) => r.id).sort(), [201, 202, 203, 204]); // two letters: only the start of a name
-  } finally { await db.query('delete from names where id > 200; delete from links where release_id > 300; delete from albums where release_id > 300; delete from credits where release_id > 300; delete from releases where id > 300; delete from artists where id > 200'); }
+  } finally {
+    await db.query(
+      'delete from names where id > 200; delete from links where release_id > 300; delete from albums where release_id > 300; delete from credits where release_id > 300; delete from releases where id > 300; delete from artists where id > 200',
+    );
+  }
 });
 
 test('search says what each result is, and can leave out everything but artists', async () => {
@@ -218,38 +374,98 @@ test('search says what each result is, and can leave out everything but artists'
   assert.deepEqual(await kinds('q=rekaman'), ['label Rekaman']);
   assert.deepEqual(await kinds('q=punk'), ['style Punk']);
   assert.deepEqual([await kinds('q=self-released'), await kinds('q=punk&artistsOnly=true')], [[], []]);
-  assert.deepEqual([(await kinds('q=ana'))[0], (await kinds('q=citra'))[0], (await kinds('q=dewi'))[0]], ['band Ana', 'person Citra', 'act Dewi']);
+  assert.deepEqual(
+    [(await kinds('q=ana'))[0], (await kinds('q=citra'))[0], (await kinds('q=dewi'))[0]],
+    ['band Ana', 'person Citra', 'act Dewi'],
+  );
 });
 
 test('a release has the tags of all its versions, and only real labels can be opened', async () => {
   const { body } = await get('/releases/1');
-  assert.deepEqual([body.genres, body.styles, body.labels.map((l: any) => [l.id, l.name])], [['Pop', 'Rock'], ['Punk'], [[1, 'Label'], [3, 'Rekaman'], [null, 'Not On Label (Ana Self-released)']]]);
+  assert.deepEqual(
+    [body.genres, body.styles, body.labels.map((l: any) => [l.id, l.name])],
+    [
+      ['Pop', 'Rock'],
+      ['Punk'],
+      [
+        [1, 'Label'],
+        [3, 'Rekaman'],
+        [null, 'Not On Label (Ana Self-released)'],
+      ],
+    ],
+  );
 });
 
 test('unknown parameters, zero characters and mismatched groups never reach the database', async () => {
-  const { query } = db; let asked = 0;
-  db.query = ((...args: any[]) => { asked++; return (query as any).apply(db, args); }) as any;
+  const { query } = db;
+  let asked = 0;
+  db.query = ((...args: any[]) => {
+    asked++;
+    return (query as any).apply(db, args);
+  }) as any;
   try {
-    for (const u of ['/start?x=1', '/whole?x=1', '/artists/1?x=1', '/search?q=ana&x=1', '/start?constructor=1', '/search?q=%00', '/duplicates?q=%00', '/group?kind=genre&name=%00']) assert.equal((await get(u)).status, 400, u);
-    for (const u of ['/group?kind=era&name=abc', '/group?kind=era&name=x&id=1970', '/group?kind=label&name=x&id=1', '/group?kind=genre&name=Rock&id=7']) assert.equal((await get(u)).status, 404, u);
+    for (const u of [
+      '/start?x=1',
+      '/whole?x=1',
+      '/artists/1?x=1',
+      '/search?q=ana&x=1',
+      '/start?constructor=1',
+      '/search?q=%00',
+      '/duplicates?q=%00',
+      '/group?kind=genre&name=%00',
+    ])
+      assert.equal((await get(u)).status, 400, u);
+    for (const u of [
+      '/group?kind=era&name=abc',
+      '/group?kind=era&name=x&id=1970',
+      '/group?kind=label&name=x&id=1',
+      '/group?kind=genre&name=Rock&id=7',
+    ])
+      assert.equal((await get(u)).status, 404, u);
     assert.equal(asked, 0);
     assert.equal((await get('/group?kind=era&name=unknown&id=0')).status, 200); // what the site sends
     assert.equal((await get('/group?kind=label&name=1&id=1')).status, 200);
-    asked = 0; await get('/whole'); await get('/whole');
+    asked = 0;
+    await get('/whole');
+    await get('/whole');
     assert.ok(asked <= 1);
-  } finally { db.query = query; }
+  } finally {
+    db.query = query;
+  }
 });
 
 test('an error inside the API is not shown to visitors', async () => {
-  const broken = buildApi({ query: async () => { throw new Error('password authentication failed for user "someone"'); } } as any);
+  const broken = buildApi({
+    query: async () => {
+      throw new Error('password authentication failed for user "someone"');
+    },
+  } as any);
   const res = await broken.inject('/start');
   assert.equal(res.statusCode, 500);
-  assert.deepEqual(res.json(), { statusCode: 500, error: 'Internal Server Error', message: 'The atlas is not responding' });
+  assert.deepEqual(res.json(), {
+    statusCode: 500,
+    error: 'Internal Server Error',
+    message: 'The atlas is not responding',
+  });
 });
 
 test('bad input is 400 and hidden or unknown IDs are 404', async () => {
-  for (const u of ['/search', '/search?q=%20', '/artists/abc', '/artists/99999999999', '/route?from=1', '/map', '/map?open=x1', '/map?only=x1', '/map?open=a1&only=a1', '/map?open=a1,a2,a3,a4,a5,a6', '/group?kind=mood']) assert.equal((await get(u)).status, 400, u);
-  for (const u of ['/artists/999', '/artists/7', '/artists/8', '/artists/9', '/releases/5', '/route?from=1&to=7']) assert.equal((await get(u)).status, 404, u);
+  for (const u of [
+    '/search',
+    '/search?q=%20',
+    '/artists/abc',
+    '/artists/99999999999',
+    '/route?from=1',
+    '/map',
+    '/map?open=x1',
+    '/map?only=x1',
+    '/map?open=a1&only=a1',
+    '/map?open=a1,a2,a3,a4,a5,a6',
+    '/group?kind=mood',
+  ])
+    assert.equal((await get(u)).status, 400, u);
+  for (const u of ['/artists/999', '/artists/7', '/artists/8', '/artists/9', '/releases/5', '/route?from=1&to=7'])
+    assert.equal((await get(u)).status, 404, u);
 });
 
 test('the Vercel entry point answers under /api and only lets good answers be cached', async () => {
@@ -257,7 +473,8 @@ test('the Vercel entry point answers under /api and only lets good answers be ca
   const { default: handler } = await import('../api/index.ts');
   const server = createServer(handler);
   await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
-  const call = (path: string) => fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}${path}`, { headers: { connection: 'close' } });
+  const call = (path: string) =>
+    fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}${path}`, { headers: { connection: 'close' } });
   const [found, missing] = [await call('/api/search?q=bud'), await call('/api/releases/5')];
   assert.equal(((await found.json()) as any).results[0].name, 'Budi Narottama');
   assert.match(found.headers.get('cache-control')!, /s-maxage=3600/);
@@ -272,8 +489,13 @@ test('a possible duplicate needs more than a shared name', async () => {
     insert into releases (id, title, formats) values (20,'Bersama','{CD}'),(22,'Sendiri','{CD}');
     insert into links values (20,20,true),(21,20,true),(22,22,true);
     insert into albums values (20,20,false),(22,22,false)`);
-  await db.query(`begin; create temp table not_duplicates (a int, b int) on commit drop; delete from possible_duplicates; ${await readFile(new URL('../db/duplicates.sql', import.meta.url), 'utf8')}; commit`);
-  assert.deepEqual((await get('/duplicates')).body.pairs.map((p: any) => [p.a.id, p.b.id, p.reason]), [[20, 21, 'same name, on the same record']]);
+  await db.query(
+    `begin; create temp table not_duplicates (a int, b int) on commit drop; delete from possible_duplicates; ${await readFile(new URL('../db/duplicates.sql', import.meta.url), 'utf8')}; commit`,
+  );
+  assert.deepEqual(
+    (await get('/duplicates')).body.pairs.map((p: any) => [p.a.id, p.b.id, p.reason]),
+    [[20, 21, 'same name, on the same record']],
+  );
 });
 
 test('the opening page prefers acts on compilations over acts with more records', async () => {
@@ -285,12 +507,32 @@ test('the opening page prefers acts on compilations over acts with more records'
     insert into credits (release_id, artist_id, credited_as, kind) select 2000 + n, case when n <= 3 then 41 when n <= 7 then 42 else 43 end, '', 'main' from generate_series(1, 12) n;
     insert into credits (release_id, artist_id, credited_as, kind) values (2013, 41, '', 'track'), (2014, 41, '', 'track'), (2013, 42, '', 'track');
     insert into links select distinct artist_id, release_id, true from credits where release_id > 2000`);
-  assert.deepEqual((await get('/start')).body.starts.map((a: any) => a.name), ['Dua Kompilasi', 'Satu Kompilasi']);
+  assert.deepEqual(
+    (await get('/start')).body.starts.map((a: any) => a.name),
+    ['Dua Kompilasi', 'Satu Kompilasi'],
+  );
 });
 
 test('knows when two lists of songs share one', () => {
-  for (const [a, b] of [['A1', 'A1'], ['A1, B2 to B4', 'B3'], ['A3 to B2', 'B1'], ['B1-B5', 'B4'], ['1-3', '1-3'], ['1 to 12', '9'], ['5, 6 & 7', '7']]) assert.ok(shareSong(a!, b!) && shareSong(b!, a!), `${a} and ${b}`);
-  for (const [a, b] of [['A1', 'B1'], ['A1', 'A10'], ['1 to 4', '10'], ['1-3', '2-3'], ['4-6', '4-1, 4-7'], ['Lagu Satu', 'Lagu Dua']]) assert.ok(!shareSong(a!, b!), `${a} and ${b}`);
+  for (const [a, b] of [
+    ['A1', 'A1'],
+    ['A1, B2 to B4', 'B3'],
+    ['A3 to B2', 'B1'],
+    ['B1-B5', 'B4'],
+    ['1-3', '1-3'],
+    ['1 to 12', '9'],
+    ['5, 6 & 7', '7'],
+  ])
+    assert.ok(shareSong(a!, b!) && shareSong(b!, a!), `${a} and ${b}`);
+  for (const [a, b] of [
+    ['A1', 'B1'],
+    ['A1', 'A10'],
+    ['1 to 4', '10'],
+    ['1-3', '2-3'],
+    ['4-6', '4-1, 4-7'],
+    ['Lagu Satu', 'Lagu Dua'],
+  ])
+    assert.ok(!shareSong(a!, b!), `${a} and ${b}`);
 });
 
 test('without compilations, people on different songs of a record only connect through its main artist, not its designer', async () => {
@@ -301,18 +543,29 @@ test('without compilations, people on different songs of a record only connect t
     insert into albums select id, id, false from releases where id in (3101, 3102);
     insert into credits (release_id, artist_id, credited_as, kind, tracks) values (3101,61,'','track','A1'),(3101,61,'','track','A2'),(3101,62,'','track','A2'),(3101,63,'','track','B1'),(3101,64,'','main',null),(3101,65,'','credit',null),(3101,66,'','credit','B1 to B3');
     insert into links select distinct artist_id, release_id, true from credits where release_id = 3101`);
-  const route = async (from: number, to: number, skip = true) => (await get(`/route?from=${from}&to=${to}&skipCompilations=${skip}`)).body.steps.map((s: any) => s.id);
+  const route = async (from: number, to: number, skip = true) =>
+    (await get(`/route?from=${from}&to=${to}&skipCompilations=${skip}`)).body.steps.map((s: any) => s.id);
   assert.deepEqual(await route(61, 63), [61, 3101, 64, 3101, 63]); // both sang with the orchestra
   assert.deepEqual(await route(61, 66), [61, 3101, 64, 3101, 66]); // a writer is only on their songs too
-  assert.deepEqual(await route(63, 66), [63, 3101, 66]);           // B1 is one of them
+  assert.deepEqual(await route(63, 66), [63, 3101, 66]); // B1 is one of them
   assert.deepEqual(await route(61, 63, false), [61, 3101, 63]);
   assert.deepEqual(await route(61, 62), [61, 3101, 62]); // the same song
-  assert.deepEqual([await route(61, 64), await route(65, 63)], [[61, 3101, 64], [65, 3101, 63]]); // the whole record
+  assert.deepEqual(
+    [await route(61, 64), await route(65, 63)],
+    [
+      [61, 3101, 64],
+      [65, 3101, 63],
+    ],
+  ); // the whole record
   // Without a main artist, nobody links them: not the designer, and not by going out to the designer's band and back.
-  await db.query("update credits set kind = 'credit' where release_id = 3101 and kind = 'main'; insert into members values (64, 65, 'Cover Artist')");
+  await db.query(
+    "update credits set kind = 'credit' where release_id = 3101 and kind = 'main'; insert into members values (64, 65, 'Cover Artist')",
+  );
   assert.deepEqual(await route(61, 63), []);
   // Another record of the orchestra and the third singer makes it a real link.
-  await db.query(`insert into credits (release_id, artist_id, credited_as, kind) values (3102,64,'','main'),(3102,63,'','credit'); insert into links values (64, 3102, true), (63, 3102, true)`);
+  await db.query(
+    `insert into credits (release_id, artist_id, credited_as, kind) values (3102,64,'','main'),(3102,63,'','credit'); insert into links values (64, 3102, true), (63, 3102, true)`,
+  );
   assert.deepEqual(await route(61, 63), [61, 3101, 64, 3102, 63]);
   assert.deepEqual(await route(63, 61), [63, 3102, 64, 3101, 61]);
 });
@@ -329,13 +582,24 @@ test('a credit that only a reissue has shows its year, and routes avoid it when 
   const route = async () => (await get('/route?from=51&to=53')).body;
   const editions = (map: any) => map.links.map((l: any) => [l.artistId, l.albumId, l.edition]);
   const only = await route(); // the reissue is the only way
-  assert.deepEqual(only.steps.map((s: any) => s.id), [51, 3002, 52, 3003, 53]);
-  assert.deepEqual(editions(only.map), [[51, 3001, null], [52, 3001, 2024], [52, 3003, null], [53, 3003, null]]);
+  assert.deepEqual(
+    only.steps.map((s: any) => s.id),
+    [51, 3002, 52, 3003, 53],
+  );
+  assert.deepEqual(editions(only.map), [
+    [51, 3001, null],
+    [52, 3001, 2024],
+    [52, 3003, null],
+    [53, 3003, null],
+  ]);
   await db.query(`
     insert into credits (release_id, artist_id, credited_as, kind) values (3004,51,'','main'),(3004,54,'','credit'),(3005,54,'','credit'),(3005,53,'','main');
     insert into links select artist_id, release_id, true from credits where release_id in (3004, 3005)`);
-  assert.deepEqual((await route()).steps.map((s: any) => s.id), [51, 3004, 54, 3005, 53]);
-  await db.query("update releases set year = null where id = 3002"); // without a year, nobody knows if it is later
+  assert.deepEqual(
+    (await route()).steps.map((s: any) => s.id),
+    [51, 3004, 54, 3005, 53],
+  );
+  await db.query('update releases set year = null where id = 3002'); // without a year, nobody knows if it is later
   assert.deepEqual(editions((await get('/map?only=a52,r3001')).body), [[52, 3001, null]]);
 });
 

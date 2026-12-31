@@ -12,7 +12,12 @@ watch(canvas, (el) => {
   map?.stop();
   map = el && whole.value ? createWhole(el, whole.value, (id) => open(`#/map/${id}`), chosen.value?.[0]) : undefined;
 });
-const MOVES = [['Move up', '↑', 0, -1], ['Move left', '←', -1, 0], ['Move down', '↓', 0, 1], ['Move right', '→', 1, 0]] as const;
+const MOVES = [
+  ['Move up', '↑', 0, -1],
+  ['Move left', '←', -1, 0],
+  ['Move down', '↓', 0, 1],
+  ['Move right', '→', 1, 0],
+] as const;
 /** The arrow keys work after a click on the map, and on its buttons. */
 function key(e: KeyboardEvent) {
   const move = MOVES.find((m) => `Arrow${m[0].slice(5)}`.toLowerCase() === e.key.toLowerCase());
@@ -25,11 +30,24 @@ function key(e: KeyboardEvent) {
 <template>
   <div v-if="!full" class="map" @keydown="key">
     <template v-if="whole">
-      <canvas ref="canvas" role="img" tabindex="-1" aria-label="Map of every act. Find an act by name to read where it is and who it is linked to."></canvas>
+      <canvas
+        ref="canvas"
+        role="img"
+        tabindex="-1"
+        aria-label="Map of every act. Find an act by name to read where it is and who it is linked to."
+      ></canvas>
       <div class="tools" role="group" aria-label="Move and zoom the map">
         <button aria-label="Zoom out" @click="map?.zoom(1 / 1.8)">−</button>
         <button aria-label="Zoom in" @click="map?.zoom(1.8)">+</button>
-        <button v-for="[name, sign, x, y] in MOVES" :key="name" :aria-label="name" :class="name.slice(5)" @click="map?.move(x, y)">{{ sign }}</button>
+        <button
+          v-for="[name, sign, x, y] in MOVES"
+          :key="name"
+          :aria-label="name"
+          :class="name.slice(5)"
+          @click="map?.move(x, y)"
+        >
+          {{ sign }}
+        </button>
       </div>
     </template>
   </div>
@@ -60,7 +78,7 @@ function key(e: KeyboardEvent) {
   right: 12px;
   bottom: 12px;
   display: grid;
-  grid-template: "out up in" 44px "left down right" 44px / 44px 44px 44px;
+  grid-template: 'out up in' 44px 'left down right' 44px / 44px 44px 44px;
   gap: 4px;
 }
 
@@ -107,7 +125,7 @@ function key(e: KeyboardEvent) {
     right: 0;
     bottom: 10px;
     justify-content: center;
-    grid-template: "out in left up down right" 44px / 44px 44px 44px 44px 44px 44px;
+    grid-template: 'out in left up down right' 44px / 44px 44px 44px 44px 44px 44px;
   }
 }
 

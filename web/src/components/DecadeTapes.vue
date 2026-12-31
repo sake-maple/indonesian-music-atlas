@@ -6,15 +6,31 @@ import { start } from '../state/atlas.ts';
 
 /** The fuller the left reel, the more records. The size of its tape, not its width, follows the count. */
 const tapes = computed(() => {
-  const decades = start.value?.decades ?? [], most = Math.max(...decades.map((d) => d.records));
-  return decades.map(({ decade, records }) => ({ decade, records, name: decade ? `${decade}s` : 'No year', full: records / most }));
+  const decades = start.value?.decades ?? [],
+    most = Math.max(...decades.map((d) => d.records));
+  return decades.map(({ decade, records }) => ({
+    decade,
+    records,
+    name: decade ? `${decade}s` : 'No year',
+    full: records / most,
+  }));
 });
 </script>
 
 <template>
   <nav class="shelf" aria-label="Records by decade">
-    <a v-for="t in tapes" :key="t.name" :href="`#/era/${t.decade ?? 'unknown'}`" :aria-current="at.page === 'era' && (at.id || null) === t.decade ? 'page' : undefined" :aria-label="`${t.decade ? t.name : 'Year unknown'}, ${count(t.records, 'record')}`" :style="{ '--full': Math.sqrt(t.full), '--rest': Math.sqrt(1 - t.full) }">
-      <span><b>{{ t.name }}</b>{{ t.records.toLocaleString('en') }}</span>
+    <a
+      v-for="t in tapes"
+      :key="t.name"
+      :href="`#/era/${t.decade ?? 'unknown'}`"
+      :aria-current="at.page === 'era' && (at.id || null) === t.decade ? 'page' : undefined"
+      :aria-label="`${t.decade ? t.name : 'Year unknown'}, ${count(t.records, 'record')}`"
+      :style="{ '--full': Math.sqrt(t.full), '--rest': Math.sqrt(1 - t.full) }"
+    >
+      <span
+        ><b>{{ t.name }}</b
+        >{{ t.records.toLocaleString('en') }}</span
+      >
       <i></i><i></i>
     </a>
   </nav>

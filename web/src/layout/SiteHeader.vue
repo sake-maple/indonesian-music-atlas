@@ -13,10 +13,19 @@ const hitLink = (h: Hit) => (h.type === 'genre' || h.type === 'style' ? tagLink(
       <a class="by" href="#/about">Made by 「ＲＩＣＫ」</a>
     </div>
     <div class="find" role="search">
-      <SearchBox :to="hitLink" none="Nothing by that name in the atlas." aria-label="Find a band, record, person, label or style" placeholder="Find a band, record or person" />
+      <SearchBox
+        :to="hitLink"
+        none="Nothing by that name in the atlas."
+        aria-label="Find a band, record, person, label or style"
+        placeholder="Find a band, record or person"
+      />
     </div>
     <nav class="nav" aria-label="Main">
-      <a href="#/explore" :aria-current="connecting || telling || ['map', 'about'].includes(at.page) ? undefined : 'page'"><span>Explore</span></a>
+      <a
+        href="#/explore"
+        :aria-current="connecting || telling || ['map', 'about'].includes(at.page) ? undefined : 'page'"
+        ><span>Explore</span></a
+      >
       <a :href="connectLink" :aria-current="connecting ? 'page' : undefined"><span>Connect</span></a>
       <a href="#/stories" :aria-current="telling ? 'page' : undefined"><span>Stories</span></a>
       <a href="#/map" :aria-current="at.page === 'map' ? 'page' : undefined"><span>Whole map</span></a>
@@ -71,7 +80,7 @@ h1 {
 }
 
 .nav a::before {
-  content: "";
+  content: '';
   position: absolute;
   z-index: -1;
   inset: 0;

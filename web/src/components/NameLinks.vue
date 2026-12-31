@@ -4,5 +4,9 @@ defineProps<{ list: { id?: number | null; artistId?: number | null; name?: strin
 </script>
 
 <template>
-  <template v-for="(n, i) in list" :key="i">{{ i ? ', ' : '' }}<a v-if="n.artistId ?? n.id" class="name" :href="`#/artist/${n.artistId ?? n.id}`">{{ n.name }}</a><template v-else>{{ n.name }}</template></template>
+  <template v-for="(n, i) in list" :key="i"
+    >{{ i ? ', ' : ''
+    }}<a v-if="n.artistId ?? n.id" class="name" :href="`#/artist/${n.artistId ?? n.id}`">{{ n.name }}</a
+    ><template v-else>{{ n.name }}</template></template
+  >
 </template>

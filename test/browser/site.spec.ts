@@ -2,7 +2,8 @@
 import { expect, test } from '@playwright/test';
 import { keys, stories } from '../../web/src/lib/stories.ts';
 
-const SORE = 3609750, SARI = 1175876; // Sari: White Shoes And The Couples Company
+const SORE = 3609750,
+  SARI = 1175876; // Sari: White Shoes And The Couples Company
 const errors: string[] = [];
 test.beforeEach(({ page }) => {
   errors.length = 0;
@@ -42,7 +43,10 @@ test('Back returns to the same place, with the filter still on', async ({ page }
 
 test('Connect finds a route between two acts', async ({ page }) => {
   await page.goto('/#/route');
-  for (const [label, name] of [['From', 'Sore'], ['To', 'White Shoes And The Couples Company']] as const) {
+  for (const [label, name] of [
+    ['From', 'Sore'],
+    ['To', 'White Shoes And The Couples Company'],
+  ] as const) {
     await page.getByLabel(label, { exact: true }).fill(name);
     await page.getByRole('option', { name }).first().click();
     await expect(page.getByLabel(label, { exact: true })).toHaveValue(name); // both boxes are cleared until the address has changed
@@ -59,7 +63,11 @@ for (const story of stories) {
     await page.goto(`/#/story/${story.slug}`);
     await expect(page.getByRole('heading', { level: 2, name: story.title })).toBeVisible();
     const missing = 'Not in test/data? Run: node test/browser/story-data.ts';
-    for (const key of keys(story)) await expect(page.locator(`.tale .cover a[href="#/${key[0] === 'r' ? 'release' : 'artist'}/${key.slice(1)}"]`).first(), `${key}. ${missing}`).toBeVisible();
+    for (const key of keys(story))
+      await expect(
+        page.locator(`.tale .cover a[href="#/${key[0] === 'r' ? 'release' : 'artist'}/${key.slice(1)}"]`).first(),
+        `${key}. ${missing}`,
+      ).toBeVisible();
     await expect(page.locator('.chart thead th')).toHaveCount(keys(story).filter((k) => k[0] === 'r').length);
     for (const row of await page.locator('.chart tbody tr').all()) await expect(row.locator('td i')).not.toHaveCount(0);
   });
@@ -77,7 +85,20 @@ test('a page that fails to load says so, and Try again loads it', async ({ page 
 });
 
 test('no page scrolls sideways on a phone', async ({ page }) => {
-  const pages = ['', `#/artist/${SORE}`, '#/release/17374660', `#/route/${SORE}/${SARI}`, '#/era/1970', '#/genre/Jazz', '#/stories', `#/story/${stories[0]!.slug}`, '#/about', '#/duplicates', '#/map', `#/map/${SORE}`];
+  const pages = [
+    '',
+    `#/artist/${SORE}`,
+    '#/release/17374660',
+    `#/route/${SORE}/${SARI}`,
+    '#/era/1970',
+    '#/genre/Jazz',
+    '#/stories',
+    `#/story/${stories[0]!.slug}`,
+    '#/about',
+    '#/duplicates',
+    '#/map',
+    `#/map/${SORE}`,
+  ];
   for (const width of [390, 320]) {
     await page.setViewportSize({ width, height: 844 });
     for (const path of pages) {
@@ -85,7 +106,10 @@ test('no page scrolls sideways on a phone', async ({ page }) => {
       await page.goto(`/${path}`);
       await expect(page.locator('main h2').first()).toBeVisible();
       await expect(page.locator('main'), path).toHaveAttribute('aria-busy', 'false');
-      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${path || 'opening page'} at ${width} px`).toBeLessThanOrEqual(0);
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
+        `${path || 'opening page'} at ${width} px`,
+      ).toBeLessThanOrEqual(0);
     }
   }
 });

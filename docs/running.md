@@ -130,7 +130,7 @@ After that it runs by itself. A push to `main` updates the site. After each impo
 `main` is the live site, so changes go through a short-lived branch:
 
 1. Update `main`, then branch from it. Name the branch after the change, such as `add-stories-tab`.
-2. Commit and push the branch, then open a pull request on GitHub.
+2. Run `npm run format`, which tidies the code. Then commit and push the branch, and open a pull request on GitHub.
 3. Wait for [`test.yml`](../.github/workflows/test.yml) to pass, and look at Vercel's preview link. Previews read the live database, so changes in `db/` don't show there.
 4. Choose **Squash and merge**, then delete the branch. Merging puts it online.
 

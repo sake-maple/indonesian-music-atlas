@@ -12,17 +12,33 @@ const lines = computed(() => chart(props.graph));
 
 <template>
   <table class="chart">
-    <caption class="unseen">Who is credited on which record</caption>
+    <caption class="unseen">
+      Who is credited on which record
+    </caption>
     <thead>
       <tr>
-        <td><span>One tape, one person.<br>A dot is a credit.</span></td>
-        <th v-for="r in lines.records" :key="r.key" scope="col"><a :href="link(r)"><b>{{ r.year ?? '?' }}</b><span>{{ r.name }}</span></a></th>
+        <td>
+          <span>One tape, one person.<br />A dot is a credit.</span>
+        </td>
+        <th v-for="r in lines.records" :key="r.key" scope="col">
+          <a :href="link(r)"
+            ><b>{{ r.year ?? '?' }}</b
+            ><span>{{ r.name }}</span></a
+          >
+        </th>
       </tr>
     </thead>
     <tbody>
       <tr v-for="({ person, cells }, j) in lines.rows" :key="person.key" :style="{ '--j': j }">
-        <th scope="row"><a :href="link(person)">{{ person.name }}</a></th>
-        <td v-for="(c, i) in cells" :key="c.record.key" :class="{ left: c.left, right: c.right, gap: !c.credit }" :style="{ '--i': i }">
+        <th scope="row">
+          <a :href="link(person)">{{ person.name }}</a>
+        </th>
+        <td
+          v-for="(c, i) in cells"
+          :key="c.record.key"
+          :class="{ left: c.left, right: c.right, gap: !c.credit }"
+          :style="{ '--i': i }"
+        >
           <template v-if="c.credit?.link">
             <i></i>
             <span class="role">{{ linkRoles(c.credit.link, 2) }}</span>
@@ -38,16 +54,26 @@ const lines = computed(() => chart(props.graph));
     <dl class="bands">
       <div v-for="{ person, cells } in lines.rows" :key="person.key">
         <dt>{{ person.name }}</dt>
-        <dd><p v-for="c in cells.filter((c) => c.credit?.link)" :key="c.record.key"><b>{{ c.record.name }}, {{ c.record.year ?? 'no year' }}</b><br>{{ linkRoles(c.credit!.link!) }}<template v-if="c.credit!.link!.edition">, from the {{ c.credit!.link!.edition }} edition</template></p></dd>
+        <dd>
+          <p v-for="c in cells.filter((c) => c.credit?.link)" :key="c.record.key">
+            <b>{{ c.record.name }}, {{ c.record.year ?? 'no year' }}</b
+            ><br />{{ linkRoles(c.credit!.link!)
+            }}<template v-if="c.credit!.link!.edition">, from the {{ c.credit!.link!.edition }} edition</template>
+          </p>
+        </dd>
       </div>
     </dl>
   </details>
-  <p v-if="graph.edges.some((e) => e.link?.edition)" class="under">An orange year is the first edition on Discogs that credits them.</p>
+  <p v-if="graph.edges.some((e) => e.link?.edition)" class="under">
+    An orange year is the first edition on Discogs that credits them.
+  </p>
   <template v-if="lines.bands.length">
     <h3>Who was in which band</h3>
     <dl class="bands">
       <div v-for="{ band, members } in lines.bands" :key="band.key">
-        <dt><a :href="link(band)">{{ band.name }}</a></dt>
+        <dt>
+          <a :href="link(band)">{{ band.name }}</a>
+        </dt>
         <dd><NameLinks :list="members" /></dd>
       </div>
     </dl>
@@ -148,7 +174,7 @@ const lines = computed(() => chart(props.graph));
 
 .chart td.left::before,
 .chart td.right::after {
-  content: "";
+  content: '';
   position: absolute;
   top: 14px;
   height: 6px;

@@ -11,17 +11,39 @@ import CreditMarks from './CreditMarks.vue';
 const props = defineProps<{ stops: Step[]; hops: Hop[]; turning?: boolean }>();
 const between = computed(() => props.stops.length - 2);
 const wide = computed(() => ({
-  '--n': Math.max(1, between.value), '--legs': props.stops.length - 1,
-  '--columns': between.value > 2 ? `var(--d) repeat(${between.value},minmax(0,1fr)) var(--d)` : `repeat(${props.stops.length},1fr)`,
+  '--n': Math.max(1, between.value),
+  '--legs': props.stops.length - 1,
+  '--columns':
+    between.value > 2
+      ? `var(--d) repeat(${between.value},minmax(0,1fr)) var(--d)`
+      : `repeat(${props.stops.length},1fr)`,
 }));
 </script>
 
 <template>
   <ol class="route" :class="{ short: between <= 6, many: between > 4, turning, empty: !hops.length }" :style="wide">
-    <li v-for="(s, i) in stops" :key="i" :class="{ reel: !i || i === stops.length - 1, last: i === stops.length - 1, long: s.name.length > 18, record: s.type === 'release', member: hops[i] && !hops[i]!.edge.link, after: hops[i - 1] && !hops[i - 1]!.edge.link }" :style="{ '--i': i }">
+    <li
+      v-for="(s, i) in stops"
+      :key="i"
+      :class="{
+        reel: !i || i === stops.length - 1,
+        last: i === stops.length - 1,
+        long: s.name.length > 18,
+        record: s.type === 'release',
+        member: hops[i] && !hops[i]!.edge.link,
+        after: hops[i - 1] && !hops[i - 1]!.edge.link,
+      }"
+      :style="{ '--i': i }"
+    >
       <a v-if="s.id" class="stop" :href="link(s)">{{ s.name }}</a><span v-else class="stop">?</span>
-      <i class="mark">{{ s.type === 'release' ? s.year ?? '?' : '' }}</i>
-      <span v-if="hops[i]" class="how"><span>{{ hop(hops[i]!.edge.link, hops[i]!.forward) }}<CreditMarks :unverified="hops[i]!.edge.link?.verified === false" :edition="hops[i]!.edge.link?.edition" /></span></span>
+      <i class="mark">{{ s.type === 'release' ? (s.year ?? '?') : '' }}</i>
+      <span v-if="hops[i]" class="how"
+        ><span
+          >{{ hop(hops[i]!.edge.link, hops[i]!.forward)
+          }}<CreditMarks
+            :unverified="hops[i]!.edge.link?.verified === false"
+            :edition="hops[i]!.edge.link?.edition" /></span
+      ></span>
     </li>
   </ol>
 </template>
@@ -101,7 +123,7 @@ const wide = computed(() => ({
 
 /* The tape to the next stop. */
 .route li:not(:last-child)::before {
-  content: "";
+  content: '';
   position: absolute;
   left: 32px;
   top: 14px;
@@ -134,12 +156,11 @@ const wide = computed(() => ({
   height: 72px;
   border: 0;
   animation: none;
-  background:
-    radial-gradient(#fff 45%, #0000 46%), repeating-radial-gradient(#ffb3cf 0 7%, #a8618f 7.5% 8.5%);
+  background: radial-gradient(#fff 45%, #0000 46%), repeating-radial-gradient(#ffb3cf 0 7%, #a8618f 7.5% 8.5%);
 }
 
 .route .reel .mark::before {
-  content: "";
+  content: '';
   position: absolute;
   inset: 19%;
   border-radius: 50%;
@@ -246,8 +267,7 @@ const wide = computed(() => ({
     width: var(--d);
     height: var(--d);
     animation: unwind 1.3s ease-out;
-    background:
-      radial-gradient(#fff 51%, #0000 51.5%), repeating-radial-gradient(#ffb3cf 0 5.4%, #a8618f 5.7% 6.1%);
+    background: radial-gradient(#fff 51%, #0000 51.5%), repeating-radial-gradient(#ffb3cf 0 5.4%, #a8618f 5.7% 6.1%);
   }
 
   .short .reel.last .mark {
@@ -266,7 +286,7 @@ const wide = computed(() => ({
 
   .route.short li:not(.reel)::before,
   .short:not(.empty) li:not(.reel)::after {
-    content: "";
+    content: '';
     position: absolute;
     top: calc(var(--y) - 4px);
     bottom: auto;
@@ -296,7 +316,7 @@ const wide = computed(() => ({
 
   /* Down from the first reel and round the corner, and back up to the last one. */
   .route.short:not(.empty) .reel::before {
-    content: "";
+    content: '';
     position: absolute;
     display: block;
     top: calc(var(--d) - 2px);

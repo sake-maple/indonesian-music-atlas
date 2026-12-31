@@ -3,24 +3,58 @@
 //   #/era/<decade or unknown>   #/genre/<name>   #/style/<name>   #/label/<id>   #/duplicates   #/about   #/stories   #/story/<slug>
 import { computed, ref } from 'vue';
 
-export const PAGES = ['', 'explore', 'route', 'artist', 'release', 'map', 'era', 'genre', 'style', 'label', 'duplicates', 'about', 'stories', 'story'];
+export const PAGES = [
+  '',
+  'explore',
+  'route',
+  'artist',
+  'release',
+  'map',
+  'era',
+  'genre',
+  'style',
+  'label',
+  'duplicates',
+  'about',
+  'stories',
+  'story',
+];
 const parse = () => {
   const [, page = '', a, b, all] = (location.hash || '#/explore').split('/');
   let name = a ?? '';
-  try { name = decodeURIComponent(name); } catch { /* a broken link: no group has this name */ }
+  try {
+    name = decodeURIComponent(name);
+  } catch {
+    /* a broken link: no group has this name */
+  }
   return { page, name, id: Number(a), to: Number(b), all: all === 'all' };
 };
 export const at = ref(parse());
-export const from = ref(0), to = ref(0), skip = ref(true); // the last route, kept while exploring
-const remember = () => { const { page, id, to: end, all } = at.value; if (page === 'route') { from.value = id || 0; to.value = end || 0; skip.value = !all; } };
+export const from = ref(0),
+  to = ref(0),
+  skip = ref(true); // the last route, kept while exploring
+const remember = () => {
+  const { page, id, to: end, all } = at.value;
+  if (page === 'route') {
+    from.value = id || 0;
+    to.value = end || 0;
+    skip.value = !all;
+  }
+};
 remember();
-addEventListener('hashchange', () => { at.value = parse(); remember(); });
+addEventListener('hashchange', () => {
+  at.value = parse();
+  remember();
+});
 
 export const connecting = computed(() => at.value.page === 'route');
 export const telling = computed(() => ['stories', 'story'].includes(at.value.page));
 
-export const open = (hash: string) => { location.hash = hash; };
-export const link = (n: { type: string; id: number }) => `#/${n.type === 'record' || n.type === 'release' ? 'release' : n.type === 'label' ? 'label' : 'artist'}/${n.id}`;
+export const open = (hash: string) => {
+  location.hash = hash;
+};
+export const link = (n: { type: string; id: number }) =>
+  `#/${n.type === 'record' || n.type === 'release' ? 'release' : n.type === 'label' ? 'label' : 'artist'}/${n.id}`;
 export const tagLink = (kind: 'genre' | 'style', name: string) => `#/${kind}/${encodeURIComponent(name)}`;
 export const routeLink = (a: number, b: number, skipping = skip.value) => `#/route/${a}/${b}${skipping ? '' : '/all'}`;
 /** The last route, or God Bless to White Shoes And The Couples Company. */

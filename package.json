@@ -22,6 +22,8 @@
     "web:build": "vite build web",
     "test": "node --test 'test/*.test.ts'",
     "test:browser": "playwright test -c test/browser",
+    "lint": "oxlint && prettier --check .",
+    "format": "oxlint --fix; prettier --write --log-level warn .",
     "typecheck": "node -e \"require('vue-tsc').run(require.resolve('typescript-for-vue/lib/tsc'))\"",
     "bench": "node test/bench.ts"
   },
@@ -43,6 +45,8 @@
     "d3-selection": "^3.0.1",
     "d3-transition": "^3.0.2",
     "d3-zoom": "^3.0.1",
+    "oxlint": "^1.100.0",
+    "prettier": "^3.10.3",
     "reka-ui": "^2.13.1",
     "typescript": "^7.1.2",
     "typescript-for-vue": "npm:typescript@^6.0.3",

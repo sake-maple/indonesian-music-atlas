@@ -4,12 +4,22 @@ import pg from 'pg';
 import { buildApi } from '../src/api.ts';
 
 // The time limit for queries is set on the database user, in db/reader.sql: Neon's pooler may refuse it here.
-const db = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 3, idleTimeoutMillis: 5000, connectionTimeoutMillis: 10_000, allowExitOnIdle: true });
+const db = new pg.Pool({
+  connectionString: process.env.DATABASE_URL,
+  max: 3,
+  idleTimeoutMillis: 5000,
+  connectionTimeoutMillis: 10_000,
+  allowExitOnIdle: true,
+});
 db.on('error', (err) => console.error('Idle database connection closed:', err.message)); // Neon does this when it sleeps
-const app = buildApi(db, { logger: { level: 'warn' }, rewriteUrl: (req) => req.url!.replace(/^\/api(?=\/|$)/, '') || '/' });
+const app = buildApi(db, {
+  logger: { level: 'warn' },
+  rewriteUrl: (req) => req.url!.replace(/^\/api(?=\/|$)/, '') || '/',
+});
 // The data changes monthly, so Vercel may answer from its own copy and refresh it in the background.
 app.addHook('onSend', async (_req, reply) => {
-  if (reply.statusCode === 200) reply.header('cache-control', 'public, max-age=0, s-maxage=3600, stale-while-revalidate=86400');
+  if (reply.statusCode === 200)
+    reply.header('cache-control', 'public, max-age=0, s-maxage=3600, stale-while-revalidate=86400');
 });
 await app.ready();
 

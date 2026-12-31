@@ -27,7 +27,10 @@ import { opener, openerGraph, start } from '../state/atlas.ts';
       <h2>Start with an act</h2>
       <p>For each decade, the acts on the most compilations.</p>
       <div class="list">
-        <a v-for="s in start!.starts" :key="s.id" :href="`#/artist/${s.id}`"><div>{{ s.name }}</div><span>{{ s.decade }}s</span></a>
+        <a v-for="s in start!.starts" :key="s.id" :href="`#/artist/${s.id}`"
+          ><div>{{ s.name }}</div>
+          <span>{{ s.decade }}s</span></a
+        >
       </div>
     </section>
   </div>

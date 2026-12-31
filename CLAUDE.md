@@ -12,6 +12,7 @@ A clickable prototype exists as a claude.ai artifact, with hand-collected credit
 - `npm run update` is the monthly update: import, check, and put online. Only the owner runs it
 - `npm test`, `npm run typecheck`, `npm run bench`
 - `npm run test:browser` tests the site in Chrome, on `test/data/`
+- `npm run lint` checks for mistakes (Oxlint, `.oxlintrc.json`) and code style (Prettier), `npm run format` fixes what it can. Pull requests fail without it. Not ESLint, because its TypeScript part doesn't work with TypeScript 7 yet
 - `npm run import -- 2027-01` updates `data/` from that month's dumps, `npm run db:report` shows what changed since last month's data
 - `npm run compare`
 - `npm run web` runs the site on port 5173. It needs the API running too

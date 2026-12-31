@@ -1,0 +1,5 @@
+out
+data
+test/data
+*.md
+web/src/fonts

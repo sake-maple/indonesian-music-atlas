@@ -8,8 +8,10 @@ defineProps<{ text: string }>();
 
 <template>
   <section class="trouble" role="alert">
-    <h2>{{ text === MISSING ? text : 'This side won\'t play' }}</h2>
-    <p v-if="text === MISSING">The link may be old or mistyped. Search for a name above, or <a href="#/explore">start from the opening page</a>.</p>
+    <h2>{{ text === MISSING ? text : "This side won't play" }}</h2>
+    <p v-if="text === MISSING">
+      The link may be old or mistyped. Search for a name above, or <a href="#/explore">start from the opening page</a>.
+    </p>
     <template v-else>
       <p>{{ text }}</p>
       <button class="go" @click="tries++">Try again</button>
