@@ -5,7 +5,8 @@ import { buildApi } from '../src/api.ts';
 
 // The time limit for queries is set on the database user, in db/reader.sql: Neon's pooler may refuse it here.
 const db = new pg.Pool({
-  connectionString: process.env.DATABASE_URL,
+  // Neon's address says require. pg checks the server's certificate either way, but warns that a later version won't for require.
+  connectionString: process.env.DATABASE_URL?.replace('sslmode=require', 'sslmode=verify-full'),
   max: 3,
   idleTimeoutMillis: 5000,
   connectionTimeoutMillis: 10_000,
