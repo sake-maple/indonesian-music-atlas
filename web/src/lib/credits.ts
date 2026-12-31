@@ -2,16 +2,55 @@
 import type { Credit, Hit, Link, ReleaseDetail } from './api.ts';
 import { count } from './words.ts';
 
+// Discogs' roles in plain words: what somebody added, and what they did. "Composed By" becomes "with music by" and "wrote music on".
+// Only the common ones, because there are hundreds. The rest keep Discogs' words.
+const PLAIN: [RegExp, string, string][] = [
+  [/^(composed|music)[ -]by$/i, 'music', 'wrote music'],
+  [/^(written[ -]by|songwriter)$/i, 'songwriting', 'wrote songs'],
+  [/^(lyrics|words)[ -]by$/i, 'lyrics', 'wrote lyrics'],
+  [/^arranged by$/i, 'arrangements', 'arranged songs'],
+  [/^producer$/i, 'production', 'was a producer'],
+  [/^co-?producer$/i, 'co-production', 'was a co-producer'],
+  [/^executive[ -]producer$/i, 'executive production', 'was executive producer'],
+  [/^mixed by$/i, 'mixing', 'did the mixing'],
+  [/^mastered by$/i, 'mastering', 'did the mastering'],
+  [/^recorded by$/i, 'recording', 'did the recording'],
+  [/^engineer$/i, 'engineering', 'was an engineer'],
+  [/^programmed by$/i, 'programming', 'did the programming'],
+  [/^remix$/i, 'remixing', 'remixed songs'],
+  [/^music director$/i, 'musical direction', 'was music director'],
+  [/^photography( by)?$/i, 'photography', 'took photos'],
+  [/^(artwork( by)?|cover|illustration)$/i, 'artwork', 'made artwork'],
+  [/^(design|graphic design|layout)$/i, 'design', 'worked on the design'],
+  [/^liner notes$/i, 'liner notes', 'wrote the liner notes'],
+  [/^(featuring|guest)$/i, 'a guest spot', 'was a guest'],
+  [/^accompanied by$/i, 'accompaniment', 'accompanied'],
+  [/^(voice|vocals|lead vocals)$/i, '$&', 'sang'],
+  [/^(backing|harmony) vocals$/i, '$&', 'sang $&'],
+  [/^drum$/i, 'drums', 'played drums'],
+  [/^((electric|acoustic|lead|rhythm|bass|classical|slide|tenor|alto|soprano|baritone|grand|hammond) )*(guitar|drums|bass|keyboards?|piano|organ|percussion|synth(esizer)?|violin|viola|cello|strings|flute|trumpet|trombone|saxophone|clarinet|oboe|harmonica|accordion|mandolin|ukulele|banjo|tambourine|congas|melodica|gamelan|suling|kendang|angklung|sitar)$/i, '$&', 'played $&'],
+];
+/** "Vocals", and for the rest of a sentence "vocals" and "sang". */
+function plain(role: string): { thing: string; did?: string } {
+  const [test, thing, did] = PLAIN.find(([test]) => test.test(role)) ?? [];
+  return test ? { thing: role.replace(test, thing!).toLowerCase(), did: role.replace(test, did!).toLowerCase() } : { thing: role.replace(/\b[A-Z][a-z]+/g, (word) => word.toLowerCase()) }; // not "A&R"
+}
+/** A list as a line of text, without repeats. */
+const line = (list: string[]) => { const text = [...new Set(list)].join(', '); return text.charAt(0).toUpperCase() + text.slice(1); };
+const and = (list: string[]) => (list.length < 2 ? list.join() : `${list.slice(0, -1).join(', ')} and ${list.at(-1)}`);
 const some = (list: string[], max: number) => (list.length <= max + 1 ? list.join(', ') : `${list.slice(0, max).join(', ')} and ${list.length - max} more`);
 
 /** Goes between two stops of a route, which can run from the artist to the record or back: "Ade Paloh | is credited with Vocals on | Centralismo | released by | Sore". */
 export function hop(l: Link | null, fromArtist: boolean): string {
   if (!l) return fromArtist ? 'is or was a member of' : 'has or had as a member'; // Discogs doesn't say when
   if (l.main) return fromArtist ? 'released' : 'released by';
-  const known = l.roles.filter((r) => r !== 'Performer');
+  const named = l.roles.filter((r) => r !== 'Performer'), telling = named.filter((r) => !/^(featuring|guest|musician)$/i.test(r)), known = telling.length ? telling : named;
   if (known.length) {
-    const list = some(known, 3);
-    return fromArtist ? `is credited with ${list} on` : `with ${list}${/\bby$/i.test(list) ? '' : ' by'}`; // "Arranged By" already ends that way
+    const words = known.map(plain), things = [...new Set(words.map((w) => w.thing))], strange = words.filter((w) => !w.did).map((w) => w.thing);
+    if (!fromArtist) return `with ${things.length > 4 ? some(things, 3) : and(things)}${/\bby$/i.test(things.at(-1)!) && things.length < 5 ? '' : ' by'}`; // "Created By" already ends that way
+    const did = [...new Set(words.flatMap((w) => w.did ?? []))], played = did.filter((d) => d.startsWith('played ')).map((d) => d.slice(7));
+    const doings = [...did.filter((d) => !d.startsWith('played ')), ...(played.length ? [`played ${and(played)}`] : []), ...(strange.length ? [`is credited with ${and(strange)}`] : [])];
+    return `${doings.length > 3 ? `${doings.slice(0, 3).join(', ')} and more` : doings.length > 1 && played.length > 1 ? `${doings.slice(0, -1).join(', ')}, and ${doings.at(-1)}` : and(doings)} on`;
   }
   if (l.track || l.roles.length) return fromArtist ? 'performed on' : 'with a performance by';
   return fromArtist ? 'worked on' : 'with work by';
@@ -51,8 +90,9 @@ export function songs({ songs, credits }: Pick<ReleaseDetail, 'songs' | 'credits
 
 /** One line per person: their roles without repeats. */
 export function roles(credits: Credit[]): string {
-  const text = credits.map((c) => (c.kind === 'main' ? 'Main artist' : c.kind === 'track' ? `Track ${c.tracks}` : c.role ? c.role + (c.roleDetail ? ` (${c.roleDetail})` : '') : 'Role unknown'));
-  return [...new Set(text)].join(', ');
+  const tracks = [...new Set(credits.filter((c) => c.kind === 'track').map((c) => c.tracks))];
+  const others = credits.filter((c) => c.kind === 'credit').map((c) => (c.role ? plain(c.role).thing + (c.roleDetail ? ` (${c.roleDetail})` : '') : 'role unknown'));
+  return line([...(credits.some((c) => c.kind === 'main') ? ['main artist'] : []), ...(tracks.length > 3 ? ['several tracks'] : tracks.map((t) => `track ${t}`)), ...others]);
 }
 
 /** The most somebody did on a record: it is theirs, they have a song on it, or they are only credited. */
@@ -60,8 +100,24 @@ export const PARTS = { main: 'Main artist', track: 'Track artist', credit: 'Cred
 export type Part = keyof typeof PARTS;
 export const part = (credits: Pick<Credit, 'kind'>[]): Part => (Object.keys(PARTS) as Part[]).find((p) => credits.some((c) => c.kind === p)) ?? 'credit';
 
-/** What somebody did on a record, from its link on the map. */
-export const linkRoles = (l: Link) => { const all = [l.main ? 'Main artist' : '', ...l.roles].filter(Boolean); return all.length ? all : [l.track ? 'Track artist' : 'Role unknown']; };
+/** What somebody did on a record, from its link on the map. most: how much of it to say. */
+export const linkRoles = (l: Link, most = Infinity) => {
+  const all = [...(l.main ? ['main artist'] : []), ...new Set(l.roles.map((r) => plain(r).thing))];
+  return line(all.length ? all.slice(0, most) : [l.track ? 'track artist' : 'role unknown']);
+};
+
+/** Somebody on a record who may be, or is, somebody else on it. The one further down the page says so. */
+export interface Twin { id: number; name: string; alias: boolean }
+export function twins(pairs: ReleaseDetail['sameAs'], order: { id: number; name: string }[]): Map<number, Twin> {
+  const place = new Map(order.map((p, i) => [p.id, i])), found = new Map<number, Twin>();
+  for (const { a, b, alias } of pairs) {
+    const x = place.get(a), y = place.get(b);
+    if (x === undefined || y === undefined) continue;
+    const [first, later] = x < y ? [order[x]!, order[y]!] : [order[y]!, order[x]!];
+    if (!found.has(later.id)) found.set(later.id, { ...first, alias });
+  }
+  return found;
+}
 
 /** What to call a version: "On this 1977 cassette". */
 export function medium(formats: string[]): string {

@@ -25,7 +25,7 @@ const lines = computed(() => chart(props.graph));
         <td v-for="(c, i) in cells" :key="c.record.key" :class="{ left: c.left, right: c.right, gap: !c.credit }" :style="{ '--i': i }">
           <template v-if="c.credit?.link">
             <i></i>
-            <span class="role">{{ linkRoles(c.credit.link).slice(0, 2).join(', ') }}</span>
+            <span class="role">{{ linkRoles(c.credit.link, 2) }}</span>
             <em v-if="c.credit.link.edition"><span>from the </span>{{ c.credit.link.edition }}<span> edition</span></em>
             <em v-if="!c.credit.link.verified">Unverified</em>
           </template>
@@ -33,6 +33,15 @@ const lines = computed(() => chart(props.graph));
       </tr>
     </tbody>
   </table>
+  <details class="said">
+    <summary>What each person did</summary>
+    <dl class="bands">
+      <div v-for="{ person, cells } in lines.rows" :key="person.key">
+        <dt>{{ person.name }}</dt>
+        <dd><p v-for="c in cells.filter((c) => c.credit?.link)" :key="c.record.key"><b>{{ c.record.name }}, {{ c.record.year ?? 'no year' }}</b><br>{{ linkRoles(c.credit!.link!) }}<template v-if="c.credit!.link!.edition">, from the {{ c.credit!.link!.edition }} edition</template></p></dd>
+      </div>
+    </dl>
+  </details>
   <p v-if="graph.edges.some((e) => e.link?.edition)" class="under">An orange year is the first edition on Discogs that credits them.</p>
   <template v-if="lines.bands.length">
     <h3>Who was in which band</h3>
@@ -173,11 +182,11 @@ const lines = computed(() => chart(props.graph));
 }
 
 .chart .role {
-  display: block;
+  display: -webkit-box;
   margin-top: 2px;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 .chart em {
@@ -223,6 +232,21 @@ const lines = computed(() => chart(props.graph));
 
 .bands dt a:hover {
   text-decoration: underline;
+}
+
+/* A wide chart says this next to every dot. */
+.said {
+  display: none;
+}
+
+.said summary {
+  padding: 12px 0;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.said p {
+  margin: 0 0 6px;
 }
 
 .bands dd {
@@ -315,6 +339,12 @@ const lines = computed(() => chart(props.graph));
 
   .chart i {
     margin: 0 auto;
+  }
+
+  .said {
+    display: block;
+    margin-top: 8px;
+    border-top: 1px solid var(--line);
   }
 
   .bands > div {

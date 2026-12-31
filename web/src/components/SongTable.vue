@@ -59,6 +59,21 @@ defineExpose({ go() { title.value?.focus({ preventScroll: true }); title.value?.
   width: 42%;
 }
 
+/* Room for long names, which would break in the middle. */
+@media (max-width: 599.9px) {
+  .songs {
+    font-size: 14px;
+  }
+
+  .songs :is(th, td) {
+    padding-right: 6px;
+  }
+
+  .songs thead th:first-child:not(:last-child) {
+    width: 34%;
+  }
+}
+
 .songs small {
   color: var(--hott);
   font-weight: 700;

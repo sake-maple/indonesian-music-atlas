@@ -111,10 +111,11 @@ IDs are Discogs IDs. In a route, `nextVerified` is false when the link to the ne
 1. **Neon:** create a project with PostgreSQL 18 in **AWS Singapore**. In its SQL editor, paste `db/reader.sql`, replace the password with a long random one, and run it. This makes `atlas_reader`, a user that can only read.
 2. **GitHub:** in Neon, choose **Connect**, turn connection pooling **off**, and copy the owner's address. In the GitHub repo, open **Settings > Secrets and variables > Actions** and save it as a secret named `NEON_ADMIN_URL`. Then run `npm run update` on your computer.
 3. **Vercel:** import the GitHub repo. Before deploying, add an environment variable named `DATABASE_URL`: Neon's address with connection pooling **on**, for the user `atlas_reader` and its password.
+4. **Redeploy after an update:** in Vercel, open **Settings > Git > Deploy Hooks** and create one named `new-data` for the branch `main`. Save its address in GitHub as a secret named `VERCEL_DEPLOY_HOOK`, like the one in step 2.
 
-Never put either address in a file or a commit.
+Never put any of these addresses in a file or a commit.
 
-After that it runs by itself. A push to `main` updates the site. After each import, and when `db/` changes on `main`, [`publish.yml`](../.github/workflows/publish.yml) loads the newest data release into Neon. A failed load keeps the old data. Vercel keeps copies of answers for an hour, then refreshes them in the background, so the first visit after an import may still show the old data.
+After that it runs by itself. A push to `main` updates the site. After each import, and when `db/` changes on `main`, [`publish.yml`](../.github/workflows/publish.yml) loads the newest data release into Neon. A failed load keeps the old data. Vercel keeps copies of answers for an hour, so after a load the site is deployed again, which starts without them. Without `VERCEL_DEPLOY_HOOK`, old answers can stay for that hour.
 
 ## Make a change
 

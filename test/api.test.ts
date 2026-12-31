@@ -111,6 +111,16 @@ test('release details list credits and other versions', async () => {
   assert.equal((await get('/releases/2')).body.credits[0].artistId, null);
 });
 
+test('a record says which two names on any of its versions may be one person', async () => {
+  const same = async (id: number) => (await get(`/releases/${id}`)).body.sameAs;
+  assert.deepEqual(await same(3), []);
+  await db.query(`insert into possible_duplicates values (1,2,'similar spelling'),(3,4,'similar spelling'); insert into discogs_aliases values (4,6,'Citra Lama')`);
+  try {
+    assert.deepEqual(await same(6), [{ a: 1, b: 2, alias: false }]); // 6 is another version of 1
+    assert.deepEqual(await same(3), [{ a: 3, b: 4, alias: true }, { a: 3, b: 4, alias: false }]); // 6 was merged into 3
+  } finally { await db.query(`delete from possible_duplicates where (a_id, b_id) in ((1,2),(3,4)); delete from discogs_aliases where (artist_id, alias_id) = (4,6)`); }
+});
+
 test('route is the shortest path, through aliases, and marks unverified links', async () => {
   const { body } = await get('/route?from=2&to=4');
   assert.deepEqual(body.steps.map((s: any) => s.name), ['Budi Narottama', 'Dua', 'Citra', 'Tiga', 'Dewi']);

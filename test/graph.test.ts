@@ -6,7 +6,7 @@ import { square } from '../web/src/map/whole.ts';
 import { shelf } from '../web/src/map/shelf.ts';
 import { buildGraph } from '../web/src/map/graph.ts';
 import type { Credit } from '../web/src/lib/api.ts';
-import { editions, hop, listen, medium, part, songs } from '../web/src/lib/credits.ts';
+import { editions, hop, linkRoles, listen, medium, part, roles, songs, twins } from '../web/src/lib/credits.ts';
 import { keys, parts, stories } from '../web/src/lib/stories.ts';
 
 test('a part of the atlas becomes nodes and links', () => {
@@ -54,9 +54,26 @@ test('a route reads as one sentence in both directions', () => {
   const link = (more: object) => ({ artistId: 1, albumId: 1, main: false, track: false, roles: [], verified: true, edition: null, ...more });
   assert.deepEqual([true, false].map((way) => hop(null, way)), ['is or was a member of', 'has or had as a member']);
   assert.deepEqual([true, false].map((way) => hop(link({ main: true }), way)), ['released', 'released by']);
-  assert.deepEqual([true, false].map((way) => hop(link({ roles: ['Bass', 'Performer', 'Drums'] }), way)), ['is credited with Bass, Drums on', 'with Bass, Drums by']);
+  assert.deepEqual([true, false].map((way) => hop(link({ roles: ['Bass', 'Performer', 'Drums'] }), way)), ['played bass and drums on', 'with bass and drums by']);
+  assert.deepEqual([true, false].map((way) => hop(link({ roles: ['Composed By', 'Music By', 'Vocals', 'Guitar', 'Bass'] }), way)), ['wrote music, sang, and played guitar and bass on', 'with music, vocals, guitar and bass by']);
+  assert.equal(hop(link({ roles: ['Vocals', 'Zither', 'A&R'] }), true), 'sang and is credited with zither and A&R on');
   assert.deepEqual([true, false].map((way) => hop(link({ track: true }), way)), ['performed on', 'with a performance by']);
-  assert.equal(hop(link({ roles: ['Vocals', 'Arranged By'] }), false), 'with Vocals, Arranged By');
+  assert.equal(hop(link({ roles: ['Vocals', 'Arranged By'] }), false), 'with vocals and arrangements by');
+  assert.equal(hop(link({ roles: ['Created By'] }), false), 'with created by');
+});
+
+test('roles read as words, with what matters most first', () => {
+  const credit = (kind: Credit['kind'], role: string | null = null, tracks: string | null = null, roleDetail: string | null = null): Credit => ({ creditedAs: '', kind, role, roleDetail, tracks, verified: true });
+  assert.equal(roles([credit('credit', 'Vocals'), credit('credit', 'Written-By'), credit('credit', 'Songwriter'), credit('main')]), 'Main artist, vocals, songwriting');
+  assert.equal(roles([credit('track', null, 'A1'), credit('track', null, 'B2'), credit('credit', 'Guitar', null, 'Solo')]), 'Track A1, track B2, guitar (Solo)');
+  assert.equal(roles(['1', '2', '3', '4'].map((t) => credit('track', null, t))), 'Several tracks');
+  const link = (more: object) => ({ artistId: 1, albumId: 1, main: false, track: false, roles: [], verified: true, edition: null, ...more });
+  assert.deepEqual([linkRoles(link({ main: true, roles: ['Mixed By', 'Drum'] }), 2), linkRoles(link({ track: true })), linkRoles(link({}))], ['Main artist, mixing', 'Track artist', 'Role unknown']);
+});
+
+test('of two names for one person, the one further down says so', () => {
+  const order = [{ id: 9, name: 'Chrisye' }, { id: 2, name: 'Hutauruk' }, { id: 5, name: 'Rahadi' }];
+  assert.deepEqual([...twins([{ a: 5, b: 9, alias: true }, { a: 2, b: 77, alias: false }], order)], [[5, { id: 9, name: 'Chrisye', alias: true }]]);
 });
 
 test('the editions of a record run from old to new, with who came in at each', () => {

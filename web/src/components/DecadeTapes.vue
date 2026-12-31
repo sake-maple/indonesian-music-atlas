@@ -106,6 +106,13 @@ const tapes = computed(() => {
   }
 }
 
+/* A longer count has no room next to its decade. */
+@media (max-width: 359.9px) {
+  .shelf {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
 @media (min-width: 1240px) {
   .shelf {
     grid-template-columns: repeat(12, 1fr);

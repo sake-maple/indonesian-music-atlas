@@ -122,7 +122,7 @@ const listening = computed(() => (props.artist.releases.some((r) => r.credits.so
   height: 14px;
   border-radius: 3px;
   background: var(--c);
-  outline: 1.5px solid var(--card);
+  outline: 1.5px solid currentcolor;
 }
 
 .kinds :is(button:hover, [aria-pressed="true"]) {
