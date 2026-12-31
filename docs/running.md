@@ -134,7 +134,7 @@ The letters in the pictures come from `src/fonts/`: Sofia Sans Extra Condensed a
 
 Never put any of these addresses in a file or a commit.
 
-After that it runs by itself. A push to `main` updates the site. After each import, and when `db/` changes on `main`, [`publish.yml`](../.github/workflows/publish.yml) loads the newest data release into Neon. A failed load keeps the old data. Vercel keeps copies of answers for an hour, so after a load the site is deployed again, which starts without them. Without `VERCEL_DEPLOY_HOOK`, old answers can stay for that hour.
+After that it runs by itself. A push to `main` updates the site. After each import, and when `db/` changes on `main`, [`publish.yml`](../.github/workflows/publish.yml) loads the newest data release into Neon. A failed load keeps the old data. Vercel keeps copies of answers for up to 30 days, so after a load the site is deployed again, which starts without them. Without `VERCEL_DEPLOY_HOOK`, old answers stay until the next deployment.
 
 ## Make a change
 
