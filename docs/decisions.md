@@ -1,0 +1,81 @@
+# Decisions
+
+Why the atlas is built the way it is, and what each choice costs. For what it does, see the [README](../README.md). For how to run it, see [Run and maintain the atlas](running.md).
+
+## Data
+
+### Monthly dumps, not the Discogs API
+
+The API's terms forbid showing data that is more than six hours old, so every visit would depend on Discogs. The monthly dumps are free to use and can be loaded into a database of our own.
+
+**The cost:** a fix on Discogs takes up to a month to arrive.
+
+### A rule decides who is Indonesian, not a list
+
+Discogs has no field for it. [`src/who.ts`](../src/who.ts) reads the act's profile, and if that doesn't say, looks at whether at least half its releases came out in Indonesia. A list would be more exact, but somebody would have to keep it up to date for thousands of acts.
+
+**The cost:** an unusual profile can be misread. The fix belongs on Discogs, where everybody gets it.
+
+### Possible duplicates are shown, never merged automatically
+
+Two profiles with one name can be one person or two. A wrong merge invents a link between people who never met, and that is worse than a missing one. So likely pairs are [listed on the site](https://indonesian-music-atlas.vercel.app/#/duplicates), and only pairs checked by hand are merged, in [`db/manual.sql`](../db/manual.sql).
+
+**The cost:** some people are on the map twice.
+
+### All versions of an album are one record
+
+A cassette, its CD and its reissue share one disc. A credit that only a later edition has carries that edition's year, and Connect avoids those credits unless there is no other way. The designer of a 2024 reissue didn't work with the 1977 band.
+
+**The cost:** a credit can be original even though Discogs only lists it on the reissue. The atlas can't tell.
+
+## Database and API
+
+### PostgreSQL, not a graph database
+
+Finding a route between two acts is a graph problem, but the rest is search, lists and totals, which PostgreSQL does well. One database is less to run than two. [`src/route.ts`](../src/route.ts) searches from both ends at once and always grows the smaller side, so it reads a small part of the links.
+
+**The cost:** the search is our own code. It has to be tested and explained like any other part.
+
+### Work things out once a month, not on every visit
+
+The data changes once a month, so [`db/prepare.sql`](../db/prepare.sql) turns the slow parts into tables after each load, and [`src/load-map.ts`](../src/load-map.ts) works out where every act is on the whole map.
+
+**The cost:** a load takes longer, and a change to those parts needs a new load.
+
+### New data is built beside the old, then swapped
+
+A load fills a schema of its own, `next`, and [`db/swap.sql`](../db/swap.sql) trades places at the end. Before that, the site failed for about 90 seconds during each load. If a check fails, the old data stays.
+
+**The cost:** the database needs room for both for a moment.
+
+### Every address has one spelling
+
+Vercel keeps a copy of each answer. If `/artists/12` and `/artists/012` both worked, every extra spelling would reach the database again, and both hosts are free plans with a monthly limit. So the API refuses unknown parameters and second spellings before it asks the database anything.
+
+**The cost:** a new parameter has to be added to the route's schema in [`src/api.ts`](../src/api.ts), or it gets a 400.
+
+### The import runs on my computer
+
+Discogs refuses downloads from GitHub's servers, and disguising the import to get around that would be wrong. So `npm run update` runs by hand once a month and does the rest by itself.
+
+**The cost:** without my computer there is no new data. Skipping a month does no harm.
+
+## Site
+
+### No build step for the server
+
+Node runs the TypeScript directly, and Vite bundles only the site.
+
+**The cost:** only TypeScript that can be stripped away is allowed, so no `enum`, for example.
+
+### A canvas for the whole map, SVG for the charts
+
+SVG is easier to style and to make accessible, so the charts use it. The whole map has over 13,000 dots, which is too many for SVG, so [`web/src/map/whole.ts`](../web/src/map/whole.ts) draws it on a canvas.
+
+**The cost:** a canvas is one picture to a screen reader, so the map also has a search box and an index in text.
+
+### Listening links are searches
+
+Discogs has no links to Spotify or YouTube. Links to exact albums would have to be found and kept up to date by hand, so the site links to a search for the act and the title.
+
+**The cost:** sometimes the search finds nothing.
