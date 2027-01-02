@@ -3,6 +3,7 @@
 import type { ReleaseDetail } from '../lib/api.ts';
 import { linkRoles, type Edition, type Twin } from '../lib/credits.ts';
 import CreditMarks from './CreditMarks.vue';
+import { local } from '../state/address.ts';
 
 defineProps<{ release: ReleaseDetail; editions: Edition[]; doubles: Map<number, Twin> }>();
 </script>
@@ -20,14 +21,14 @@ defineProps<{ release: ReleaseDetail; editions: Edition[]; doubles: Map<number, 
         <div v-for="v in e.versions" :key="v.id">
           <component
             :is="v.id === release.id ? 'span' : 'a'"
-            :href="v.id === release.id ? undefined : `/release/${v.id}`"
+            :href="v.id === release.id ? undefined : local(`/release/${v.id}`)"
             >{{ v.formats.join(' + ') || 'Unknown format'
             }}{{ v.country && v.country !== release.country ? `, ${v.country}` : '' }}</component
           >{{ v.id === release.id ? ' (this one)' : '' }}
         </div>
         <ul v-if="e.people.length">
           <li v-for="p in e.people" :key="p.id">
-            <a :href="`/artist/${p.id}`">{{ p.name }}</a><CreditMarks
+            <a :href="local(`/artist/${p.id}`)">{{ p.name }}</a><CreditMarks
               :unverified="!p.link.verified"
               :twin="doubles.get(p.id)"
             /><span>{{ linkRoles(p.link) }}</span>

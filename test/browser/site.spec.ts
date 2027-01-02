@@ -154,9 +154,46 @@ test('a click changes the page without loading the site again, and a new tab wor
   await expect(page).toHaveURL('/stories');
 });
 
+test('the site in Indonesian stays in Indonesian, and the switch keeps the page', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Bahasa Indonesia' }).click();
+  await expect(page).toHaveURL('/id');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'id');
+  await expect(page.getByRole('heading', { level: 2, name: 'Ambil satu dekade' })).toBeVisible();
+  // Every link leads to an Indonesian address, except the one to English.
+  const strays = () =>
+    page
+      .locator('a[href^="/"]:not([hreflang])')
+      .evaluateAll((links) => links.map((a) => a.getAttribute('href')!).filter((h) => !/^\/id(\/|$)/.test(h)));
+  expect(await strays()).toEqual([]);
+  const box = page.getByPlaceholder('Cari band, album, atau musisi');
+  await box.fill('chrisey');
+  await expect(page.getByRole('option').first()).toContainText(/musisi · \d+ rilisan/);
+  await box.press('Enter');
+  await expect(page).toHaveURL('/id/artist/1797393');
+  await expect(page.getByRole('heading', { name: /^\d+ rilisan$/ })).toBeVisible();
+  expect(await strays()).toEqual([]);
+  // A record isn't translated yet: it says so, and the way back is still Indonesian.
+  const note = page.getByText('Halaman ini baru tersedia dalam bahasa Inggris.');
+  await expect(note).toHaveCount(0);
+  await page.locator('.wall li a').first().click();
+  await expect(page).toHaveURL(/\/id\/release\/\d+$/);
+  await expect(note).toBeVisible();
+  await expect(page.locator('main')).toHaveAttribute('lang', 'en');
+  expect(await strays()).toEqual([]);
+  await page.goto('/id/artist/1797393');
+  await page.getByRole('link', { name: 'English', exact: true }).click();
+  await expect(page).toHaveURL('/artist/1797393');
+  await expect(page.getByRole('heading', { name: /^\d+ records$/ })).toBeVisible();
+  await page.goto('/id/nothing');
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText('Itu tidak ada di atlas.');
+});
+
 test('a shared link has the title that the page itself shows, and a picture', async ({ page, request }) => {
   for (const path of [
     `/artist/${SORE}`,
+    `/id/artist/${SORE}`,
+    '/id/stories',
     '/release/17374660',
     '/song/anginmalam-2813313',
     `/route/${SORE}/${SARI}`,
@@ -426,6 +463,8 @@ test('"Surprise me" opens another page each time, also when its list does not lo
 test('no page scrolls sideways on a phone', async ({ page }) => {
   const pages = [
     '',
+    '/id',
+    `/id/artist/${SORE}`,
     `/artist/${SORE}`,
     '/release/17374660',
     '/song/anginmalam-2813313',

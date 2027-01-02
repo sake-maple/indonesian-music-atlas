@@ -1,36 +1,35 @@
 <script setup lang="ts">
 // What the latest data brought, in short, for the opening page.
 import type { Teaser } from '../../../src/news.ts';
-import { count, monthName } from '../lib/words.ts';
+import { local } from '../state/address.ts';
+import { words } from '../state/atlas.ts';
 
-defineProps<{ news: Teaser }>();
+const props = defineProps<{ news: Teaser }>();
+const year = Number(props.news.month.slice(0, 4));
 </script>
 
 <template>
   <section class="strip wall">
     <div>
-      <h2>New this month</h2>
+      <h2>{{ words.newThisMonth }}</h2>
       <p>
-        {{ count(news.records, 'record') }} and {{ count(news.acts, 'act') }}
+        {{ words.and([words.records(news.records), words.acts(news.acts)]) }}
         <span class="more"
-          >joined the atlas in {{ monthName(news.month)
-          }}{{
-            news.recent < news.records
-              ? `. Only ${news.recent} came out in ${Number(news.month.slice(0, 4)) - 1} or ${news.month.slice(0, 4)}.`
-              : '.'
+          >{{ words.joined(words.month(news.month)) }}.{{
+            news.recent < news.records ? ` ${words.recent(words.number(news.recent), year)}` : ''
           }}</span
         >
       </p>
     </div>
     <ul>
       <li v-for="t in news.tapes" :key="t.id">
-        <a :href="`/release/${t.id}`"
+        <a :href="local(`/release/${t.id}`)"
           ><i class="tape">{{ t.year }}</i
           >{{ t.title }}</a
         >
       </li>
     </ul>
-    <a class="go" href="/new">See what’s new</a>
+    <a class="go" :href="local('/new')">{{ words.seeNew }}</a>
   </section>
 </template>
 

@@ -4,6 +4,7 @@ import type { ReleaseDetail } from '../lib/api.ts';
 import type { songs } from '../lib/credits.ts';
 import { count } from '../lib/words.ts';
 import NameLinks from './NameLinks.vue';
+import { local } from '../state/address.ts';
 
 /** pages: the lines that have a page of their own, because several acts recorded the song. */
 const props = defineProps<{ songs: ReturnType<typeof songs>; pages: ReleaseDetail['songPages'] }>();
@@ -41,7 +42,7 @@ defineExpose({
           <th scope="row">
             <small v-if="s.position">{{ s.position }}</small> {{ s.title || 'Untitled' }}
             <div v-if="s.by.length" class="small"><NameLinks :list="s.by" /></div>
-            <a v-if="pageOf.get(i)" class="many" :href="`/song/${pageOf.get(i)!.id}`"
+            <a v-if="pageOf.get(i)" class="many" :href="local(`/song/${pageOf.get(i)!.id}`)"
               >{{ count(pageOf.get(i)!.acts, 'act') }}<span class="did"> recorded it</span
               ><span class="unseen">: {{ s.title }}</span></a
             >

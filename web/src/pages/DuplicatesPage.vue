@@ -3,6 +3,7 @@ import { onUnmounted, ref, shallowRef, watch } from 'vue';
 import type { Pairs } from '../lib/api.ts';
 import { count } from '../lib/words.ts';
 import { getPairs } from '../state/atlas.ts';
+import { local } from '../state/address.ts';
 
 const props = defineProps<{ pairs: Pairs }>();
 const list = shallowRef(props.pairs),
@@ -54,7 +55,8 @@ onUnmounted(() => clearTimeout(timer));
     </p>
     <ul class="rows">
       <li v-for="p in list.pairs" :key="`${p.a.id}-${p.b.id}`">
-        <a :href="`/artist/${p.a.id}`">{{ p.a.name }}</a> and <a :href="`/artist/${p.b.id}`">{{ p.b.name }}</a>
+        <a :href="local(`/artist/${p.a.id}`)">{{ p.a.name }}</a> and
+        <a :href="local(`/artist/${p.b.id}`)">{{ p.b.name }}</a>
         <span class="small"
           >{{ p.reason }} · On Discogs:
           <a :href="`https://www.discogs.com/artist/${p.a.id}`" target="_blank" rel="noopener">{{ p.a.id }}</a>,

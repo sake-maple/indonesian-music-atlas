@@ -1,6 +1,7 @@
-// Turns credits into words.
+// Turns credits into words. w: the words of the page's language, English without it.
 import type { Credit, Hit, Link, ReleaseDetail, SongCard } from './api.ts';
-import { count } from './words.ts';
+import { english, type Words } from './english.ts';
+import { and } from './words.ts';
 
 // Discogs' roles in plain words: what somebody added, and what they did. "Composed By" becomes "with music by" and "wrote music on".
 // Only the common ones, because there are hundreds. The rest keep Discogs' words.
@@ -52,9 +53,8 @@ const line = (list: string[]) => {
   const text = [...new Set(list)].join(', ');
   return text.charAt(0).toUpperCase() + text.slice(1);
 };
-const and = (list: string[]) => (list.length < 2 ? list.join() : `${list.slice(0, -1).join(', ')} and ${list.at(-1)}`);
-export const some = (list: string[], max: number) =>
-  list.length <= max + 1 ? list.join(', ') : `${list.slice(0, max).join(', ')} and ${list.length - max} more`;
+export const some = (list: string[], max: number, w = english) =>
+  list.length <= max + 1 ? list.join(', ') : w.more(list.slice(0, max), list.length - max);
 
 /** Goes between two stops of a route, which can run from the artist to the record or back: "Ade Paloh | sang on | Centralismo | released by | Sore". */
 export function hop(l: Link | null, fromArtist: boolean): string {
@@ -82,20 +82,21 @@ export function hop(l: Link | null, fromArtist: boolean): string {
 }
 
 /** What tells one search result from another with the same name: "act · 178 records · 1977–2021", and "by Chrisye" under a record. */
-export const facts = (h: Hit) =>
+export const facts = (h: Hit, w: Words = english) =>
   [
-    h.kind,
-    h.records && count(h.records, 'record'),
-    h.acts && count(h.acts, 'act'),
+    w.kinds[h.kind] ?? h.kind,
+    h.records && w.records(h.records),
+    h.acts && w.acts(h.acts),
     h.year && (h.lastYear && h.lastYear !== h.year ? `${h.year}–${h.lastYear}` : h.year),
   ]
     .filter(Boolean)
     .join(' · ');
-export const aside = (h: Hit) => (h.spelling ? `also “${h.spelling}”` : h.by?.length ? `by ${some(h.by, 2)}` : '');
+export const aside = (h: Hit, w: Words = english) =>
+  h.spelling ? w.spelling(h.spelling) : h.by?.length ? w.by(some(h.by, 2, w)) : '';
 
 /** "Gesang", "Titiek Puspa and Idris Sardi", or "Iskandar or Ismail Marzuki" when records disagree. */
-export const writers = (s: Pick<SongCard, 'writers' | 'either'>) =>
-  s.either ? s.writers.map((w) => w.name).join(' or ') : and(s.writers.map((w) => w.name));
+export const writers = (s: Pick<SongCard, 'writers' | 'either'>, w: Words = english) =>
+  (s.either ? w.or : w.and)(s.writers.map((p) => p.name));
 
 /** Searches, not links to one album: Discogs has no listening links. A title like "Ketabo / Ampar Ampar Pisang" is two songs, and "=" starts a translation, so only the first part counts. */
 export function listen(artist: string, title = ''): { name: string; url: string }[] {
@@ -150,28 +151,28 @@ export function songs({ songs: list, credits }: Pick<ReleaseDetail, 'songs' | 'c
 }
 
 /** One line per person: their roles without repeats. */
-export function roles(credits: Credit[]): string {
+export function roles(credits: Credit[], w: Words = english): string {
   const tracks = [...new Set(credits.filter((c) => c.kind === 'track').map((c) => c.tracks))];
   const others = credits
     .filter((c) => c.kind === 'credit')
-    .map((c) => (c.role ? plain(c.role).thing + (c.roleDetail ? ` (${c.roleDetail})` : '') : 'role unknown'));
+    .map((c) => (c.role ? w.thing(plain(c.role).thing) + (c.roleDetail ? ` (${c.roleDetail})` : '') : w.noRole));
   return line([
-    ...(credits.some((c) => c.kind === 'main') ? ['main artist'] : []),
-    ...(tracks.length > 3 ? ['several tracks'] : tracks.map((t) => `track ${t}`)),
+    ...(credits.some((c) => c.kind === 'main') ? [w.mainArtist] : []),
+    ...(tracks.length > 3 ? [w.severalTracks] : tracks.map(w.track)),
     ...others,
   ]);
 }
 
 /** The most somebody did on a record: it is theirs, they have a song on it, or they are only credited. */
-export const PARTS = { main: 'Main artist', track: 'Track artist', credit: 'Credited' };
-export type Part = keyof typeof PARTS;
+export const PARTS = ['main', 'track', 'credit'] as const;
+export type Part = (typeof PARTS)[number];
 export const part = (credits: Pick<Credit, 'kind'>[]): Part =>
-  (Object.keys(PARTS) as Part[]).find((p) => credits.some((c) => c.kind === p)) ?? 'credit';
+  PARTS.find((p) => credits.some((c) => c.kind === p)) ?? 'credit';
 
 /** What somebody did on a record, from its link on the map. most: how much of it to say. */
-export const linkRoles = (l: Link, most = Infinity) => {
-  const all = [...(l.main ? ['main artist'] : []), ...new Set(l.roles.map((r) => plain(r).thing))];
-  return line(all.length ? all.slice(0, most) : [l.track ? 'track artist' : 'role unknown']);
+export const linkRoles = (l: Link, most = Infinity, w: Words = english) => {
+  const all = [...(l.main ? [w.mainArtist] : []), ...new Set(l.roles.map((r) => w.thing(plain(r).thing)))];
+  return line(all.length ? all.slice(0, most) : [l.track ? w.trackArtist : w.noRole]);
 };
 
 /** Somebody on a record who may be, or is, somebody else on it. The one further down the page says so. */

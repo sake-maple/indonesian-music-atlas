@@ -4,9 +4,9 @@ import CreditMarks from '../components/CreditMarks.vue';
 import NameLinks from '../components/NameLinks.vue';
 import type { ArtistDetail, Credit } from '../lib/api.ts';
 import { listen, part, PARTS, roles, type Part } from '../lib/credits.ts';
-import { count, titleSize } from '../lib/words.ts';
-import { from, routeLink, to } from '../state/address.ts';
-import { between, graph } from '../state/atlas.ts';
+import { titleSize } from '../lib/words.ts';
+import { from, local, routeLink, to } from '../state/address.ts';
+import { between, graph, words } from '../state/atlas.ts';
 import { kept } from '../state/place.ts';
 
 const props = defineProps<{ artist: ArtistDetail }>();
@@ -34,9 +34,7 @@ const years = computed(() => {
   return all.length ? [...new Set([all[0], all.at(-1)])].join('–') : '';
 });
 const kinds = computed(() =>
-  (Object.keys(PARTS) as Part[])
-    .map((name) => ({ name, records: works.value.filter((w) => w.part === name).length }))
-    .filter((k) => k.records),
+  PARTS.map((name) => ({ name, records: works.value.filter((w) => w.part === name).length })).filter((k) => k.records),
 );
 const only = kept as Ref<Part | ''>; // show just these records. Back finds them the same way
 const showing = computed(() => kinds.value.find((k) => k.name === only.value)?.records);
@@ -44,7 +42,7 @@ const decades = computed(() => {
   const found = new Map<string, typeof works.value>();
   for (const w of works.value)
     if (!only.value || w.part === only.value) {
-      const name = w.year ? `${Math.floor(w.year / 10) * 10}s` : 'No year';
+      const name = w.year ? words.value.decade(Math.floor(w.year / 10) * 10) : words.value.noYear;
       found.set(name, [...(found.get(name) ?? []), w]);
     }
   return [...found];
@@ -60,27 +58,36 @@ const listening = computed(() =>
     <section class="front">
       <b v-if="years" class="year">{{ years }}</b>
       <h2 :style="{ '--size': `${titleSize(artist.name)}px` }">{{ artist.name }}</h2>
-      <p v-if="artist.memberOf.length">Current or past member of <NameLinks :list="artist.memberOf" /></p>
-      <p v-if="artist.members.length">Members, current and past: <NameLinks :list="artist.members" /></p>
-      <p v-if="artist.alsoKnownAs.length">Also known as <NameLinks :list="artist.alsoKnownAs" /></p>
-      <p v-if="artist.otherProfiles.length">Also credited as {{ artist.otherProfiles.join(', ') }}</p>
+      <p v-if="artist.memberOf.length">{{ words.memberOf }} <NameLinks :list="artist.memberOf" /></p>
+      <p v-if="artist.members.length">{{ words.members }} <NameLinks :list="artist.members" /></p>
+      <p v-if="artist.alsoKnownAs.length">{{ words.alias }} <NameLinks :list="artist.alsoKnownAs" /></p>
+      <p v-if="artist.otherProfiles.length">{{ words.profiles }} {{ artist.otherProfiles.join(', ') }}</p>
       <div class="row">
-        <a class="go" :href="routeLink(artist.id, to === artist.id ? from : to)">Start route here</a>
-        <a class="go" :href="routeLink(from === artist.id ? to : from, artist.id)">End route here</a>
-        <a v-if="works.some((w) => w.part === 'main')" class="go" :href="`/map/${artist.id}`">Show on the map</a>
+        <a class="go" :href="routeLink(artist.id, to === artist.id ? from : to)">{{ words.startHere }}</a>
+        <a class="go" :href="routeLink(from === artist.id ? to : from, artist.id)">{{ words.endHere }}</a>
+        <a v-if="works.some((w) => w.part === 'main')" class="go" :href="local(`/map/${artist.id}`)">{{
+          words.onMap
+        }}</a>
       </div>
-      <nav v-if="listening.length" class="tags" aria-label="Listen">
-        <a v-for="s in listening" :key="s.name" :href="s.url" target="_blank" rel="noopener">Search on {{ s.name }}</a>
+      <nav v-if="listening.length" class="tags" :aria-label="words.listen">
+        <a v-for="s in listening" :key="s.name" :href="s.url" target="_blank" rel="noopener">{{
+          words.searchOn(s.name)
+        }}</a>
       </nav>
       <p v-for="d in artist.possibleDuplicates" :key="d.id">
-        <span class="unsure-tag">Possible duplicate</span> of <a :href="`/artist/${d.id}`">{{ d.name }}</a>:
-        {{ d.reason }}. <a href="/duplicates">How to fix it</a>
+        <span class="unsure-tag">{{ words.duplicate }}</span> {{ words.of }}
+        <a :href="local(`/artist/${d.id}`)">{{ d.name }}</a>: {{ words.reason(d.reason) }}.
+        <a :href="local('/duplicates')">{{ words.fix }}</a>
       </p>
-      <p><a :href="`https://www.discogs.com/artist/${artist.id}`" target="_blank" rel="noopener">Open on Discogs</a></p>
+      <p>
+        <a :href="`https://www.discogs.com/artist/${artist.id}`" target="_blank" rel="noopener">{{ words.discogs }}</a>
+      </p>
     </section>
     <section class="credited wall">
-      <h2 aria-live="polite">{{ showing ? `${showing} of ` : '' }}{{ count(works.length, 'record') }}</h2>
-      <div v-if="kinds.length > 1" class="kinds" role="group" aria-label="Show only">
+      <h2 aria-live="polite">
+        {{ showing ? words.showing(showing, words.records(works.length)) : words.records(works.length) }}
+      </h2>
+      <div v-if="kinds.length > 1" class="kinds" role="group" :aria-label="words.only">
         <button
           v-for="k in kinds"
           :key="k.name"
@@ -88,19 +95,19 @@ const listening = computed(() =>
           :aria-pressed="only === k.name"
           @click="only = only === k.name ? '' : k.name"
         >
-          <i></i>{{ PARTS[k.name] }} <b>{{ k.records }}</b>
+          <i></i>{{ words.parts[k.name] }} <b>{{ k.records }}</b>
         </button>
       </div>
       <template v-for="[name, list] in decades" :key="name">
         <h3>{{ name }}</h3>
         <ol>
           <li v-for="(w, i) in list" :key="w.id" :class="w.part" :style="{ '--i': Math.min(i, 24) }">
-            <a :href="`/release/${w.id}`"
+            <a :href="local(`/release/${w.id}`)"
               ><i class="tape">{{ w.year ?? '?' }}</i
               >{{ w.title }}</a
             >
             <CreditMarks :unverified="w.credits.every((c) => !c.verified)" :edition="w.edition" />
-            <span class="small" :title="roles(w.credits)">{{ roles(w.credits) }}</span>
+            <span class="small" :title="roles(w.credits, words)">{{ roles(w.credits, words) }}</span>
           </li>
         </ol>
       </template>

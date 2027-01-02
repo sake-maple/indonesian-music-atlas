@@ -4,6 +4,7 @@ import { linkRoles } from '../lib/credits.ts';
 import { chart } from '../map/chart.ts';
 import type { Graph } from '../map/graph.ts';
 import { link } from '../state/address.ts';
+import { words } from '../state/atlas.ts';
 import NameLinks from './NameLinks.vue';
 
 const props = defineProps<{ graph: Graph }>();
@@ -13,12 +14,14 @@ const lines = computed(() => chart(props.graph));
 <template>
   <table class="chart">
     <caption class="unseen">
-      Who is credited on which record
+      {{
+        words.chart
+      }}
     </caption>
     <thead>
       <tr>
         <td>
-          <span>One tape, one person.<br />A dot is a credit.</span>
+          <span>{{ words.chartKey[0] }}<br />{{ words.chartKey[1] }}</span>
         </td>
         <th v-for="r in lines.records" :key="r.key" scope="col">
           <a :href="link(r)"
@@ -41,36 +44,41 @@ const lines = computed(() => chart(props.graph));
         >
           <template v-if="c.credit?.link">
             <i></i>
-            <span class="role">{{ linkRoles(c.credit.link, 2) }}</span>
-            <span v-if="c.credit.link.creditedAs" class="role">as {{ c.credit.link.creditedAs }}</span>
-            <em v-if="c.credit.link.edition"><span>from the </span>{{ c.credit.link.edition }}<span> edition</span></em>
-            <em v-if="!c.credit.link.verified">Unverified</em>
+            <span class="role">{{ linkRoles(c.credit.link, 2, words) }}</span>
+            <span v-if="c.credit.link.creditedAs" class="role">{{ words.as(c.credit.link.creditedAs) }}</span>
+            <em v-if="c.credit.link.edition"
+              ><span>{{ words.edition[0] }}</span
+              >{{ c.credit.link.edition }}<span>{{ words.edition[1] }}</span></em
+            >
+            <em v-if="!c.credit.link.verified">{{ words.unverified }}</em>
           </template>
         </td>
       </tr>
     </tbody>
   </table>
   <details class="said">
-    <summary>What each person did</summary>
+    <summary>{{ words.said }}</summary>
     <dl class="bands">
       <div v-for="{ person, cells } in lines.rows" :key="person.key">
         <dt>{{ person.name }}</dt>
         <dd>
           <p v-for="c in cells.filter((c) => c.credit?.link)" :key="c.record.key">
-            <b>{{ c.record.name }}, {{ c.record.year ?? 'no year' }}</b
-            ><br />{{ linkRoles(c.credit!.link!)
-            }}<template v-if="c.credit!.link!.creditedAs">, credited as {{ c.credit!.link!.creditedAs }}</template
-            ><template v-if="c.credit!.link!.edition">, from the {{ c.credit!.link!.edition }} edition</template>
+            <b>{{ c.record.name }}, {{ c.record.year ?? words.noYearInside }}</b
+            ><br />{{ linkRoles(c.credit!.link!, Infinity, words)
+            }}<template v-if="c.credit!.link!.creditedAs">, {{ words.creditedAs(c.credit!.link!.creditedAs) }}</template
+            ><template v-if="c.credit!.link!.edition"
+              >, {{ words.edition.join(`${c.credit!.link!.edition}`) }}</template
+            >
           </p>
         </dd>
       </div>
     </dl>
   </details>
   <p v-if="graph.edges.some((e) => e.link?.edition)" class="under">
-    An orange year is the first edition on Discogs that credits them.
+    {{ words.orange }}
   </p>
   <template v-if="lines.bands.length">
-    <h3>Who was in which band</h3>
+    <h3>{{ words.bands }}</h3>
     <dl class="bands">
       <div v-for="{ band, members } in lines.bands" :key="band.key">
         <dt>
@@ -79,7 +87,7 @@ const lines = computed(() => chart(props.graph));
         <dd><NameLinks :list="members" /></dd>
       </div>
     </dl>
-    <p class="under">Only the people in this story. Discogs doesn't say when they were members.</p>
+    <p class="under">{{ words.bandsNote }}</p>
   </template>
 </template>
 

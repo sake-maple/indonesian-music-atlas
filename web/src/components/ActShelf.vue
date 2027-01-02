@@ -5,6 +5,7 @@ import { count } from '../lib/words.ts';
 import { shelf } from '../map/shelf.ts';
 import type { Graph } from '../map/graph.ts';
 import { wide } from '../state/screen.ts';
+import { local } from '../state/address.ts';
 
 const props = defineProps<{ acts: { id: number; name: string; records: number }[]; graph: Graph }>();
 const all = computed(() => shelf(props.acts, props.graph.edges));
@@ -58,7 +59,7 @@ const paths = computed(() =>
         :style="{ '--i': i, flexGrow: t.size }"
       >
         <a
-          :href="`/artist/${t.id}`"
+          :href="local(`/artist/${t.id}`)"
           :title="t.name"
           :aria-label="`${t.name}, ${count(t.records, 'record')}`"
           @pointerenter="

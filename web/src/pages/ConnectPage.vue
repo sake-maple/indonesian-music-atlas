@@ -5,7 +5,7 @@ import TroubleNote from '../components/TroubleNote.vue';
 import SearchBox from '../components/SearchBox.vue';
 import type { Hit, Step } from '../lib/api.ts';
 import { count } from '../lib/words.ts';
-import { from, open, routeLink, skip, to } from '../state/address.ts';
+import { from, local, open, routeLink, skip, to } from '../state/address.ts';
 import { hops, names, problem, searching, steps } from '../state/atlas.ts';
 
 const boxes = computed(() =>
@@ -88,7 +88,7 @@ const stops = computed<Step[]>(() =>
     ><input type="checkbox" :checked="skip" @change="open(routeLink(from, to, !skip))" />Skip compilations, so routes
     run through people</label
   >
-  <a v-if="found" class="wonder" href="/how-it-was-built">How does this search work?</a>
+  <a v-if="found" class="wonder" :href="local('/how-it-was-built')">How does this search work?</a>
 </template>
 
 <style>

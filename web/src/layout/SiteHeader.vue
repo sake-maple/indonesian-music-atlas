@@ -1,38 +1,47 @@
 <script setup lang="ts">
+import { computed } from 'vue';
 import SearchBox from '../components/SearchBox.vue';
 import SurpriseButton from '../components/SurpriseButton.vue';
 import type { Hit } from '../lib/api.ts';
-import { at, connecting, connectLink, link, tagLink, telling } from '../state/address.ts';
+import { translate } from '../lib/language.ts';
+import { at, connecting, connectLink, link, local, tagLink, telling } from '../state/address.ts';
+import { frame } from '../state/atlas.ts';
 
 const hitLink = (h: Hit) => (h.type === 'genre' || h.type === 'style' ? tagLink(h.type, h.name) : link(h));
+/** The same page in the other language. */
+const other = computed(() => (frame.value.lang === 'id' ? 'en' : 'id'));
 </script>
 
 <template>
   <header>
     <div class="brand">
       <h1>Indonesian Music Atlas</h1>
-      <a class="by" href="/about">Made by 「ＲＩＣＫ」</a>
+      <div class="by">
+        <a :href="local('/about')">Made by 「ＲＩＣＫ」</a>
+        <a :href="translate(at.path, other)" :hreflang="other" :lang="other">{{ frame.other }}</a>
+      </div>
     </div>
     <div class="find" role="search">
-      <SearchBox
-        :to="hitLink"
-        none="Nothing by that name in the atlas."
-        aria-label="Find a band, record, person, label, studio or style"
-        placeholder="Find a band, record or person"
-      />
+      <SearchBox :to="hitLink" :none="frame.nothing" :aria-label="frame.findAll" :placeholder="frame.find" />
       <SurpriseButton />
     </div>
-    <nav class="nav" aria-label="Main">
+    <nav class="nav" :aria-label="frame.main">
       <a
-        href="/"
+        :href="local('/')"
         :aria-current="
           connecting || telling || ['map', 'about', 'how-it-was-built'].includes(at.page) ? undefined : 'page'
         "
-        ><span>Explore</span></a
+        ><span>{{ frame.explore }}</span></a
       >
-      <a :href="connectLink" :aria-current="connecting ? 'page' : undefined"><span>Connect</span></a>
-      <a href="/stories" :aria-current="telling ? 'page' : undefined"><span>Stories</span></a>
-      <a href="/map" :aria-current="at.page === 'map' ? 'page' : undefined"><span>Whole map</span></a>
+      <a :href="connectLink" :aria-current="connecting ? 'page' : undefined"
+        ><span>{{ frame.connect }}</span></a
+      >
+      <a :href="local('/stories')" :aria-current="telling ? 'page' : undefined"
+        ><span>{{ frame.stories }}</span></a
+      >
+      <a :href="local('/map')" :aria-current="at.page === 'map' ? 'page' : undefined"
+        ><span>{{ frame.map }}</span></a
+      >
     </nav>
   </header>
 </template>
@@ -70,10 +79,17 @@ h1 {
 }
 
 .by {
+  flex: 1 0 100%;
+  display: flex;
+  justify-content: space-between;
+  gap: 0 20px;
   font-size: 12.5px;
   font-weight: 700;
-  padding: 5px 0;
   white-space: nowrap;
+}
+
+.by a {
+  padding: 5px 0;
 }
 
 /* The tabs stand on the card, like the ones on a cassette's inlay. */
@@ -159,7 +175,10 @@ h1 {
   }
 
   .by {
+    flex: none;
+    display: grid;
     font-size: 14px;
+    line-height: 1.3;
   }
 
   /* As wide as the panel below. */
@@ -186,6 +205,11 @@ h1 {
   .brand {
     display: grid;
     padding-bottom: 8px;
+  }
+
+  .by {
+    display: flex;
+    justify-content: flex-start;
   }
 
   h1 {

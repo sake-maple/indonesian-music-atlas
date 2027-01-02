@@ -8,6 +8,7 @@ import { count, monthName } from '../lib/words.ts';
 import { byDecade, perCassette } from '../map/decades.ts';
 import { kept } from '../state/place.ts';
 import { wide } from '../state/screen.ts';
+import { local } from '../state/address.ts';
 
 const props = defineProps<{ news: MonthNews; heading: string }>();
 
@@ -169,8 +170,8 @@ function goTo(decade: number | null) {
       <ul class="meets">
         <li v-for="p in news.pairs" :key="`${p.act.id}-${p.other.id}`">
           <div class="ends">
-            <a :href="`/artist/${p.act.id}`">{{ p.act.name }}</a>
-            <a :href="`/artist/${p.other.id}`">{{ p.other.name }}</a>
+            <a :href="local(`/artist/${p.act.id}`)">{{ p.act.name }}</a>
+            <a :href="local(`/artist/${p.other.id}`)">{{ p.other.name }}</a>
           </div>
           <div class="way" :class="{ none: p.between === null }" aria-hidden="true">
             Before
@@ -182,7 +183,7 @@ function goTo(decade: number | null) {
             Now <span><i class="mini recent"></i></span>
           </div>
           <p>
-            {{ how(p) }} <a class="name" :href="`/release/${p.record.id}`">{{ p.record.title }}</a>{{
+            {{ how(p) }} <a class="name" :href="local(`/release/${p.record.id}`)">{{ p.record.title }}</a>{{
               p.record.year ? `, ${p.record.year}` : ''
             }}.
           </p>
@@ -203,7 +204,7 @@ function goTo(decade: number | null) {
       <div v-for="(acts, s) in shelves" :key="s" class="rack debuts" :style="{ '--n': acts.length }">
         <ol>
           <li v-for="(a, i) in acts" :key="a.id" :style="{ '--i': i }">
-            <a :href="`/artist/${a.id}`" :title="a.name"
+            <a :href="local(`/artist/${a.id}`)" :title="a.name"
               ><b>{{ a.name }}</b
               ><span>{{ a.year ?? '?' }}</span></a
             >
@@ -234,7 +235,7 @@ function goTo(decade: number | null) {
         <h3 :id="`in-${d.decade}`" tabindex="-1">{{ label(d.decade) }}</h3>
         <ol>
           <li v-for="(r, i) in d.records" :key="r.id" :class="KINDS[r.kind].look" :style="{ '--i': Math.min(i, 24) }">
-            <a :href="`/release/${r.id}`"
+            <a :href="local(`/release/${r.id}`)"
               ><i class="tape">{{ r.year ?? '?' }}</i
               >{{ r.title }}</a
             >
@@ -253,7 +254,7 @@ function goTo(decade: number | null) {
         <a
           v-for="(m, i) in news.months"
           :key="m"
-          :href="i ? `/new/${m}` : '/new'"
+          :href="local(i ? `/new/${m}` : '/new')"
           :aria-current="m === news.month ? 'page' : undefined"
           >{{ monthName(m) }}</a
         >

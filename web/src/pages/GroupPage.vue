@@ -8,6 +8,7 @@ import type { Group } from '../lib/api.ts';
 import { count } from '../lib/words.ts';
 import { graph, opened as at, start } from '../state/atlas.ts';
 import { huge, wide } from '../state/screen.ts';
+import { local } from '../state/address.ts';
 
 const props = defineProps<{ group: Group }>();
 const studio = computed(() => at.value.page === 'studio');
@@ -66,7 +67,7 @@ const linked = computed(() => {
     <template v-if="more.length">
       <h2>More acts</h2>
       <div class="list many">
-        <a v-for="a in more" :key="a.id" :href="`/artist/${a.id}`"
+        <a v-for="a in more" :key="a.id" :href="local(`/artist/${a.id}`)"
           ><div>{{ a.name }}</div>
           <span>{{ count(a.records, 'record') }}</span></a
         >
@@ -79,7 +80,7 @@ const linked = computed(() => {
     <template v-if="group.listed.length">
       <h2>{{ at.page === 'label' || studio ? 'Records' : 'Compilations' }}</h2>
       <div class="list many">
-        <a v-for="r in group.listed" :key="r.id" :href="`/release/${r.id}`"
+        <a v-for="r in group.listed" :key="r.id" :href="local(`/release/${r.id}`)"
           ><div>{{ r.title }}</div>
           <span>{{ r.year ?? '?' }}</span></a
         >

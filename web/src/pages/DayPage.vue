@@ -6,6 +6,7 @@ import type { Day } from '../lib/api.ts';
 import { some } from '../lib/credits.ts';
 import { dayAfter, dayName, dayTitle, todayHere } from '../lib/day.ts';
 import { count } from '../lib/words.ts';
+import { local } from '../state/address.ts';
 
 const props = defineProps<{ day: Day; heading: string }>();
 const years = computed(() =>
@@ -27,10 +28,10 @@ const after = computed(() => dayAfter(props.day.day));
       <p v-else>No record in the atlas has this date.</p>
       <p>Most records on Discogs only have a year, so there were surely more. Full dates are rare before 2000.</p>
       <nav class="row days" aria-label="Other days">
-        <a class="go" :href="`/on-this-day/${before}`">← {{ dayName(before) }}</a>
-        <a class="go" :href="`/on-this-day/${after}`">{{ dayName(after) }} →</a>
+        <a class="go" :href="local(`/on-this-day/${before}`)">← {{ dayName(before) }}</a>
+        <a class="go" :href="local(`/on-this-day/${after}`)">{{ dayName(after) }} →</a>
         <DayPicker :day="day.day" />
-        <a v-if="day.day !== todayHere()" class="go" href="/on-this-day">Today</a>
+        <a v-if="day.day !== todayHere()" class="go" :href="local('/on-this-day')">Today</a>
       </nav>
     </section>
     <section v-if="day.records.length" class="credited wall">
@@ -42,7 +43,7 @@ const after = computed(() => dayAfter(props.day.day));
           :class="r.various ? 'track' : 'main'"
           :style="{ '--i': Math.min(i, 24) }"
         >
-          <a :href="`/release/${r.id}`"
+          <a :href="local(`/release/${r.id}`)"
             ><i class="tape">{{ r.year }}</i
             >{{ r.title }}</a
           >

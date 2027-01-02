@@ -3,6 +3,7 @@
 import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui';
 import { computed, ref, watch } from 'vue';
 import { dayName, daysOf, monthOnly, todayHere } from '../lib/day.ts';
+import { local } from '../state/address.ts';
 
 const props = defineProps<{ day: string }>();
 const open = ref(false),
@@ -26,7 +27,7 @@ const today = todayHere();
           <a
             v-for="d in days"
             :key="d"
-            :href="`/on-this-day/${d}`"
+            :href="local(`/on-this-day/${d}`)"
             :aria-label="dayName(d)"
             :aria-current="d === day ? 'page' : undefined"
             :class="{ now: d === today }"

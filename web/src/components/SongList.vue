@@ -2,6 +2,8 @@
 import { computed } from 'vue';
 import type { SongCard } from '../lib/api.ts';
 import { writers } from '../lib/credits.ts';
+import { local } from '../state/address.ts';
+import { words } from '../state/atlas.ts';
 
 /** by: also say who wrote each song. */
 const props = withDefaults(defineProps<{ songs: SongCard[]; by?: boolean }>(), { by: true });
@@ -11,14 +13,14 @@ const most = computed(() => Math.max(...props.songs.map((s) => s.acts)));
 <template>
   <ul class="sung">
     <li v-for="s in songs" :key="s.id">
-      <a :href="`/song/${s.id}`" :style="{ '--part': s.acts / most }">
+      <a :href="local(`/song/${s.id}`)" :style="{ '--part': s.acts / most }">
         <span
           ><b>{{ s.title }}</b
-          ><small v-if="by">{{ writers(s) }}</small></span
+          ><small v-if="by">{{ writers(s, words) }}</small></span
         >
         <span class="many"
           ><b>{{ s.acts }}</b
-          ><small>acts</small></span
+          ><small>{{ words.actsWord }}</small></span
         >
       </a>
     </li>

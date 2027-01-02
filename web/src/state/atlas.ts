@@ -16,6 +16,7 @@ import {
   type Start,
   type Step,
 } from '../lib/api.ts';
+import { WORDS, wordsOf } from '../lib/language.ts';
 import { dayTitle, todayHere } from '../lib/day.ts';
 import { keys, stories } from '../lib/stories.ts';
 import { newsTitle } from '../lib/words.ts';
@@ -50,6 +51,10 @@ export const names = reactive(
 
 /** The address of the page on the screen. It changes with the data, so the old page stays until the next one is ready. */
 export const opened = shallowRef(at.value);
+/** The words around the page, in the language of its address: header, search, footer and errors. */
+export const frame = computed(() => WORDS[opened.value.lang]);
+/** The words of the page itself, which are English as long as it isn't translated. */
+export const words = computed(() => (problem.value ? frame.value : wordsOf(opened.value.page, opened.value.lang)));
 /** Every page but the whole map takes the full width. */
 export const full = computed(() => opened.value.page !== 'map' || !!problem.value);
 const storyAt = ({ page, name }: typeof at.value) =>

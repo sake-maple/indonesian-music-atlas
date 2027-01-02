@@ -8,6 +8,7 @@ import { shelf } from '../web/src/map/shelf.ts';
 import { buildGraph } from '../web/src/map/graph.ts';
 import type { Credit } from '../web/src/lib/api.ts';
 import { editions, hop, linkRoles, listen, medium, part, roles, songs, twins } from '../web/src/lib/credits.ts';
+import { indonesian } from '../web/src/lib/indonesian.ts';
 import { keys, parts, stories } from '../web/src/lib/stories.ts';
 
 test('a part of the atlas becomes nodes and links', () => {
@@ -141,6 +142,16 @@ test('roles read as words, with what matters most first', () => {
     'Track A1, track B2, guitar (Solo)',
   );
   assert.equal(roles(['1', '2', '3', '4'].map((t) => credit('track', null, t))), 'Several tracks');
+  assert.equal(
+    roles(
+      [
+        credit('track', null, 'A1'),
+        ...['Electric Guitar', 'Backing Vocals', 'Mixed By', 'Rebab'].map((r) => credit('credit', r)),
+      ],
+      indonesian,
+    ),
+    'Lagu A1, gitar elektrik, vokal latar, mixing, rebab',
+  );
   const link = (more: object) => ({
     artistId: 1,
     albumId: 1,

@@ -2,7 +2,7 @@
 // One story, or the list of them.
 import StoryInlay from '../components/StoryInlay.vue';
 import { parts, stories } from '../lib/stories.ts';
-import { link } from '../state/address.ts';
+import { link, local } from '../state/address.ts';
 import { graph, story } from '../state/atlas.ts';
 
 const known = (p: { type: string; id: number }) =>
@@ -28,7 +28,7 @@ const known = (p: { type: string; id: number }) =>
   </header>
   <ul class="tales">
     <li v-for="s in stories.filter((s) => s !== story)" :key="s.slug">
-      <a :href="`/story/${s.slug}`"
+      <a :href="local(`/story/${s.slug}`)"
         ><b>{{ s.title }}</b
         ><span>{{ s.summary }}</span></a
       >

@@ -1,8 +1,10 @@
 // The address holds the page's state, so links can be shared and the back button works.
 //   / (the opening page)   /route/<from>/<to>[/all]   /artist/<id>   /release/<id>   /map[/<act>]
 //   /song/<title and writer>   /era/<decade or unknown>   /genre/<name>   /style/<name>   /label/<id>   /studio/<id>   /duplicates   /new[/<month>]   /on-this-day[/<01-02>]   /about   /how-it-was-built   /stories   /story/<slug>
+// The same address after /id is that page in Indonesian, such as /id/artist/<id>. /id is its opening page.
 // src/pages.ts gives each of these a title and picture for shared links, so a new kind of page goes there too.
 import { computed, ref } from 'vue';
+import { split, translate } from '../lib/language.ts';
 
 export const PAGES = [
   '',
@@ -32,14 +34,15 @@ const modern = () => {
 };
 const parse = () => {
   modern();
-  const [, page = '', a, b, all] = location.pathname.split('/');
+  const { lang, path } = split(location.pathname);
+  const [, page = '', a, b, all] = path.split('/');
   let name = a ?? '';
   try {
     name = decodeURIComponent(name);
   } catch {
     /* a broken link: no group has this name */
   }
-  return { page, name, id: Number(a), to: Number(b), all: all === 'all' };
+  return { lang, path, page, name, id: Number(a), to: Number(b), all: all === 'all' };
 };
 export const at = ref(parse());
 export const from = ref(0),
@@ -76,9 +79,16 @@ addEventListener('click', (e) => {
   e.preventDefault();
   open(a.pathname);
 });
+/** An address in the language of the page. Every link of the site goes through this, or through the ones below. */
+export const local = (path: string) => translate(path, at.value.lang);
 export const link = (n: { type: string; id: number | string }) =>
-  `/${n.type === 'record' ? 'release' : ['release', 'label', 'studio', 'song'].includes(n.type) ? n.type : 'artist'}/${n.id}`;
-export const tagLink = (kind: 'genre' | 'style', name: string) => `/${kind}/${encodeURIComponent(name)}`;
-export const routeLink = (a: number, b: number, skipping = skip.value) => `/route/${a}/${b}${skipping ? '' : '/all'}`;
+  local(
+    `/${n.type === 'record' ? 'release' : ['release', 'label', 'studio', 'song'].includes(n.type) ? n.type : 'artist'}/${n.id}`,
+  );
+export const tagLink = (kind: 'genre' | 'style', name: string) => local(`/${kind}/${encodeURIComponent(name)}`);
+export const routeLink = (a: number, b: number, skipping = skip.value) =>
+  local(`/route/${a}/${b}${skipping ? '' : '/all'}`);
 /** The last route, or God Bless to White Shoes And The Couples Company. */
-export const connectLink = computed(() => (from.value ? routeLink(from.value, to.value) : '/route/2305947/1175876'));
+export const connectLink = computed(() =>
+  from.value ? routeLink(from.value, to.value) : local('/route/2305947/1175876'),
+);

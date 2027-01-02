@@ -2,9 +2,9 @@
 // A few records that came out on today's date, for the opening page. It looks like the strip of NewStrip.vue, in green.
 // The page doesn't wait for them, because the first visitor of a day may have to wake the database.
 import { computed, shallowRef } from 'vue';
-import { dayName, todayHere } from '../lib/day.ts';
-import { count } from '../lib/words.ts';
-import { getDay, today as found } from '../state/atlas.ts';
+import { todayHere } from '../lib/day.ts';
+import { getDay, today as found, words } from '../state/atlas.ts';
+import { local } from '../state/address.ts';
 
 const today = todayHere();
 const failed = shallowRef(false);
@@ -22,18 +22,18 @@ const tapes = computed(() => found.value?.records.filter((r) => found.value!.pic
 <template>
   <section v-if="!failed && found?.records.length !== 0" class="strip wall today">
     <div>
-      <h2>On this day</h2>
+      <h2>{{ words.onThisDay }}</h2>
       <p>
         <template v-if="found"
-          >{{ count(found.records.length, 'record') }} <span class="more">came out</span> on
-          {{ dayName(today) }}</template
-        ><template v-else>{{ dayName(today) }}</template
+          >{{ words.records(found.records.length) }} <span class="more">{{ words.cameOut }}</span> {{ words.on }}
+          {{ words.day(today) }}</template
+        ><template v-else>{{ words.day(today) }}</template
         ><span class="more">.</span>
       </p>
     </div>
     <ul v-if="found">
       <li v-for="t in tapes" :key="t.id">
-        <a :href="`/release/${t.id}`"
+        <a :href="local(`/release/${t.id}`)"
           ><i class="tape">{{ t.year }}</i
           >{{ t.title }}</a
         >
@@ -43,7 +43,7 @@ const tapes = computed(() => found.value?.records.filter((r) => found.value!.pic
     <ul v-else aria-hidden="true">
       <li v-for="n in 5" :key="n"><i class="tape">&nbsp;</i></li>
     </ul>
-    <a class="go" href="/on-this-day">See the day</a>
+    <a class="go" :href="local('/on-this-day')">{{ words.seeDay }}</a>
   </section>
 </template>
 

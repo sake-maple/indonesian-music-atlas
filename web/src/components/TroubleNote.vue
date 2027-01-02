@@ -1,20 +1,22 @@
 <script setup lang="ts">
 // A page that can't open: why, and what to do now.
 import { MISSING } from '../lib/api.ts';
-import { tries } from '../state/atlas.ts';
+import { frame, tries } from '../state/atlas.ts';
+import { local } from '../state/address.ts';
 
 defineProps<{ text: string }>();
 </script>
 
 <template>
   <section class="trouble" role="alert">
-    <h2>{{ text === MISSING ? text : "This side won't play" }}</h2>
+    <h2>{{ text === MISSING ? frame.missing : frame.broken }}</h2>
     <p v-if="text === MISSING">
-      The link may be old or mistyped. Search for a name above, or <a href="/">start from the opening page</a>.
+      {{ frame.missingWhy }}<a :href="local('/')">{{ frame.missingStart }}</a
+      >.
     </p>
     <template v-else>
-      <p>{{ text }}</p>
-      <button class="go" @click="tries++">Try again</button>
+      <p>{{ frame.down }}</p>
+      <button class="go" @click="tries++">{{ frame.again }}</button>
     </template>
   </section>
 </template>

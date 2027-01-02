@@ -8,6 +8,7 @@ export interface Story {
   title: string;
   summary: string;
   text: string[];
+  id?: { title: string; summary: string }; // in Indonesian, for the opening page
   song?: string; // the ID of the song it is about, for a link to everyone who recorded it
 }
 
@@ -16,6 +17,10 @@ export const stories: Story[] = [
     slug: 'the-storm-that-came-back',
     title: 'The storm that came back',
     summary: 'A film score from 1977, and the people who kept returning to it.',
+    id: {
+      title: 'Badai yang datang lagi',
+      summary: 'Musik film tahun 1977, dan orang-orang yang terus kembali ke sana.',
+    },
     text: [
       'In 1977, two albums came out with some of the same people on them. On [Guruh Gipsy](r38574258), [Keenan Nasution](a1797399) played drums, [Berlian Hutauruk](a2813311) sang backing vocals, and [Eros Djarot](a2813313) was executive producer. [Chrisye](a1797393), credited as Christian Rahadi, sang and played bass.',
       'The other was [Badai Pasti Berlalu](r17374660), “the storm will surely pass”, with songs from the film of the same name. This time Eros Djarot directed the music, Chrisye and Berlian Hutauruk were the singers, and [Fariz RM](a3675544) played drums. Thirty years later, Rolling Stone Indonesia ranked it the best Indonesian album of all time.',

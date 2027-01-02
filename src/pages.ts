@@ -3,6 +3,7 @@
 import type { Pool } from 'pg';
 import { some, writers } from '../web/src/lib/credits.ts';
 import { dayName, dayTitle, isDay } from '../web/src/lib/day.ts';
+import { split, translate, WORDS } from '../web/src/lib/language.ts';
 import { stories } from '../web/src/lib/stories.ts';
 import { count, monthName, newsTitle } from '../web/src/lib/words.ts';
 import type { News } from './news.ts';
@@ -60,7 +61,10 @@ const between = (first: number | null, last: number | null) =>
   first ? (first === last ? ` from ${first}` : ` from ${first} to ${last}`) : '';
 
 /** The card of a page, or nothing if there is no such page. Only asks the database when the address could exist. */
-async function read(db: Pool, path: string): Promise<Card | undefined> {
+async function read(db: Pool, address: string): Promise<Card | undefined> {
+  const { lang, path } = split(address),
+    w = WORDS[lang];
+  if (address === translate('/', lang)) return { title: '', text: w.site, findable: true };
   const [, page = '', a, b, all, ...rest] = path.split('/');
   if (rest.length) return undefined;
   const id = (text = '') => (/^[1-9]\d{0,9}$/.test(text) && Number(text) < 2 ** 31 ? Number(text) : 0);
@@ -121,7 +125,7 @@ async function read(db: Pool, path: string): Promise<Card | undefined> {
   if (page === 'artist' || page === 'map') {
     const act = id(a) && (await row(ARTIST_CARD, id(a)));
     if (!act) return undefined;
-    const records = count(act.records, 'record'),
+    const records = (page === 'map' ? WORDS.en : w).records(act.records),
       tape: Cassette = { colour: 'orange', top: span(act.first, act.last), title: act.name, line: records };
     if (page === 'map')
       return {
@@ -131,7 +135,7 @@ async function read(db: Pool, path: string): Promise<Card | undefined> {
       };
     return {
       title: act.name,
-      text: `${act.name} is on ${records}${between(act.first, act.last)}. See each one, and who else is on it.`,
+      text: w.actCard(act.name, records, act.first, act.last),
       tape,
       findable: act.records >= KNOWN && act.id === id(a),
     };
@@ -207,13 +211,20 @@ export function dress(html: string, card: Card | undefined, path: string): strin
       new RegExp(`(<meta\\s+(?:name|property)="${name}"\\s+content=")[^"]*`),
       (_, start: string) => start + plain(value),
     );
-  let page = put(html, 'robots', card?.findable ? 'nofollow' : 'noindex, nofollow');
+  const { lang, path: bare } = split(path);
+  // In Indonesian, only the opening page for now: each act page more is one more that a search engine can wake Neon with.
+  const findable = card?.findable && (lang === 'en' || bare === '/');
+  let page = put(html, 'robots', findable ? 'nofollow' : 'noindex, nofollow').replace(
+    '<html lang="en"',
+    `<html lang="${lang}"`,
+  );
+  if (bare !== '/') page = page.replace(/\s*<link rel="alternate"[^>]*>/g, ''); // those are about the opening page
   if (!card) return page;
-  page = page.replace(/<title>[^<]*/, () => `<title>${plain(`${card.title} · ${NAME}`)}`);
-  page = put(put(put(page, 'description', card.text), 'og:title', card.title), 'og:description', card.text);
+  page = page.replace(/<title>[^<]*/, () => `<title>${plain([card.title, NAME].filter(Boolean).join(' · '))}`);
+  page = put(put(put(page, 'description', card.text), 'og:title', card.title || NAME), 'og:description', card.text);
   if (!card.tape || !drawable(card.tape.title)) return page;
   page = put(page, 'og:image', `${SITE}/picture${path}.png`);
-  return put(page, 'og:image:alt', `A cassette with “${card.tape.title}” on its label.`);
+  return put(page, 'og:image:alt', WORDS[lang].tapeAlt(card.tape.title));
 }
 
 /** Every address that isn't a file or the API. html: the built web/index.html. */
@@ -244,6 +255,7 @@ export function buildPages(db: Pool, html: string) {
         const { rows } = await inTime(db.query<{ page: string; name: string }>(FINDABLE, [KNOWN]));
         const paths = [
           '/',
+          translate('/', 'id'),
           ...Object.keys(FIXED).flatMap((p) => (FIXED[p]!.findable ? `/${p}` : [])),
           ...stories.map((s) => `/story/${s.slug}`),
           ...rows.map((r) => `/${r.page}/${encodeURIComponent(r.name)}`),
