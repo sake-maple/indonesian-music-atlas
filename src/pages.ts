@@ -157,22 +157,22 @@ async function read(db: Pool, path: string): Promise<Card | undefined> {
       findable: true,
     };
   }
-  if (['era', 'genre', 'style', 'label'].includes(page)) {
+  if (['era', 'genre', 'style', 'label', 'studio'].includes(page)) {
     let name = '';
     try {
       name = decodeURIComponent(a);
     } catch {
       return undefined;
     }
-    const byId = page === 'era' || page === 'label';
+    const byId = page === 'era' || page === 'label' || page === 'studio';
     if (byId ? !id(a) && !(page === 'era' && a === 'unknown') : !name || name.length > 100 || name.includes('\0'))
       return undefined;
-    const group = await row(GROUP_CARD, page, byId ? '' : name, byId ? id(a) : 0);
+    const group = await row(GROUP_CARD(page), page, byId ? '' : name, byId ? id(a) : 0);
     if (!group.records) return undefined;
     const records = count(group.records, 'record');
     return {
       title: group.name,
-      text: `${records}${page === 'era' ? '' : between(group.first, group.last)}, and the acts who made them.`,
+      text: `${records}${page === 'studio' ? ' recorded here' : ''}${page === 'era' ? '' : between(group.first, group.last)}, and the acts who made them.`,
       tape: {
         colour: 'green',
         top: page === 'era' ? 'Decade' : span(group.first, group.last),

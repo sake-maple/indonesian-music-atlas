@@ -67,6 +67,11 @@ const listening = computed(() =>
             ><template v-else>{{ l.name }}</template
             >{{ l.catalogNumber === 'none' ? '' : ` ${l.catalogNumber}` }}</template
           >
+          <template v-if="release.studios.length"><br />Recorded at: </template>
+          <template v-for="(s, i) in release.studios" :key="s.id"
+            >{{ i ? ', ' : '' }}<a v-if="s.records > 1" :href="`/studio/${s.id}`">{{ s.name }}</a
+            ><template v-else>{{ s.name }}</template></template
+          >
         </p>
         <nav class="row" aria-label="Listen">
           <a v-for="s in listening" :key="s.name" class="go" :href="s.url" target="_blank" rel="noopener"

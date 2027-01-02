@@ -54,6 +54,7 @@ create table members (
   primary key (band_id, member_id)
 );
 
+-- Studios too: on Discogs they are labels with the same kind of ID.
 create table labels (
   id   integer primary key,
   name text not null
@@ -79,6 +80,14 @@ create table release_labels (
   catalog_number text not null,
   primary key (release_id, label_id, catalog_number)
 );
+
+-- Where a release was recorded. Only about one in fifteen says so.
+create table release_studios (
+  release_id integer not null references releases,
+  studio_id  integer not null references labels,
+  primary key (release_id, studio_id)
+);
+create index on release_studios (studio_id);
 
 -- The whole map, worked out by src/load-map.ts after each load. Kept until then, so the site always has one.
 create table if not exists public.whole_map (

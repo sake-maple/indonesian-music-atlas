@@ -119,6 +119,13 @@ select r.id, r.master_id as "masterId", r.title, r.year, r.released, r.country, 
     union select least(x.id, y.id), greatest(x.id, y.id), true from discogs_aliases d join mine x on x.profile = d.artist_id join mine y on y.profile = d.alias_id where x.id <> y.id) s) as "sameAs"
 from releases r where r.id = $1`;
 
+/** Where any version of release $1 was recorded. records: how many the studio has in the atlas. */
+export const STUDIOS = `
+select l.id, ${LABEL_NAME} as name, (select count(distinct al.album_id)::int from release_studios o join albums al using (release_id) where o.studio_id = l.id) as records
+from labels l where l.id in (
+  select s.studio_id from release_studios s join albums al using (release_id) where al.album_id = (select album_id from albums where release_id = $1))
+order by name, l.id`;
+
 export const CANONICAL = `
 select a.id, a.display_name as name from unnest($1::int[]) with ordinality x(id, n)
 left join artist_aliases al on al.alias_id = x.id join artists a on a.id = coalesce(al.artist_id, x.id)
@@ -299,24 +306,27 @@ with heard as (${HEARD}
 select (select coalesce(json_agg(id order by id), '[]') from act) as artist, (select coalesce(json_agg(id order by id), '[]') from record) as release,
   (select coalesce(json_agg(id order by id), '[]') from songs) as song`;
 
-// Albums with something in common. $1: kind, $2: genre or style, $3: decade or label.
-const PICKED = `with ${ALBUM_YEARS}, picked as materialized (
+// Albums with something in common. $1: kind, $2: genre or style, $3: decade, label or studio.
+// Only a studio's page reads release_studios, so the others also work before the first load that makes that table.
+const PICKED = (kind: string) => `with ${ALBUM_YEARS}, picked as materialized (
   select id, year from album where case $1
     when 'era' then coalesce(year / 10 * 10, 0) = $3::int
     when 'label' then id in (select al.album_id from al join release_labels rl using (release_id) join labels l on l.id = rl.label_id where l.id = $3 and ${REAL_LABEL})
+${kind === 'studio' ? "    when 'studio' then id in (select al.album_id from al join release_studios s using (release_id) where s.studio_id = $3)\n" : ''}\
     when 'genre' then id in (select al.album_id from al join releases r on r.id = al.release_id where $2 = any(r.genres))
     else id in (select al.album_id from al join releases r on r.id = al.release_id where $2 = any(r.styles)) end
 )`;
 const GROUP_NAME = `case $1 when 'era' then case $3::int when 0 then 'Year unknown' else $3 || 's' end
-    when 'label' then (select ${LABEL_NAME} from labels l where l.id = $3) else $2 end`;
+    when 'label' then (select ${LABEL_NAME} from labels l where l.id = $3)
+    when 'studio' then (select ${LABEL_NAME} from labels l where l.id = $3) else $2 end`;
 
 // Those albums, and the acts that released them.
 // The totals count everything. The lists stop at 100, because a genre can hold thousands.
-export const GROUP = `
-${PICKED}, act as (
+export const GROUP = (kind: string) => `
+${PICKED(kind)}, act as (
   select artist_id as id, count(*)::int as records from released where album_id in (select id from picked) group by 1
 ), listed as (
-  select p.id, r.title, p.year from picked p join releases r using (id) where $1 = 'label' or p.id not in (select album_id from released)
+  select p.id, r.title, p.year from picked p join releases r using (id) where $1 in ('label', 'studio') or p.id not in (select album_id from released)
 )
 select ${GROUP_NAME} as name,
   (select count(*)::int from picked) as records, (select count(*)::int from act) as "actCount", (select count(*)::int from listed) as "listedCount",
@@ -376,8 +386,8 @@ export const SONG_CARD_OF = `
 select title, writers, either, act_count as acts, (select min((r->>'year')::int) from json_array_elements(acts) a, json_array_elements(a->'records') r) as first from songs where id = $1`;
 
 /** The same parameters as GROUP. */
-export const GROUP_CARD = `
-${PICKED}
+export const GROUP_CARD = (kind: string) => `
+${PICKED(kind)}
 select ${GROUP_NAME} as name, count(*)::int as records, min(year) as first, max(year) as last from picked`;
 
 /** The same day as DAY. */

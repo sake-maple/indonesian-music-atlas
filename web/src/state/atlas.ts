@@ -35,7 +35,7 @@ export const pairs = shallowRef<Pairs>(); // the possible duplicates read so far
 export const news = shallowRef<MonthNews>(); // what a month brought
 export const day = shallowRef<Day>(); // what came out on a day of the year
 export const today = shallowRef<Day>(); // the same for the visitor's own date, on the opening page
-export const group = shallowRef<Group>(); // the decade, genre, style or label being looked at
+export const group = shallowRef<Group>(); // the decade, genre, style, label or studio being looked at
 export const failed = ref(''); // the site can't start
 export const problem = ref(''); // this page can't open
 export const searching = ref(false); // for a route
@@ -111,7 +111,7 @@ export const getPairs = (name = '', skip = 0) =>
 
 export const getDay = (on: string) => get<Day>(`/day?day=${encodeURIComponent(on)}`);
 
-const GROUPS = ['era', 'genre', 'style', 'label'];
+const GROUPS = ['era', 'genre', 'style', 'label', 'studio'];
 interface Data {
   steps?: Step[];
   artist?: ArtistDetail;

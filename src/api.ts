@@ -16,6 +16,7 @@ import {
   SONG,
   SONGS_ON,
   START,
+  STUDIOS,
   SURPRISES,
   TAGS,
   type Ids,
@@ -63,7 +64,7 @@ export function buildApi(db: Pool, opts: FastifyServerOptions = {}) {
       .send({ statusCode: 500, error: 'Internal Server Error', message: 'The atlas is not responding' });
   });
 
-  /** The answer, or nothing while the database has no songs or news yet: a merge updates the site a few minutes before the first load that makes them. */
+  /** The answer, or nothing while the database has no songs, news or studios yet: a merge updates the site a few minutes before the first load that makes them. */
   const newerRows = async (sql: string, values: unknown[] = []) => {
     try {
       return (await db.query(sql, values)).rows;
@@ -118,11 +119,12 @@ export function buildApi(db: Pool, opts: FastifyServerOptions = {}) {
   });
 
   app.get<{ Params: { id: number } }>('/releases/:id', { schema: { params: idParams } }, async (req, reply) => {
-    const [{ rows }, [on]] = await Promise.all([
+    const [{ rows }, [on], studios] = await Promise.all([
       db.query(RELEASE, [req.params.id]),
       newerRows(SONGS_ON, [req.params.id]),
+      newerRows(STUDIOS, [req.params.id]),
     ]);
-    return rows[0] ? { ...rows[0], songPages: on?.songs ?? [] } : reply.code(404).send(missing);
+    return rows[0] ? { ...rows[0], songPages: on?.songs ?? [], studios } : reply.code(404).send(missing);
   });
 
   app.get<{ Params: { song: string } }>(
@@ -257,7 +259,7 @@ export function buildApi(db: Pool, opts: FastifyServerOptions = {}) {
           type: 'object',
           required: ['kind'],
           properties: {
-            kind: { enum: ['era', 'genre', 'style', 'label'] },
+            kind: { enum: ['era', 'genre', 'style', 'label', 'studio'] },
             name: { type: 'string', maxLength: 100, default: '' },
             id: { type: 'integer', minimum: -2147483648, maximum: 2147483647, default: 0 },
           },
@@ -265,15 +267,15 @@ export function buildApi(db: Pool, opts: FastifyServerOptions = {}) {
       },
     },
     async (req, reply) => {
-      // A decade or label goes by its ID, a genre or style by its name. The site sends both, and they have to agree.
+      // A decade, label or studio goes by its ID, a genre or style by its name. The site sends both, and they have to agree.
       const { kind, name, id: given } = req.query;
       const agree =
         kind === 'genre' || kind === 'style'
           ? given === 0
           : ['', String(given), given === 0 ? 'unknown' : ''].includes(name);
       if (!agree) return reply.code(404).send(missing);
-      const group = (await db.query(GROUP, [req.query.kind, req.query.name, req.query.id])).rows[0];
-      if (!group.records) return reply.code(404).send(missing);
+      const [group] = await newerRows(GROUP(kind), [kind, name, given]);
+      if (!group?.records) return reply.code(404).send(missing);
       const ids = (list: { id: number }[]) => list.map((x) => x.id);
       if (!group.acts.length) return { ...group, map: await map([], ids(group.listed)) };
       const [drawn, near] = await Promise.all([map(ids(group.acts), []), db.query(NEAR, [ids(group.acts)])]);

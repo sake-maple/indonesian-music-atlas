@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// A decade, genre, style or label.
+// A decade, genre, style, label or studio.
 import { computed } from 'vue';
 import ActShelf from '../components/ActShelf.vue';
 import DecadeTapes from '../components/DecadeTapes.vue';
@@ -10,6 +10,7 @@ import { graph, opened as at, start } from '../state/atlas.ts';
 import { huge, wide } from '../state/screen.ts';
 
 const props = defineProps<{ group: Group }>();
+const studio = computed(() => at.value.page === 'studio');
 const shelved = computed(() => props.group.acts.slice(0, huge.value ? 40 : 30));
 const more = computed(() => props.group.acts.slice(shelved.value.length));
 const linked = computed(() => {
@@ -25,7 +26,13 @@ const linked = computed(() => {
       <p>
         <b
           >{{ count(group.records, 'record') }} in the atlas{{
-            at.page === 'era' && !at.id ? ' without a year on Discogs' : ''
+            at.page === 'era' && !at.id
+              ? ' without a year on Discogs'
+              : studio
+                ? group.records === 1
+                  ? ' was recorded here'
+                  : ' were recorded here'
+                : ''
           }}.</b
         >{{ ' ' }}
         <template v-if="shelved.length">
@@ -36,7 +43,7 @@ const linked = computed(() => {
         </template>
         {{ ' '
         }}<a
-          v-if="at.page === 'label' && at.id > 0"
+          v-if="(at.page === 'label' || studio) && at.id > 0"
           :href="`https://www.discogs.com/label/${at.id}`"
           target="_blank"
           rel="noopener"
@@ -49,7 +56,8 @@ const linked = computed(() => {
     <p v-if="at.page === 'era' && at.id">
       By the earliest year Discogs has for each record. Some may be reissues of older music.
     </p>
-    <template v-if="at.page !== 'label'">
+    <p v-if="studio">Most records on Discogs don't say where they were recorded, so there may be more.</p>
+    <template v-if="at.page !== 'label' && !studio">
       <h2>{{ at.page === 'era' ? 'Pull out another' : 'Pull out a decade' }}</h2>
       <DecadeTapes />
       <h2>Browse by genre</h2>
@@ -69,7 +77,7 @@ const linked = computed(() => {
       </p>
     </template>
     <template v-if="group.listed.length">
-      <h2>{{ at.page === 'label' ? 'Records' : 'Compilations' }}</h2>
+      <h2>{{ at.page === 'label' || studio ? 'Records' : 'Compilations' }}</h2>
       <div class="list many">
         <a v-for="r in group.listed" :key="r.id" :href="`/release/${r.id}`"
           ><div>{{ r.title }}</div>
