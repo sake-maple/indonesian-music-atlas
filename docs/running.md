@@ -96,6 +96,8 @@ Then open http://localhost:5173. `npm run web:build` makes the production files 
 | `/duplicates?q=eko&skip=100` | Pairs of profiles that may be one person, 100 at a time, and how many there are. Both parts are optional |
 | `/start` | The opening page: decades, genres, the most recorded songs, acts to start from and a summary of what is new |
 | `/new?month=2027-01` | What a month brought: records, acts and names that share a record for the first time. Without `month`, the latest |
+| `/day?day=01-02` | The records that came out on 2 January of any year, from old to new. `picks` are the few for the opening page |
+| `/surprises` | The IDs that "Surprise me" picks from: acts, records and songs |
 | `/group?kind=era&id=2000` | The records and acts of a decade. Also `kind=genre&name=Jazz`, `kind=style&name=Punk` and `kind=label&id=482669`. Lists stop at 100 |
 | `/map?open=a3675544` | One artist (`a`) or release (`r`), and what is next to it |
 | `/whole` | The whole map: every act with its place, and the lines between them. `npm run db:load` works it out |

@@ -6,6 +6,7 @@ import {
   readMap,
   ARTIST,
   CANONICAL,
+  DAY,
   DUPLICATES,
   FIND_SONGS,
   GROUP,
@@ -15,9 +16,12 @@ import {
   SONG,
   SONGS_ON,
   START,
+  SURPRISES,
   TAGS,
   type Ids,
 } from './queries.ts';
+import { isDay } from '../web/src/lib/day.ts';
+import { highlights, type Dated } from './day.ts';
 import { tease, type News } from './news.ts';
 import { findRoute } from './route.ts';
 
@@ -220,6 +224,30 @@ export function buildApi(db: Pool, opts: FastifyServerOptions = {}) {
       return found?.doc ? { ...found.doc, months: found.months } : reply.code(404).send(missing);
     },
   );
+
+  // The site sends the visitor's own date, so there is one answer for each day of the year, and Vercel keeps them all.
+  app.get<{ Querystring: { day: string } }>(
+    '/day',
+    {
+      schema: {
+        querystring: {
+          type: 'object',
+          required: ['day'],
+          properties: { day: { type: 'string', pattern: '^(0[1-9]|1[0-2])-[0-3]\\d$' } },
+        },
+      },
+    },
+    async (req, reply) => {
+      const { day } = req.query;
+      if (!isDay(day)) return reply.code(404).send(missing);
+      const { rows } = await db.query<Dated>(DAY, [day]);
+      const records = rows.map((r) => ({ id: r.id, title: r.title, year: r.year, various: r.various, by: r.by }));
+      return { day, records, picks: highlights(rows) };
+    },
+  );
+
+  // Everything "Surprise me" can open. The site picks, because Vercel would keep one random answer for everybody.
+  app.get('/surprises', async () => (await db.query(SURPRISES)).rows[0]);
 
   app.get<{ Querystring: { kind: string; name: string; id: number } }>(
     '/group',

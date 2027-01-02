@@ -51,6 +51,8 @@ test('an address that cannot exist, or with extra words, does not reach the data
     '/era/abc',
     '/new/2027-13',
     '/new/january',
+    '/on-this-day/02-30',
+    '/on-this-day/1-2',
     '/genre/%',
     '/genre/a%00',
     '/song/A-1',

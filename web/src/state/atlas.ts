@@ -5,6 +5,7 @@ import {
   get,
   MISSING,
   type ArtistDetail,
+  type Day,
   type Group,
   type MapData,
   type MonthNews,
@@ -15,6 +16,7 @@ import {
   type Start,
   type Step,
 } from '../lib/api.ts';
+import { dayTitle, todayHere } from '../lib/day.ts';
 import { keys, stories } from '../lib/stories.ts';
 import { newsTitle } from '../lib/words.ts';
 import { buildGraph, type Edge, type Graph } from '../map/graph.ts';
@@ -31,6 +33,8 @@ export const release = shallowRef<ReleaseDetail>();
 export const song = shallowRef<SongDetail>();
 export const pairs = shallowRef<Pairs>(); // the possible duplicates read so far
 export const news = shallowRef<MonthNews>(); // what a month brought
+export const day = shallowRef<Day>(); // what came out on a day of the year
+export const today = shallowRef<Day>(); // the same for the visitor's own date, on the opening page
 export const group = shallowRef<Group>(); // the decade, genre, style or label being looked at
 export const failed = ref(''); // the site can't start
 export const problem = ref(''); // this page can't open
@@ -62,6 +66,7 @@ export const title = computed(() => {
     map: chosen.value ? `${chosen.value[1]} on the map` : 'Whole map',
     duplicates: 'Possible duplicates',
     new: news.value ? newsTitle(opened.value.name && news.value.month) : '',
+    'on-this-day': day.value ? dayTitle(opened.value.name && day.value.day) : '',
     about: 'About',
     'how-it-was-built': 'How it was built',
     stories: 'Stories',
@@ -104,6 +109,8 @@ const openingMap = () =>
 export const getPairs = (name = '', skip = 0) =>
   get<Pairs>(`/duplicates?q=${encodeURIComponent(name.trim())}&skip=${skip}`);
 
+export const getDay = (on: string) => get<Day>(`/day?day=${encodeURIComponent(on)}`);
+
 const GROUPS = ['era', 'genre', 'style', 'label'];
 interface Data {
   steps?: Step[];
@@ -112,6 +119,7 @@ interface Data {
   song?: SongDetail;
   pairs?: Pairs;
   news?: MonthNews;
+  day?: Day;
   group?: Group;
   map?: MapData;
 }
@@ -138,6 +146,7 @@ async function read(address: typeof at.value): Promise<Data> {
   if (page === 'song') return { song: await get<SongDetail>(`/songs/${encodeURIComponent(name)}`) };
   if (page === 'duplicates') return { pairs: await getPairs() };
   if (page === 'new') return { news: await get<MonthNews>(`/new${name ? `?month=${encodeURIComponent(name)}` : ''}`) };
+  if (page === 'on-this-day') return { day: await getDay(name || todayHere()) };
   if (tale) return { map: await get<MapData>(`/map?only=${keys(tale)}`) };
   if (page === 'map') {
     whole.value ??= await get<Whole>('/whole');
@@ -200,6 +209,7 @@ export async function load(): Promise<(() => boolean) | undefined> {
     song.value = next.song;
     pairs.value = next.pairs;
     news.value = next.news;
+    day.value = next.day;
     group.value = next.group;
     problem.value = error;
     searching.value = false;

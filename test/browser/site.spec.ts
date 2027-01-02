@@ -36,6 +36,7 @@ test('nothing on any page is drawn over the search results', async ({ page }) =>
     '/era/1970',
     '/genre/Jazz',
     '/new',
+    '/on-this-day/12-10',
     '/stories',
     `/story/${stories[0]!.slug}`,
     '/how-it-was-built',
@@ -170,7 +171,9 @@ test('a shared link has the title that the page itself shows, and a picture', as
     '/how-it-was-built',
     '/duplicates',
     '/new',
+    '/on-this-day/12-10',
     '/new/2026-12',
+    '/on-this-day',
   ]) {
     const html = await (await request.get(path)).text(),
       title = html.match(/<title>([^<]*)/)![1]!;
@@ -334,6 +337,52 @@ test('the opening page leads to what is new, and Back keeps the filter there', a
   await expect(page.getByText('That is not in the atlas.')).toBeVisible();
 });
 
+test('the opening page shows what came out on the date where the visitor is, and leads to other days', async ({
+  browser,
+}) => {
+  // 9 December at 20:00 in UTC is already 10 December in Jakarta.
+  const context = await browser.newContext({ timezoneId: 'Asia/Jakarta', reducedMotion: 'reduce' });
+  const page = await context.newPage();
+  await page.clock.setFixedTime(new Date('2027-12-09T20:00:00Z'));
+  await page.goto('/');
+  const strip = page.locator('.strip.today');
+  await expect(strip).toContainText('came out on 10 December');
+  await expect(strip.getByRole('link', { name: 'Katakan' })).toBeVisible();
+  await strip.getByRole('link', { name: 'See the day' }).click();
+  await expect(page).toHaveURL('/on-this-day');
+  await expect(page.getByRole('heading', { level: 2, name: 'On this day' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Today' })).toHaveCount(0);
+  await page.getByRole('link', { name: '← 9 December' }).click();
+  await expect(page.getByRole('heading', { level: 2, name: 'On 9 December' })).toBeVisible();
+  await page.getByRole('link', { name: 'Today' }).click();
+  await expect(page.locator('.wall').getByRole('link', { name: 'Katakan' })).toBeVisible();
+  await context.close();
+});
+
+test('the opening page does not wait for the day, and does without it', async ({ page }) => {
+  await page.route('**/api/day?*', (route) => route.abort());
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Pull out a decade' })).toBeVisible();
+  await expect(page.locator('.strip.today')).toHaveCount(0);
+});
+
+test('"Surprise me" opens another page each time, also when its list does not load', async ({ page }) => {
+  await page.goto('/about');
+  const button = page.getByRole('button', { name: 'Surprise me' });
+  await page.route('**/api/surprises', (route) => route.abort());
+  await button.click();
+  await expect(page).toHaveURL(/\/artist\/\d+$/);
+  await page.unroute('**/api/surprises');
+  for (let i = 0; i < 4; i++) {
+    const before = page.url();
+    await button.click();
+    await expect(page).not.toHaveURL(before);
+    await expect(page).toHaveURL(/\/(artist|release|song)\//);
+    await expect(page.locator('main')).toHaveAttribute('aria-busy', 'false');
+    await expect(page.locator('main').getByText('That is not in the atlas.')).toHaveCount(0);
+  }
+});
+
 test('no page scrolls sideways on a phone', async ({ page }) => {
   const pages = [
     '',
@@ -349,6 +398,7 @@ test('no page scrolls sideways on a phone', async ({ page }) => {
     '/how-it-was-built',
     '/duplicates',
     '/new',
+    '/on-this-day/12-10',
     '/map',
     `/map/${SORE}`,
   ];

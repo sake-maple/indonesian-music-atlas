@@ -13,6 +13,7 @@ It holds 13,167 acts and 30,052 records, from the 1920s to today (December 2026)
 - **[Explore](https://indonesian-music-atlas.vercel.app/):** start from an act, decade, genre or label, and click your way from one to the next
 - **[Songs](https://indonesian-music-atlas.vercel.app/song/bengawansolo-2279221):** everyone who recorded a song, decade by decade, such as the 82 acts with Bengawan Solo
 - **New this month:** the records, acts and connections that each monthly update brought, and how old they really are
+- **[On this day](https://indonesian-music-atlas.vercel.app/on-this-day):** what came out on today's date in other years. Or press **Surprise me** for a random act, record or song
 - **[Whole map](https://indonesian-music-atlas.vercel.app/map):** every act at once. Find anyone on it, and see who they are linked to
 
 Made by [「ＲＩＣＫ」](https://github.com/sake-maple).

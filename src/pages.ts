@@ -2,11 +2,12 @@
 // The page itself is the same file for every address. web/src/state/address.ts reads the address again and fills it.
 import type { Pool } from 'pg';
 import { some, writers } from '../web/src/lib/credits.ts';
+import { dayName, dayTitle, isDay } from '../web/src/lib/day.ts';
 import { stories } from '../web/src/lib/stories.ts';
 import { count, monthName, newsTitle } from '../web/src/lib/words.ts';
 import type { News } from './news.ts';
 import { drawable, picture, type Cassette } from './picture.ts';
-import { ARTIST_CARD, CANONICAL, FINDABLE, GROUP_CARD, RELEASE_CARD, SONG_CARD_OF } from './queries.ts';
+import { ARTIST_CARD, CANONICAL, DAY_CARD, FINDABLE, GROUP_CARD, RELEASE_CARD, SONG_CARD_OF } from './queries.ts';
 
 export const SITE = 'https://indonesian-music-atlas.vercel.app';
 const NAME = 'Indonesian Music Atlas';
@@ -44,6 +45,7 @@ const FIXED: Record<string, Card> = {
     title: newsTitle(),
     text: 'Which records, acts and connections the latest Discogs data brought to the atlas.',
   },
+  'on-this-day': { title: dayTitle(), text: 'Indonesian records that came out on today’s date, in other years.' },
   about: { title: 'About', text: 'What the atlas is, where its credits come from, and who made it.' },
   'how-it-was-built': {
     title: 'How it was built',
@@ -93,6 +95,16 @@ async function read(db: Pool, path: string): Promise<Card | undefined> {
       title,
       text: `${records} and ${count(doc.acts.length, 'act')} joined the atlas. See who they are, and who met for the first time.`,
       tape: { colour: 'orange', top: 'New', title: monthName(a), line: records },
+    };
+  }
+  if (page === 'on-this-day') {
+    const found = isDay(a) && (await row(DAY_CARD, a));
+    if (!found) return undefined;
+    const records = count(found.records, 'record');
+    return {
+      title: dayTitle(a),
+      text: `${records} in the atlas came out on ${dayName(a)}${span(found.first, found.last) && ` (${span(found.first, found.last)})`}.`,
+      tape: { colour: 'green', top: 'On this day', title: dayName(a), line: records },
     };
   }
   if (page === 'story') {

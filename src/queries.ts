@@ -255,6 +255,50 @@ select (select month from source) as month,
   (select coalesce(json_agg(json_build_object('id', a.id, 'name', a.display_name, 'decade', k.decade) order by k.decade, k.place), '[]')
    from ranked k join artists a using (id) where k.place = 1 or (k.place = 2 and k.compilations > 0)) as starts`;
 
+/** How many compilations an act is on, which says better how well people know it than its number of records. */
+const HEARD = `
+  select coalesce(x.artist_id, c.artist_id) as id, count(distinct al.album_id)::int as compilations
+  from credits c join albums al using (release_id) left join artist_aliases x on x.alias_id = c.artist_id
+  where c.kind = 'track' and al.compilation group by 1`;
+
+/**
+ * The albums that first came out on day $1 of a year, such as 01-02. Most versions only have a year, so an album counts
+ * only if its full date is from its earliest year. The date of a reissue says nothing about the album.
+ */
+const ON_DAY = `
+on_day as (
+  select al.album_id as id, min(r.year) as year, bool_or(al.compilation) as various
+  from (select distinct album_id from releases r join albums on release_id = r.id where r.released like '____-' || $1) d
+  join albums al using (album_id) join releases r on r.id = al.release_id group by 1
+  having min(r.released) filter (where r.released ~ '^\\d{4}-\\d\\d-\\d\\d$' and r.released !~ '-00'
+    and array_to_string(r.formats, ', ') !~ '\\m(Reissue|Repress)\\M') = min(r.year) || '-' || $1
+)`;
+export const DAY = `
+with ${ON_DAY}, heard as materialized (${HEARD}
+)
+select d.id, r.title, d.year, d.various, coalesce(m.by, '[]') as by, coalesce(m.known, 0) as known, r.genres, r.styles
+from on_day d join releases r using (id) left join lateral (
+  select json_agg(name order by place) as by, max(compilations) as known from (
+    select a.id, a.display_name as name, min(c.id) as place from credits c
+    left join artist_aliases x on x.alias_id = c.artist_id join artists a on a.id = coalesce(x.artist_id, c.artist_id) and a.flag is null
+    where c.release_id = d.id and c.kind = 'main' group by 1) n left join heard using (id)) m on true
+order by d.year, r.title, d.id`;
+
+/** For "Surprise me": acts that people may know, records of theirs with many people on them, and every song. A few thousand in all, so the pages stay in Vercel's copies. */
+export const SURPRISES = `
+with heard as (${HEARD}
+), released as (
+  select distinct coalesce(x.artist_id, c.artist_id) as id, al.album_id from credits c join albums al using (release_id)
+  join artists a on a.id = c.artist_id and a.flag is null left join artist_aliases x on x.alias_id = c.artist_id where c.kind = 'main' and not al.compilation
+), act as materialized (
+  select id from released join heard using (id) where compilations >= 2 group by 1 having count(*) >= 3
+), record as (
+  select album_id as id from albums join links using (release_id) where album_id in (select album_id from released join act using (id))
+  group by 1 having count(distinct artist_id) >= 8
+)
+select (select coalesce(json_agg(id order by id), '[]') from act) as artist, (select coalesce(json_agg(id order by id), '[]') from record) as release,
+  (select coalesce(json_agg(id order by id), '[]') from songs) as song`;
+
 // Albums with something in common. $1: kind, $2: genre or style, $3: decade or label.
 const PICKED = `with ${ALBUM_YEARS}, picked as materialized (
   select id, year from album where case $1
@@ -335,6 +379,10 @@ select title, writers, either, act_count as acts, (select min((r->>'year')::int)
 export const GROUP_CARD = `
 ${PICKED}
 select ${GROUP_NAME} as name, count(*)::int as records, min(year) as first, max(year) as last from picked`;
+
+/** The same day as DAY. */
+export const DAY_CARD = `
+with ${ON_DAY} select count(*)::int as records, min(year) as first, max(year) as last from on_day`;
 
 /** The acts with at least $1 records, and every song, decade and genre: the pages that search engines are told about. */
 export const FINDABLE = `
