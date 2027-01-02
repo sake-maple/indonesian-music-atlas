@@ -18,6 +18,7 @@ import {
   TAGS,
   type Ids,
 } from './queries.ts';
+import { tease, type News } from './news.ts';
 import { findRoute } from './route.ts';
 
 const id = { type: 'integer', minimum: 1, maximum: 2147483647 } as const;
@@ -58,8 +59,8 @@ export function buildApi(db: Pool, opts: FastifyServerOptions = {}) {
       .send({ statusCode: 500, error: 'Internal Server Error', message: 'The atlas is not responding' });
   });
 
-  /** The answer, or nothing while the database has no songs yet: a merge updates the site a few minutes before the first load that makes them. */
-  const songRows = async (sql: string, values: unknown[] = []) => {
+  /** The answer, or nothing while the database has no songs or news yet: a merge updates the site a few minutes before the first load that makes them. */
+  const newerRows = async (sql: string, values: unknown[] = []) => {
     try {
       return (await db.query(sql, values)).rows;
     } catch (err) {
@@ -90,7 +91,7 @@ export function buildApi(db: Pool, opts: FastifyServerOptions = {}) {
       const [tags, found, songs] = await Promise.all([
         req.query.artistsOnly ? { rows: [] } : db.query(TAGS(short), [q]),
         findNames(db, short, [q, req.query.artistsOnly]),
-        req.query.artistsOnly ? [] : songRows(FIND_SONGS(short), [q]),
+        req.query.artistsOnly ? [] : newerRows(FIND_SONGS(short), [q]),
       ]);
       // Songs come second, so that Enter still opens the best act. Only a song with exactly that title can be on top.
       const same = (hit?: { name: string }) => hit?.name.toLowerCase() === q.toLowerCase(),
@@ -115,7 +116,7 @@ export function buildApi(db: Pool, opts: FastifyServerOptions = {}) {
   app.get<{ Params: { id: number } }>('/releases/:id', { schema: { params: idParams } }, async (req, reply) => {
     const [{ rows }, [on]] = await Promise.all([
       db.query(RELEASE, [req.params.id]),
-      songRows(SONGS_ON, [req.params.id]),
+      newerRows(SONGS_ON, [req.params.id]),
     ]);
     return rows[0] ? { ...rows[0], songPages: on?.songs ?? [] } : reply.code(404).send(missing);
   });
@@ -131,7 +132,7 @@ export function buildApi(db: Pool, opts: FastifyServerOptions = {}) {
         },
       },
     },
-    async (req, reply) => (await songRows(SONG, [req.params.song]))[0] ?? reply.code(404).send(missing),
+    async (req, reply) => (await newerRows(SONG, [req.params.song]))[0] ?? reply.code(404).send(missing),
   );
 
   app.get<{ Querystring: { q: string; skip: number } }>(
@@ -189,9 +190,36 @@ export function buildApi(db: Pool, opts: FastifyServerOptions = {}) {
   });
 
   app.get('/start', async () => {
-    const [{ rows }, [most]] = await Promise.all([db.query(START), songRows(MOST_RECORDED)]);
-    return { ...rows[0], songs: most?.songs ?? [] };
+    const [{ rows }, [most], [latest]] = await Promise.all([
+      db.query(START),
+      newerRows(MOST_RECORDED),
+      newerRows('select doc from news order by month desc limit 1'),
+    ]);
+    const news = latest?.doc as News | undefined;
+    // Old news isn't new this month.
+    return { ...rows[0], songs: most?.songs ?? [], news: news?.month === rows[0].month ? tease(news!) : null };
   });
+
+  // What a month brought. Without a month, the latest one. months: every month there is.
+  app.get<{ Querystring: { month?: string } }>(
+    '/new',
+    {
+      schema: {
+        querystring: {
+          type: 'object',
+          properties: { month: { type: 'string', pattern: '^20\\d\\d-(0[1-9]|1[0-2])$' } },
+        },
+      },
+    },
+    async (req, reply) => {
+      const [found] = await newerRows(
+        `select (select json_agg(month order by month desc) from news) as months,
+           (select doc from news where month = coalesce($1, (select max(month) from news))) as doc`,
+        [req.query.month ?? null],
+      );
+      return found?.doc ? { ...found.doc, months: found.months } : reply.code(404).send(missing);
+    },
+  );
 
   app.get<{ Querystring: { kind: string; name: string; id: number } }>(
     '/group',

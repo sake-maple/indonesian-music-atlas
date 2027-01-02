@@ -7,6 +7,7 @@ import {
   type ArtistDetail,
   type Group,
   type MapData,
+  type MonthNews,
   type Pairs,
   type ReleaseDetail,
   type SongDetail,
@@ -15,6 +16,7 @@ import {
   type Step,
 } from '../lib/api.ts';
 import { keys, stories } from '../lib/stories.ts';
+import { newsTitle } from '../lib/words.ts';
 import { buildGraph, type Edge, type Graph } from '../map/graph.ts';
 import { at, PAGES } from './address.ts';
 
@@ -28,6 +30,7 @@ export const artist = shallowRef<ArtistDetail>();
 export const release = shallowRef<ReleaseDetail>();
 export const song = shallowRef<SongDetail>();
 export const pairs = shallowRef<Pairs>(); // the possible duplicates read so far
+export const news = shallowRef<MonthNews>(); // what a month brought
 export const group = shallowRef<Group>(); // the decade, genre, style or label being looked at
 export const failed = ref(''); // the site can't start
 export const problem = ref(''); // this page can't open
@@ -58,6 +61,7 @@ export const title = computed(() => {
     route: ends,
     map: chosen.value ? `${chosen.value[1]} on the map` : 'Whole map',
     duplicates: 'Possible duplicates',
+    new: news.value ? newsTitle(opened.value.name && news.value.month) : '',
     about: 'About',
     'how-it-was-built': 'How it was built',
     stories: 'Stories',
@@ -107,6 +111,7 @@ interface Data {
   release?: ReleaseDetail;
   song?: SongDetail;
   pairs?: Pairs;
+  news?: MonthNews;
   group?: Group;
   map?: MapData;
 }
@@ -132,6 +137,7 @@ async function read(address: typeof at.value): Promise<Data> {
   }
   if (page === 'song') return { song: await get<SongDetail>(`/songs/${encodeURIComponent(name)}`) };
   if (page === 'duplicates') return { pairs: await getPairs() };
+  if (page === 'new') return { news: await get<MonthNews>(`/new${name ? `?month=${encodeURIComponent(name)}` : ''}`) };
   if (tale) return { map: await get<MapData>(`/map?only=${keys(tale)}`) };
   if (page === 'map') {
     whole.value ??= await get<Whole>('/whole');
@@ -193,6 +199,7 @@ export async function load(): Promise<(() => boolean) | undefined> {
     release.value = next.release;
     song.value = next.song;
     pairs.value = next.pairs;
+    news.value = next.news;
     group.value = next.group;
     problem.value = error;
     searching.value = false;

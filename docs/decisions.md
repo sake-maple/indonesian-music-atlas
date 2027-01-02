@@ -34,6 +34,12 @@ Discogs has records and tracks, but no songs. A title alone doesn't tell: of two
 
 **The cost:** some open dots are another song, and songs whose writer is hardly ever named have no page.
 
+### New means new on Discogs
+
+"New this month" compares two monthly data releases ([`src/news.ts`](../src/news.ts)). Most of what arrives is decades old, so the page says so and shows the age of everything first. A further edition of a known record isn't a new record, and compilations make no new connections, because the people on them often never met.
+
+**The cost:** a duplicate that somebody adds to Discogs, or an act whose profile now says it is Indonesian, also counts as new.
+
 ## Database and API
 
 ### PostgreSQL, not a graph database

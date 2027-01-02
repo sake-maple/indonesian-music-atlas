@@ -483,6 +483,55 @@ test('songs have a page, are on the records they are on, and are found by search
   }
 });
 
+test('what a month brought, and the latest month on the opening page', async () => {
+  assert.equal((await get('/new')).status, 404); // nothing to compare with yet
+  const doc = (month: string, title: string) =>
+    JSON.stringify({
+      month,
+      records: [{ id: 1, title, year: 1980, by: 'Ana', kind: 'known' }],
+      acts: [],
+      pairs: [],
+      pairCount: 0,
+      editions: 2,
+    });
+  await db.query('insert into news values ($1, $2), ($3, $4)', [
+    '2026-11',
+    doc('2026-11', 'Dulu'),
+    '2026-12',
+    doc('2026-12', 'Kini'),
+  ]);
+  try {
+    const latest = (await get('/new')).body;
+    assert.deepEqual([latest.records[0].title, latest.months], ['Kini', ['2026-12', '2026-11']]);
+    assert.equal((await get('/new?month=2026-11')).body.records[0].title, 'Dulu');
+    assert.equal((await get('/new?month=2026-10')).status, 404);
+    for (const u of [
+      '/new?month=',
+      '/new?month=2026-13',
+      '/new?month=2026-1',
+      '/new?month=2026-12&month=2026-11',
+      '/new?x=1',
+    ])
+      assert.equal((await get(u)).status, 400, u);
+    assert.deepEqual((await get('/start')).body.news, {
+      month: '2026-12',
+      records: 1,
+      acts: 0,
+      recent: 0,
+      tapes: [{ id: 1, title: 'Kini', year: 1980 }],
+    });
+    await db.query("delete from news where month = '2026-12'");
+    assert.equal((await get('/start')).body.news, null); // news of an earlier month isn't new
+    // Right after a merge, the site can be newer than the database.
+    await db.query('alter table news rename to later');
+    assert.equal((await get('/new')).status, 404);
+    assert.equal((await get('/start')).body.news, null);
+    await db.query('alter table later rename to news');
+  } finally {
+    await db.query('delete from news');
+  }
+});
+
 test('an error inside the API is not shown to visitors', async () => {
   const broken = buildApi({
     query: async () => {

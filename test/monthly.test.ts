@@ -120,6 +120,15 @@ test('the report lists what changed, manual fixes survive new data, and visitors
         "select doc->>'connected', doc->>'acts' like '%Unknown Visitors%' from whole_map",
       ).trim();
     assert.match(onMap(), /^[1-9]\d+\|f$/);
+    const news = () =>
+      run(
+        'psql',
+        '-X',
+        '-At',
+        '-c',
+        "select string_agg(concat_ws('|', month, doc->'records'->0->>'title', doc->'acts'->0->>'name', json_array_length(doc->'records')), ',') from news",
+      ).trim();
+    assert.equal(news(), ''); // the same data as before
 
     const file = join(dir, 'data/releases.jsonl');
     let rows = readFileSync(file, 'utf8')
@@ -181,6 +190,7 @@ test('the report lists what changed, manual fixes survive new data, and visitors
     }
     assert.ok(visits > 3);
     const review = run('npm', 'run', '--silent', 'db:report');
+    assert.equal(news(), '2026-12|Brand New|Unknown Visitors|1');
     assert.match(onMap(), /\|t$/); // each load works the whole map out again
     assert.match(review, /New act: Unknown Visitors, on Brand New \(ID 999999903\)/);
     assert.ok(review.includes(`Release no longer in the data: ${gone.title}`));

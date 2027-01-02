@@ -12,6 +12,7 @@ It holds 13,167 acts and 30,052 records, from the 1920s to today (December 2026)
 - **[Connect](https://indonesian-music-atlas.vercel.app/route/2305947/1175876):** pick two names and see the records and people between them, such as God Bless to White Shoes And The Couples Company in 5 steps
 - **[Explore](https://indonesian-music-atlas.vercel.app/):** start from an act, decade, genre or label, and click your way from one to the next
 - **[Songs](https://indonesian-music-atlas.vercel.app/song/bengawansolo-2279221):** everyone who recorded a song, decade by decade, such as the 82 acts with Bengawan Solo
+- **New this month:** the records, acts and connections that each monthly update brought, and how old they really are
 - **[Whole map](https://indonesian-music-atlas.vercel.app/map):** every act at once. Find anyone on it, and see who they are linked to
 
 Made by [「ＲＩＣＫ」](https://github.com/sake-maple).

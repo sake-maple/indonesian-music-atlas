@@ -235,6 +235,7 @@ const paths = computed(() =>
 
   .rack a {
     writing-mode: vertical-rl;
+    text-orientation: sideways; /* or the turn below puts Japanese and Chinese names upside down */
     transform: rotate(180deg);
     height: 100%;
     width: 100%;

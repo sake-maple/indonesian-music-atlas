@@ -1,6 +1,6 @@
 // The whole site on test/data, for the browser tests: its own database, the API, and the built pages.
 import { execFileSync } from 'node:child_process';
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import pg from 'pg';
@@ -26,6 +26,10 @@ try {
   for (const path of ['db', 'src', 'web/src/lib', 'package.json'])
     cpSync(join(root, path), join(dir, path), { recursive: true });
   cpSync(join(root, 'test/data'), join(dir, 'data'), { recursive: true });
+  // As if the newest 60 releases on Discogs were new this month.
+  const lines = readFileSync(join(dir, 'data/releases.jsonl'), 'utf8').trim().split('\n'),
+    newest = lines.map((l) => JSON.parse(l).id as number).sort((a, b) => b - a)[59]!;
+  writeFileSync(join(dir, 'data/previous.jsonl'), lines.filter((l) => JSON.parse(l).id < newest).join('\n'));
   symlinkSync(join(root, 'node_modules'), join(dir, 'node_modules'));
   execFileSync('npm', ['run', '--silent', 'db:load'], {
     cwd: dir,
