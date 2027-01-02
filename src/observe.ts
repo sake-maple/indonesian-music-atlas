@@ -8,9 +8,9 @@ import { fail, TALLY, tally, tracer, type Tally } from './spans.ts';
 registerOTel({ serviceName: 'indonesian-music-atlas' });
 /** Hands the spans to Vercel before the function may be put to sleep. On its own, the package can be too early for a request over 50 ms. */
 const handOver = () =>
-  (
-    (trace.getTracerProvider() as ProxyTracerProvider).getDelegate() as { forceFlush?: () => Promise<void> }
-  ).forceFlush?.();
+  ((trace.getTracerProvider() as ProxyTracerProvider).getDelegate() as { forceFlush?: () => Promise<void> })
+    .forceFlush?.()
+    .catch((err) => console.error('The traces were not sent:', err));
 
 /** Says which kind of address this request is for, such as /artists/:id. */
 export function routeIs(route: string) {
