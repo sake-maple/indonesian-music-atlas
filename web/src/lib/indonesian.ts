@@ -527,6 +527,8 @@ export const indonesian: Words = {
     credits:
       'Data kreditnya berasal dari data yang diterbitkan Discogs setiap bulan. Seorang musisi masuk kalau profilnya di Discogs menyebut Indonesia. Kalau profilnya tidak menyebut apa-apa, ia masuk jika paling sedikit setengah rilisannya terbit di Indonesia. Musisi asing hanya muncul kalau ada di rilisan yang sama dengan salah satu dari mereka.',
     site: 'Situs ini dibuat dengan TypeScript, Vue, D3, Fastify, dan PostgreSQL. Lihat bagaimana sebuah rute ditemukan, dan masalah apa saja yang menarik untuk dipecahkan.',
+    visits:
+      'Vercel, tempat situs ini berjalan, menghitung kunjungan dan mengukur kecepatan halaman. Tanpa cookie, dan tanpa mengikuti siapa pun ke situs lain.',
     wrong: 'Ada yang salah atau kurang?',
     fix: 'Atlas ini hanya tahu apa yang sudah ditambahkan orang ke Discogs. Perbaiki di sana, dan hasilnya akan muncul di sini setelah pembaruan bulanan berikutnya.',
   },

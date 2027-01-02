@@ -381,6 +381,8 @@ export const english = {
     credits:
       "The credits come from the data that Discogs publishes every month. An act is in if its Discogs profile says it's Indonesian. If the profile doesn't say, it's in when at least half its releases came out in Indonesia. Foreign acts show up only where they share a record with one of these.",
     site: 'The site is built with TypeScript, Vue, D3, Fastify and PostgreSQL. See how a route is found, and which problems were worth solving.',
+    visits:
+      'Vercel, which hosts the site, counts visits and measures how fast pages load. It uses no cookies and doesn’t follow you to other sites.',
     wrong: 'Something wrong or missing?',
     fix: 'The atlas only knows what people have added to Discogs. Fix it there, and it will show here after a later monthly update.',
   },

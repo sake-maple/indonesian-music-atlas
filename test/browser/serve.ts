@@ -45,6 +45,7 @@ db.on('error', () => {}); // the forced drop below cuts the connections off
 const app = buildApi(db);
 process.env.API_URL = await app.listen({ host: '127.0.0.1', port: 0 });
 const { headers } = JSON.parse(readFileSync(join(root, 'vercel.json'), 'utf8')).headers[0]; // as on the live site
+process.env.VERCEL = '1'; // so that the site counts visits, as on Vercel. Here nobody answers, unless a test does
 await build({ root: join(root, 'web'), logLevel: 'warn' });
 const dist = join(root, 'web/dist'),
   answer = buildPages(db, readFileSync(join(dist, 'index.html'), 'utf8'));

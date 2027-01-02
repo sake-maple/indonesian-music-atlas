@@ -143,6 +143,35 @@ Never put any of these addresses or keys in a file or a commit.
 
 After that it runs by itself. A push to `main` updates the site. After each import, and when `db/` changes on `main`, [`publish.yml`](../.github/workflows/publish.yml) loads the newest data release into Neon and compares it with the release before. A failed load keeps the old data. Vercel keeps copies of answers for up to 30 days, so after a load the site is deployed again, which starts without them. Without `VERCEL_DEPLOY_HOOK`, old answers stay until the next deployment.
 
+## See how the site is doing
+
+Everything is in the project on [Vercel](https://vercel.com/dashboard), and free. Turn it on once:
+
+1. **Analytics** and **Speed Insights:** open each in the sidebar and choose **Enable** if it asks. Each starts with the next deployment.
+2. **Traces:** open **Settings > Tracing**, choose **Add Sampling Rule**, and set **Production** to 100%.
+
+| Where | What it shows | How long, on the free plan |
+| --- | --- | --- |
+| Analytics | Visitors, pages, countries and the sites they came from. **Routes** adds up all pages of one kind, such as `/artist/[id]` | A month, 50,000 page views a month |
+| Speed Insights | One score for how fast real visitors see each kind of page | 7 days, 10,000 measurements in 30 days |
+| Traces | What one request spent its time on: each query by name, and a new connection, which can also wake Neon | 3 days, 1 million spans a month |
+| Logs | One line for each request that a function answered, and every error | 1 hour |
+| Observability | Requests, errors, caching and calls to other services | 12 hours |
+
+Past a limit, Vercel stops collecting and the site keeps running. Tracing then has to be turned on again by hand, in **Settings > Tracing**. These limits are from January 2027.
+
+Vercel's Pro plan adds custom events, each web vital on its own, response times and more days. The site doesn't need it.
+
+A line in the log looks like this. `queryMs` adds up all queries, so it can be more than `ms` when they ran at the same time:
+
+```json
+{"method":"GET","route":"/artists/:id","status":200,"ms":43,"queries":1,"queryMs":38,"connections":0}
+```
+
+An answer that Vercel still has a copy of doesn't reach a function, so it has no such line and no queries. Names, email addresses and messages from the contact form are never written down. What people search for is part of the address, so Vercel's own log and traces can show it until they are deleted.
+
+`src/observe.ts` and `src/spans.ts` make the traces and the log, and `web/src/state/visits.ts` counts the pages. A query's name is the comment its SQL starts with, in `src/queries.ts`.
+
 ## Make a change
 
 `main` is the live site, so changes go through a short-lived branch:

@@ -6,27 +6,6 @@
 import { computed, ref } from 'vue';
 import { split, translate } from '../lib/language.ts';
 
-export const PAGES = [
-  '',
-  'route',
-  'artist',
-  'release',
-  'song',
-  'map',
-  'era',
-  'genre',
-  'style',
-  'label',
-  'studio',
-  'duplicates',
-  'new',
-  'on-this-day',
-  'about',
-  'contact',
-  'how-it-was-built',
-  'stories',
-  'story',
-];
 /** Before 2027 every address was behind a #, such as /#/artist/1797393. Those links are still around. */
 const modern = () => {
   const old = location.hash.match(/^#(\/([a-z-]+(\/.*)?)?)$/)?.[1]?.replace(/^\/explore$/, '/');
