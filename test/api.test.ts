@@ -532,6 +532,57 @@ test('what a month brought, and the latest month on the opening page', async () 
   }
 });
 
+test('a day has the albums that first came out on it, from old to new, but not their reissues', async () => {
+  await db.query(`
+    insert into releases (id, master_id, title, year, released, formats, genres) values
+      (20,20,'Kedua',1999,'1999-02-29','{CD}','{Pop}'),(21,20,'Kedua',1999,'1999','{Cassette}','{Pop}'),
+      (22,22,'Pertama',1980,'1980-03-01','{LP}','{Pop}'),
+      (23,23,'Lama',1970,'1970','{LP}','{Pop}'),(24,23,'Lama',2001,'2001-03-01','{CD}','{Pop}'),
+      (25,null,'Ulang',2003,'2003-03-01','{"CD, Album, Reissue"}','{Pop}'),
+      (26,26,'Lebih Awal',2004,'2004-02-01','{CD}','{Pop}'),(27,26,'Lebih Awal',2004,'2004-03-01','{LP}','{Pop}'),
+      (28,null,'Campur',2010,'2010-03-01','{CD}','{Pop}'),(29,null,'Separuh',2011,'2011-03-00','{CD}','{Pop}');
+    insert into albums values (20,20,false),(21,20,false),(22,22,false),(23,23,false),(24,23,false),(25,25,false),(26,26,false),(27,26,false),(28,28,true),(29,29,false);
+    insert into credits (release_id, artist_id, credited_as, kind) values (22,6,'C. Lama','main'),(22,1,'Ana','main'),(28,8,'Various','main'),(28,6,'Citra Lama','track')`);
+  try {
+    const { records, picks } = (await get('/day?day=03-01')).body;
+    assert.deepEqual(records, [
+      { id: 22, title: 'Pertama', year: 1980, various: false, by: ['Citra', 'Ana'] },
+      { id: 28, title: 'Campur', year: 2010, various: true, by: [] },
+    ]);
+    assert.deepEqual(picks, [22]);
+    assert.deepEqual(
+      (await get('/day?day=02-29')).body.records.map((r: any) => r.id),
+      [20],
+    );
+    assert.deepEqual((await get('/day?day=12-31')).body.records, []);
+    assert.equal((await get('/day?day=02-30')).status, 404);
+    for (const u of ['/day', '/day?day=3-1', '/day?day=13-01', '/day?day=03-01&day=03-02', '/day?day=03-01&x=1'])
+      assert.equal((await get(u)).status, 400, u);
+  } finally {
+    await db.query(
+      'delete from credits where release_id >= 20; delete from albums where release_id >= 20; delete from releases where id >= 20',
+    );
+  }
+});
+
+test('"Surprise me" picks from lists without compilations or placeholders', async () => {
+  await db.query(`
+    insert into artists (id, name) select n, 'Act ' || n from generate_series(30, 37) n;
+    insert into releases (id, title, formats) select n, 'Album ' || n, '{CD}' from generate_series(30, 34) n;
+    insert into albums select n, n, n > 32 from generate_series(30, 34) n;
+    insert into credits (release_id, artist_id, credited_as, kind) select r, 30, 'Act 30', 'main' from generate_series(30, 32) r;
+    insert into credits (release_id, artist_id, credited_as, kind) select r, 30, 'Act 30', 'track' from generate_series(33, 34) r;
+    insert into links select 30, r, true from generate_series(30, 34) r;
+    insert into links select a, 31, true from generate_series(31, 37) a`);
+  try {
+    assert.deepEqual((await get('/surprises')).body, { artist: [30], release: [31], song: [] });
+  } finally {
+    await db.query(
+      'delete from links where release_id >= 30; delete from credits where release_id >= 30; delete from albums where release_id >= 30; delete from releases where id >= 30; delete from artists where id >= 30',
+    );
+  }
+});
+
 test('an error inside the API is not shown to visitors', async () => {
   const broken = buildApi({
     query: async () => {

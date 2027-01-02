@@ -91,7 +91,8 @@ defineProps<{ news: Teaser }>();
   outline-color: #1c1358;
 }
 
-@media (max-width: 859.9px) {
+/* Five would be too small for their years. */
+@media (max-width: 1099.9px) {
   .strip li:nth-child(n + 4) {
     display: none;
   }
@@ -110,8 +111,19 @@ defineProps<{ news: Teaser }>();
   }
 
   .strip ul {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
     align-items: start;
+  }
+}
+
+@media (min-width: 1100px) {
+  .strip ul {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 359.9px) {
+  .strip .tape {
+    font-size: 19px;
   }
 }
 </style>

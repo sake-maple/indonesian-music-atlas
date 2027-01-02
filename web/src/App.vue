@@ -7,6 +7,7 @@ import AboutPage from './pages/AboutPage.vue';
 import ArtistPage from './pages/ArtistPage.vue';
 import BuiltPage from './pages/BuiltPage.vue';
 import ConnectPage from './pages/ConnectPage.vue';
+import DayPage from './pages/DayPage.vue';
 import DuplicatesPage from './pages/DuplicatesPage.vue';
 import NewPage from './pages/NewPage.vue';
 import GroupPage from './pages/GroupPage.vue';
@@ -21,6 +22,7 @@ import { arrive, leave, saveOnExit } from './state/place.ts';
 import { settle, turn } from './state/turn.ts';
 import {
   artist,
+  day,
   failed,
   full,
   graph,
@@ -107,6 +109,7 @@ saveOnExit(() => panel.value);
       <SongPage v-else-if="song" :song="song" />
       <DuplicatesPage v-else-if="pairs" :pairs="pairs" />
       <NewPage v-else-if="news" :news="news" :heading="title!" />
+      <DayPage v-else-if="day" :day="day" :heading="title!" />
       <GroupPage v-else-if="group" :group="group" />
       <StoriesPage v-else-if="story || opened.page === 'stories'" />
       <AboutPage v-else-if="opened.page === 'about'" />

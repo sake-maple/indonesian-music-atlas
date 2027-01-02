@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import SearchBox from '../components/SearchBox.vue';
+import SurpriseButton from '../components/SurpriseButton.vue';
 import type { Hit } from '../lib/api.ts';
 import { at, connecting, connectLink, link, tagLink, telling } from '../state/address.ts';
 
@@ -19,6 +20,7 @@ const hitLink = (h: Hit) => (h.type === 'genre' || h.type === 'style' ? tagLink(
         aria-label="Find a band, record, person, label or style"
         placeholder="Find a band, record or person"
       />
+      <SurpriseButton />
     </div>
     <nav class="nav" aria-label="Main">
       <a
@@ -53,6 +55,18 @@ header {
 h1 {
   font-size: clamp(26px, 7.7vw, 31px);
   white-space: nowrap;
+}
+
+/* The results are as wide as the box and the button together. */
+.find {
+  position: relative;
+  display: flex;
+  gap: 8px;
+}
+
+.find .search {
+  position: static;
+  flex: 1;
 }
 
 .by {
@@ -179,7 +193,7 @@ h1 {
   }
 
   .find {
-    padding-bottom: 12px;
+    margin-bottom: 12px;
   }
 
   .nav {

@@ -48,6 +48,25 @@ export interface SongCard {
 export type SongDetail = Song & { more: SongCard[] };
 /** months: every month with news, the latest first. */
 export type MonthNews = News & { months: string[] };
+export interface DayRecord {
+  id: number;
+  title: string;
+  year: number;
+  various: boolean;
+  by: string[];
+}
+/** What came out on a day of the year, such as 01-02, from old to new. picks: a few of them for the opening page. */
+export interface Day {
+  day: string;
+  records: DayRecord[];
+  picks: number[];
+}
+/** What "Surprise me" picks from. */
+export interface Surprises {
+  artist: number[];
+  release: number[];
+  song: string[];
+}
 export interface Start {
   songs: SongCard[];
   month: string | null;

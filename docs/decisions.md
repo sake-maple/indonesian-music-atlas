@@ -40,6 +40,12 @@ Discogs has records and tracks, but no songs. A title alone doesn't tell: of two
 
 **The cost:** a duplicate that somebody adds to Discogs, or an act whose profile now says it is Indonesian, also counts as new.
 
+### A day of the year only counts first editions
+
+Only about one album in four has a full date on Discogs, and nearly all of those are from after 2000. "On this day" shows an album only if the date is from its earliest year, and not from a version marked as a reissue ([`DAY` in `src/queries.ts`](../src/queries.ts)). The opening page leaves out noise and goregrind, small scenes that date everything and would fill the strip every day ([`src/day.ts`](../src/day.ts)). The page of the day has them all.
+
+**The cost:** many famous albums never have their day, because nobody has added it to Discogs.
+
 ## Database and API
 
 ### PostgreSQL, not a graph database
@@ -65,6 +71,12 @@ A load fills a schema of its own, `next`, and [`db/swap.sql`](../db/swap.sql) tr
 Vercel keeps a copy of each answer. If `/artists/12` and `/artists/012` both worked, every extra spelling would reach the database again, and both hosts are free plans with a monthly limit. So the API refuses unknown parameters and second spellings before it asks the database anything.
 
 **The cost:** a new parameter has to be added to the route's schema in [`src/api.ts`](../src/api.ts), or it gets a 400.
+
+### The browser knows the date, and does the picking
+
+Vercel keeps answers for 30 days, so an answer about "today" or a random one would stay the same for everybody. So the browser sends its own date, which is also right in every time zone, and "Surprise me" gets one list a month and picks from it itself. That makes at most 367 answers to keep.
+
+**The cost:** the first visitor of a day may wait for the database, so the opening page shows that strip after the rest.
 
 ### The import runs on my computer
 
