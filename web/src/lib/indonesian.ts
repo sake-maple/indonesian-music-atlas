@@ -533,8 +533,7 @@ export const indonesian: Words = {
 
   contactPage: {
     title: 'Kirim pesan',
-    intro:
-      'Pertanyaan, ide, cerita yang layak diangkat, atau tawaran kerja: pesannya langsung masuk ke kotak surat saya.',
+    intro: 'Pertanyaan, ide, atau cerita yang layak diangkat: pesannya langsung masuk ke kotak surat saya.',
     name: 'Nama',
     email: 'Email',
     emailWhy: 'Hanya untuk membalas pesannya.',

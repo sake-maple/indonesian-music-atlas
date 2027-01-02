@@ -387,7 +387,7 @@ export const english = {
 
   contactPage: {
     title: 'Write to me',
-    intro: 'A question, an idea, a story I should tell, or work to talk about: your message goes straight to my inbox.',
+    intro: 'A question, an idea, or a story I should tell: your message goes straight to my inbox.',
     name: 'Your name',
     email: 'Your email',
     emailWhy: 'Only so I can write back.',
