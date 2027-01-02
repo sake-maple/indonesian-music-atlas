@@ -16,3 +16,11 @@ export const todayHere = (now = new Date()) =>
   `${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 /** The title of the page. Without a day in its address, that is today's. */
 export const dayTitle = (day?: string) => (day ? `On ${dayName(day)}` : 'On this day');
+/** "August" for 8. */
+export const monthOnly = (month: number) =>
+  new Date(Date.UTC(2024, month - 1)).toLocaleDateString('en-GB', { month: 'long', timeZone: 'UTC' });
+/** Every day of a month, 08-01 to 08-31 for 8. */
+export const daysOf = (month: number) =>
+  Array.from({ length: new Date(Date.UTC(2024, month, 0)).getUTCDate() }, (_, i) =>
+    write(new Date(Date.UTC(2024, month - 1, i + 1))),
+  );

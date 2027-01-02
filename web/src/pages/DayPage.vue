@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // What came out on a day of the year, from old to new.
 import { computed } from 'vue';
+import DayPicker from '../components/DayPicker.vue';
 import type { Day } from '../lib/api.ts';
 import { some } from '../lib/credits.ts';
 import { dayAfter, dayName, dayTitle, todayHere } from '../lib/day.ts';
@@ -28,6 +29,7 @@ const after = computed(() => dayAfter(props.day.day));
       <nav class="row days" aria-label="Other days">
         <a class="go" :href="`/on-this-day/${before}`">← {{ dayName(before) }}</a>
         <a class="go" :href="`/on-this-day/${after}`">{{ dayName(after) }} →</a>
+        <DayPicker :day="day.day" />
         <a v-if="day.day !== todayHere()" class="go" href="/on-this-day">Today</a>
       </nav>
     </section>
