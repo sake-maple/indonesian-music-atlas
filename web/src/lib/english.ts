@@ -19,7 +19,7 @@ export const english = {
   more: (list: string[], n: number) => `${list.join(', ')} and ${n} more`,
 
   // Header, footer and what every page can show
-  other: 'Bahasa Indonesia', // the language to change to, in that language
+  language: 'Language',
   onlyEnglish: '',
   main: 'Main',
   explore: 'Explore',

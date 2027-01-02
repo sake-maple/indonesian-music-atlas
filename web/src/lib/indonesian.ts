@@ -125,7 +125,7 @@ export const indonesian: Words = {
   or: (list) => list.join(' atau '),
   more: (list, n) => `${list.join(', ')}, dan ${n} lainnya`,
 
-  other: 'English',
+  language: 'Bahasa',
   onlyEnglish: 'Halaman ini baru tersedia dalam bahasa Inggris.',
   main: 'Utama',
   explore: 'Jelajahi',

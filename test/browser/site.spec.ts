@@ -159,6 +159,7 @@ test('the site in Indonesian stays in Indonesian, and the switch keeps the page'
   await page.getByRole('link', { name: 'Bahasa Indonesia' }).click();
   await expect(page).toHaveURL('/id');
   await expect(page.locator('html')).toHaveAttribute('lang', 'id');
+  await expect(page.getByRole('link', { name: 'Bahasa Indonesia' })).toHaveAttribute('aria-current', 'true');
   await expect(page.getByRole('heading', { level: 2, name: 'Ambil satu dekade' })).toBeVisible();
   // Every link leads to an Indonesian address, except the one to English.
   const strays = () =>
@@ -489,6 +490,10 @@ test('no page scrolls sideways on a phone', async ({ page }) => {
       await page.goto(path || '/');
       await expect(page.locator('main h2').first()).toBeVisible();
       await expect(page.locator('main'), path).toHaveAttribute('aria-busy', 'false');
+      const [title, languages] = [page.locator('h1'), page.locator('.languages')];
+      expect((await title.boundingBox())!.width, `the title beside the languages at ${width} px`).toBeLessThan(
+        (await languages.boundingBox())!.x - (await title.boundingBox())!.x,
+      );
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
         `${path || 'opening page'} at ${width} px`,

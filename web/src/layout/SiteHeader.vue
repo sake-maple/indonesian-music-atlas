@@ -1,25 +1,20 @@
 <script setup lang="ts">
-import { computed } from 'vue';
 import SearchBox from '../components/SearchBox.vue';
 import SurpriseButton from '../components/SurpriseButton.vue';
 import type { Hit } from '../lib/api.ts';
-import { translate } from '../lib/language.ts';
 import { at, connecting, connectLink, link, local, tagLink, telling } from '../state/address.ts';
 import { frame } from '../state/atlas.ts';
+import LanguageSwitch from './LanguageSwitch.vue';
 
 const hitLink = (h: Hit) => (h.type === 'genre' || h.type === 'style' ? tagLink(h.type, h.name) : link(h));
-/** The same page in the other language. */
-const other = computed(() => (frame.value.lang === 'id' ? 'en' : 'id'));
 </script>
 
 <template>
   <header>
     <div class="brand">
       <h1>Indonesian Music Atlas</h1>
-      <div class="by">
-        <a :href="local('/about')">Made by 「ＲＩＣＫ」</a>
-        <a :href="translate(at.path, other)" :hreflang="other" :lang="other">{{ frame.other }}</a>
-      </div>
+      <a class="by" :href="local('/about')">Made by 「ＲＩＣＫ」</a>
+      <LanguageSwitch />
     </div>
     <div class="find" role="search">
       <SearchBox :to="hitLink" :none="frame.nothing" :aria-label="frame.findAll" :placeholder="frame.find" />
@@ -54,14 +49,15 @@ header {
 }
 
 .brand {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0 12px;
+  display: grid;
+  grid-template: 'name languages' auto 'by languages' auto / 1fr auto;
+  align-items: center;
+  justify-items: start;
+  column-gap: 12px;
 }
 
 h1 {
+  grid-area: name;
   font-size: clamp(26px, 7.7vw, 31px);
   white-space: nowrap;
 }
@@ -79,17 +75,15 @@ h1 {
 }
 
 .by {
-  flex: 1 0 100%;
-  display: flex;
-  justify-content: space-between;
-  gap: 0 20px;
+  grid-area: by;
+  padding: 4px 0;
   font-size: 12.5px;
   font-weight: 700;
   white-space: nowrap;
 }
 
-.by a {
-  padding: 5px 0;
+.languages {
+  grid-area: languages;
 }
 
 /* The tabs stand on the card, like the ones on a cassette's inlay. */
@@ -166,8 +160,8 @@ h1 {
   }
 
   .brand {
-    justify-content: flex-start;
-    gap: 0 14px;
+    grid-template: 'name by' auto 'name languages' auto / auto auto;
+    column-gap: 14px;
   }
 
   h1 {
@@ -175,8 +169,7 @@ h1 {
   }
 
   .by {
-    flex: none;
-    display: grid;
+    padding: 0 0 3px;
     font-size: 14px;
     line-height: 1.3;
   }
@@ -203,13 +196,8 @@ h1 {
   }
 
   .brand {
-    display: grid;
+    grid-template: 'name name' auto 'by languages' auto / 1fr auto;
     padding-bottom: 8px;
-  }
-
-  .by {
-    display: flex;
-    justify-content: flex-start;
   }
 
   h1 {
