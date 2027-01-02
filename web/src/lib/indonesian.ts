@@ -189,6 +189,7 @@ export const indonesian: Words = {
   newThisMonth: 'Baru bulan ini',
   onThisDay: 'Pada hari ini',
   about: 'Tentang',
+  contact: 'Kontak',
   built: 'Cara membuatnya',
   notDiscogs: 'Tidak berafiliasi dengan, disponsori, atau didukung oleh Discogs.',
 
@@ -283,6 +284,7 @@ export const indonesian: Words = {
     news: 'Rilisan, musisi, dan hubungan baru yang dibawa data Discogs terbaru ke atlas ini.',
     day: 'Rilisan Indonesia yang terbit pada tanggal hari ini, di tahun-tahun lain.',
     about: 'Apa itu atlas ini, dari mana data kreditnya, dan siapa pembuatnya.',
+    contact: 'Kirim pesan ke pembuat atlas ini.',
     built:
       'Lihat pencarian rute yang sebenarnya, babak demi babak, dan masalah apa saja yang menarik untuk dipecahkan.',
     route: (from, to) =>
@@ -527,6 +529,26 @@ export const indonesian: Words = {
     site: 'Situs ini dibuat dengan TypeScript, Vue, D3, Fastify, dan PostgreSQL. Lihat bagaimana sebuah rute ditemukan, dan masalah apa saja yang menarik untuk dipecahkan.',
     wrong: 'Ada yang salah atau kurang?',
     fix: 'Atlas ini hanya tahu apa yang sudah ditambahkan orang ke Discogs. Perbaiki di sana, dan hasilnya akan muncul di sini setelah pembaruan bulanan berikutnya.',
+  },
+
+  contactPage: {
+    title: 'Kirim pesan',
+    intro: 'Pertanyaan, ide, atau cerita yang layak diangkat: pesannya langsung masuk ke kotak surat saya.',
+    name: 'Nama',
+    email: 'Email',
+    emailWhy: 'Hanya untuk membalas pesannya.',
+    message: 'Pesan',
+    send: 'Kirim',
+    sending: 'Mengirim…',
+    kept: 'Atlas ini tidak menyimpan apa-apa. Pesannya diantar oleh Resend, sebuah layanan email.',
+    wrong: 'Cek lagi alamat email dan pesannya. Ada yang belum benar.',
+    failed: 'Pesannya belum terkirim. Isinya masih ada di sini, jadi coba lagi sebentar lagi.',
+    sent: 'Pesannya sudah dikirim',
+    thanks: (email) => `Terima kasih sudah menulis. Balasannya akan dikirim ke ${email}.`,
+    another: 'Tulis pesan lain',
+    credit: 'Ada kredit yang salah atau kurang?',
+    creditHow:
+      'Data kreditnya berasal dari Discogs. Perbaiki di sana, dan hasilnya akan muncul di sini setelah pembaruan bulanan berikutnya.',
   },
 
   builtPage: {

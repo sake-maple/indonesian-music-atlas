@@ -16,7 +16,8 @@ const month = computed(() => start.value?.month && words.value.month(start.value
       ><a :href="local('/new')">{{ words.newThisMonth }}</a
       >. </template
     ><a :href="local('/on-this-day')">{{ words.onThisDay }}</a
-    >. <a :href="local('/about')">{{ words.about }}</a>. <a :href="local('/how-it-was-built')">{{ words.built }}</a>.
+    >. <a :href="local('/about')">{{ words.about }}</a>. <a :href="local('/contact')">{{ words.contact }}</a>.
+    <a :href="local('/how-it-was-built')">{{ words.built }}</a>.
     {{ words.notDiscogs }}
   </p>
 </template>

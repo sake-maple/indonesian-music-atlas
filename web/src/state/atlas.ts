@@ -73,6 +73,7 @@ export const title = computed(() => {
     new: news.value ? w.newsTitle(name && news.value.month) : '',
     'on-this-day': day.value ? w.dayTitle(name && day.value.day) : '',
     about: w.about,
+    contact: w.contact,
     'how-it-was-built': w.built,
     stories: w.stories,
   };

@@ -29,6 +29,7 @@ const PAGES = [
   '/new',
   '/on-this-day/12-10',
   '/about',
+  '/contact',
   '/how-it-was-built',
 ];
 
@@ -289,6 +290,33 @@ test('a story about a song leads to everyone who recorded it', async ({ page }) 
   await page.goto('/story/not-a-traditional-song');
   await page.getByRole('link', { name: 'Everyone who recorded it' }).click();
   await expect(page.getByRole('heading', { level: 2, name: 'Bengawan Solo' })).toBeVisible();
+});
+
+test('the contact form keeps a message that was not sent, and says when it is', async ({ page }) => {
+  await page.goto('/about');
+  await page.locator('main').getByRole('link', { name: 'Contact' }).first().click();
+  await expect(page).toHaveTitle(/Contact/);
+  const send = page.getByRole('button', { name: 'Send' }),
+    message = page.getByLabel('Message');
+  await page.getByLabel('Your name').fill('Ana');
+  await message.fill('Halo!');
+  await send.click();
+  await expect(page.getByLabel('Your email')).toBeFocused(); // the browser asks for it
+  await page.getByLabel('Your email').fill('ana@example.com');
+  await send.click(); // the real API, which has no key here
+  await expect(page.getByRole('alert')).toContainText('wasn’t sent');
+  await expect(message).toHaveValue('Halo!');
+  let sent: unknown;
+  await page.route('**/api/contact', (route) => {
+    sent = route.request().postDataJSON();
+    return route.fulfill({ status: 204 });
+  });
+  await send.click();
+  await expect(page.getByRole('heading', { name: 'It’s on its way' })).toBeFocused();
+  await expect(page.locator('main')).toContainText('ana@example.com');
+  expect(sent).toEqual({ name: 'Ana', email: 'ana@example.com', message: 'Halo!', subject: '' });
+  await page.getByRole('button', { name: 'Write another one' }).click();
+  await expect(message).toHaveValue('');
 });
 
 test('a page that fails to load says so, and Try again loads it', async ({ page }) => {

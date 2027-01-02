@@ -7,6 +7,7 @@ import AboutPage from './pages/AboutPage.vue';
 import ArtistPage from './pages/ArtistPage.vue';
 import BuiltPage from './pages/BuiltPage.vue';
 import ConnectPage from './pages/ConnectPage.vue';
+import ContactPage from './pages/ContactPage.vue';
 import DayPage from './pages/DayPage.vue';
 import DuplicatesPage from './pages/DuplicatesPage.vue';
 import NewPage from './pages/NewPage.vue';
@@ -115,6 +116,7 @@ saveOnExit(() => panel.value);
       <GroupPage v-else-if="group" :group="group" />
       <StoriesPage v-else-if="story || opened.page === 'stories'" />
       <AboutPage v-else-if="opened.page === 'about'" />
+      <ContactPage v-else-if="opened.page === 'contact'" />
       <BuiltPage v-else-if="opened.page === 'how-it-was-built'" />
       <MapPage v-else-if="opened.page === 'map' && whole" :whole="whole" />
       <HomePage v-else />

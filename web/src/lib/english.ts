@@ -48,6 +48,7 @@ export const english = {
   newThisMonth: 'New this month',
   onThisDay: 'On this day',
   about: 'About',
+  contact: 'Contact',
   built: 'How it was built',
   notDiscogs: 'Not affiliated with, sponsored or endorsed by Discogs.',
 
@@ -140,6 +141,7 @@ export const english = {
     news: 'Which records, acts and connections the latest Discogs data brought to the atlas.',
     day: 'Indonesian records that came out on today’s date, in other years.',
     about: 'What the atlas is, where its credits come from, and who made it.',
+    contact: 'Write to the maker of the atlas.',
     built: 'Watch a real route search, round by round, and read which problems were worth solving.',
     route: (from: string, to: string) =>
       `Which records and people connect ${from} and ${to}? The atlas looks for the shortest route.`,
@@ -381,6 +383,25 @@ export const english = {
     site: 'The site is built with TypeScript, Vue, D3, Fastify and PostgreSQL. See how a route is found, and which problems were worth solving.',
     wrong: 'Something wrong or missing?',
     fix: 'The atlas only knows what people have added to Discogs. Fix it there, and it will show here after a later monthly update.',
+  },
+
+  contactPage: {
+    title: 'Write to me',
+    intro: 'A question, an idea, or a story I should tell: your message goes straight to my inbox.',
+    name: 'Your name',
+    email: 'Your email',
+    emailWhy: 'Only so I can write back.',
+    message: 'Message',
+    send: 'Send',
+    sending: 'Sending…',
+    kept: 'The atlas itself keeps nothing. Resend, an email service, delivers your message.',
+    wrong: 'Check your email address and message. Something in them can’t be right.',
+    failed: 'Your message wasn’t sent. It’s still here, so try again in a moment.',
+    sent: 'It’s on its way',
+    thanks: (email: string) => `Thank you for writing. I’ll answer at ${email}.`,
+    another: 'Write another one',
+    credit: 'Is a credit wrong or missing?',
+    creditHow: 'The credits come from Discogs. Fix it there, and it will show here after a later monthly update.',
   },
 
   builtPage: {

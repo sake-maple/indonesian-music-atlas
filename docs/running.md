@@ -100,6 +100,7 @@ Then open http://localhost:5173. `npm run web:build` makes the production files 
 | `/surprises` | The IDs that "Surprise me" picks from: acts, records and songs |
 | `/group?kind=era&id=2000` | The records and acts of a decade. Also `kind=genre&name=Jazz`, `kind=style&name=Punk` `kind=label&id=482669` and `kind=studio&id=287942`. Lists stop at 100 |
 | `/map?open=a3675544` | One artist (`a`) or release (`r`), and what is next to it |
+| `POST /contact` | Sends a visitor's `name`, `email` and `message` to the owner by email, and answers 204. Nothing is saved |
 | `/whole` | The whole map: every act with its place, and the lines between them. `npm run db:load` works it out |
 
 An address has one spelling, so that Vercel's copies are used: `/artists/01` gets a 400. A parameter that isn't in this table gets one too, so add a new one to the route's schema in `src/api.ts` too. The API keeps `/whole` in memory for an hour, so restart it to see a new map at once.
@@ -135,7 +136,10 @@ The letters in the pictures come from `src/fonts/`: Sofia Sans Extra Condensed a
 3. **Vercel:** import the GitHub repo. Before deploying, add an environment variable named `DATABASE_URL`: Neon's address with connection pooling **on**, for the user `atlas_reader` and its password.
 4. **Redeploy after an update:** in Vercel, open **Settings > Git > Deploy Hooks** and create one named `new-data` for the branch `main`. Save its address in GitHub as a secret named `VERCEL_DEPLOY_HOOK`, like the one in step 2.
 
-Never put any of these addresses in a file or a commit.
+5. **Contact form:** make a free account at [Resend](https://resend.com) with the email address that should get the messages, and create an API key that may only send. In Vercel, add two environment variables: `RESEND_API_KEY`, and `CONTACT_TO` with that same address. Deploy again, because a deployment keeps the variables it started with. Without them, the form says that the message wasn't sent.
+6. **Limit the API:** in Vercel, open **Firewall > Rules** and make a rule: if **Request Path** starts with `/api/`, then **Rate Limit** to 60 requests in 60 seconds for each IP address, with **Too Many Requests (429)**. It protects the database and the contact form. The free plan has room for one rate limit, so don't make a second one for the form.
+
+Never put any of these addresses or keys in a file or a commit.
 
 After that it runs by itself. A push to `main` updates the site. After each import, and when `db/` changes on `main`, [`publish.yml`](../.github/workflows/publish.yml) loads the newest data release into Neon and compares it with the release before. A failed load keeps the old data. Vercel keeps copies of answers for up to 30 days, so after a load the site is deployed again, which starts without them. Without `VERCEL_DEPLOY_HOOK`, old answers stay until the next deployment.
 
