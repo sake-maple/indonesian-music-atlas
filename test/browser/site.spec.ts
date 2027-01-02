@@ -163,6 +163,7 @@ test('a shared link has the title that the page itself shows, and a picture', as
     '/era/1970',
     '/era/unknown',
     '/genre/Funk%20%2F%20Soul',
+    '/studio/669254',
     `/story/${stories[0]!.slug}`,
     `/map/${SORE}`,
     '/map',
@@ -185,6 +186,15 @@ test('a shared link has the title that the page itself shows, and a picture', as
     const picture = new URL(html.match(/og:image" content="([^"]*)/)![1]!).pathname;
     expect((await request.get(picture)).headers()['content-type'], picture).toMatch(/^image/);
   }
+});
+
+test('a record leads to the studio it was recorded at, with the other records from there', async ({ page }) => {
+  await page.goto('/release/7909491'); // Ports Of Lima
+  await page.getByRole('link', { name: 'Pendulum Studios, Jakarta' }).click();
+  await expect(page.getByRole('heading', { level: 2, name: 'Pendulum Studios, Jakarta' })).toBeVisible();
+  await expect(page.getByText(/records in the atlas were recorded here/)).toBeVisible();
+  await page.getByRole('link', { name: /Kamar Gelap/ }).click();
+  await expect(page.getByRole('link', { name: 'Pendulum Studios, Jakarta' })).toBeVisible();
 });
 
 test('a record shows who came in with each later edition', async ({ page }) => {
@@ -402,6 +412,7 @@ test('no page scrolls sideways on a phone', async ({ page }) => {
     `/route/${SORE}/${SARI}`,
     '/era/1970',
     '/genre/Jazz',
+    '/studio/669254',
     '/stories',
     `/story/${stories[0]!.slug}`,
     '/about',

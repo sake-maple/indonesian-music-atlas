@@ -75,7 +75,7 @@ export interface Start {
   genres: string[];
   starts: (Named & { decade: number })[];
 }
-/** listed: a label's records, or elsewhere the ones without a main artist. The lists can be shorter than their counts. */
+/** listed: a label's or studio's records, or elsewhere the ones without a main artist. The lists can be shorter than their counts. */
 export interface Group {
   name: string;
   records: number;
@@ -152,6 +152,7 @@ export interface ReleaseDetail {
   genres: string[];
   styles: string[];
   labels: { id: number | null; name: string; catalogNumber: string }[];
+  studios: (Named & { records: number })[]; // where any version was recorded, and how many records the atlas has from there
   credits: Credit[];
   versions: { id: number; year: number | null; country: string | null; formats: string[] }[];
   sameAs: { a: number; b: number; alias: boolean }[];

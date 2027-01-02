@@ -90,7 +90,7 @@ Then open http://localhost:5173. `npm run web:build` makes the production files 
 | --- | --- |
 | `/search?q=narotama` | Up to 20 artists, albums and labels, including misspelled names, and up to 3 songs, after matching genres and styles. Each has its number of records and first and last year. `spelling` is the other name that matched. The text can have 60 characters. Add `&artistsOnly=true` for artists alone |
 | `/artists/3867211` | An artist, with every release and role |
-| `/releases/5224981` | A release, with its credits and other versions |
+| `/releases/5224981` | A release, with its credits, other versions, and the studios where any version was recorded |
 | `/songs/bengawansolo-2279221` | A song: who wrote it, every act that recorded it, and the writer's other songs. The address is the title in plain letters and the writer's ID |
 | `/route?from=6867973&to=7240217` | The shortest route between two artists, through records and band members. `steps` is empty if there is none, and `map` holds its part of the map. Add `&skipCompilations=true` to avoid compilations |
 | `/duplicates?q=eko&skip=100` | Pairs of profiles that may be one person, 100 at a time, and how many there are. Both parts are optional |
@@ -98,7 +98,7 @@ Then open http://localhost:5173. `npm run web:build` makes the production files 
 | `/new?month=2027-01` | What a month brought: records, acts and names that share a record for the first time. Without `month`, the latest |
 | `/day?day=01-02` | The records that came out on 2 January of any year, from old to new. `picks` are the few for the opening page |
 | `/surprises` | The IDs that "Surprise me" picks from: acts, records and songs |
-| `/group?kind=era&id=2000` | The records and acts of a decade. Also `kind=genre&name=Jazz`, `kind=style&name=Punk` and `kind=label&id=482669`. Lists stop at 100 |
+| `/group?kind=era&id=2000` | The records and acts of a decade. Also `kind=genre&name=Jazz`, `kind=style&name=Punk` `kind=label&id=482669` and `kind=studio&id=287942`. Lists stop at 100 |
 | `/map?open=a3675544` | One artist (`a`) or release (`r`), and what is next to it |
 | `/whole` | The whole map: every act with its place, and the lines between them. `npm run db:load` works it out |
 

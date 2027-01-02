@@ -29,6 +29,16 @@ select distinct on (label_id) label_id, name from raw_labels order by label_id, 
 
 insert into release_labels select distinct release_id, label_id, catalog_number from raw_labels;
 
+-- A studio that is only a name has no ID, and would be alone on its page. Data from before February 2027 may have no companies.
+create temp table raw_studios on commit drop as
+select distinct (doc->>'id')::int as release_id, (c->>'labelId')::int as studio_id, c->>'name' as name
+from raw, jsonb_array_elements(doc->'companies') c where c->>'role' = 'Recorded At' and (c->>'labelId')::int > 0;
+
+-- Releases can spell a studio differently, such as "K studio", so the most common spelling counts.
+insert into labels select studio_id, mode() within group (order by name) from raw_studios group by 1 on conflict do nothing;
+
+insert into release_studios select distinct release_id, studio_id from raw_studios;
+
 create temp table people on commit drop as
 select (doc->>'id')::int as release_id, 1 as part, 'main' as kind, n, 0::bigint as m, a, null as tracks
 from raw, jsonb_array_elements(doc->'artists') with ordinality x(a, n)

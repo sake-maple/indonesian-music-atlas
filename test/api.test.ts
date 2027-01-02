@@ -40,6 +40,8 @@ before(async () => {
     insert into labels values (3,'Rekaman (2)'),(4,'Not On Label (Ana Self-released)');
     insert into release_labels select id, 1, 'AK' from releases;
     insert into release_labels values (1,3,'R'),(1,4,'none');
+    insert into labels values (5,'Studio Satu (2)'),(6,'Studio Dua');
+    insert into release_studios values (6,5),(3,5),(3,6);
     insert into credits (release_id, artist_id, credited_as, kind, role, verified) values
       (1,1,'Ana','main',null,true),(1,2,'Budi N.','credit','Drums',true),
       (2,8,'Various','main',null,true),(2,2,'Budi','track',null,true),(2,3,'Citra','credit',null,false),
@@ -389,6 +391,37 @@ test('search says what each result is, and can leave out everything but artists'
     [(await kinds('q=ana'))[0], (await kinds('q=citra'))[0], (await kinds('q=dewi'))[0]],
     ['band Ana', 'person Citra', 'act Dewi'],
   );
+});
+
+test('a studio has the records made there, and a record the studios of all its versions', async () => {
+  const studios = async (id: number) => (await get(`/releases/${id}`)).body.studios;
+  assert.deepEqual(await studios(1), [{ id: 5, name: 'Studio Satu', records: 2 }]); // only its other version, 6, says so
+  assert.deepEqual(
+    (await studios(3)).map((s: any) => [s.name, s.records]),
+    [
+      ['Studio Dua', 1],
+      ['Studio Satu', 2],
+    ],
+  );
+  assert.deepEqual(await studios(4), []);
+  const { body } = await get('/group?kind=studio&id=5');
+  assert.deepEqual(
+    [body.name, body.records, names(body.acts), names(body.listed)],
+    ['Studio Satu', 2, ['Ana', 'Dewi'], ['Satu', 'Tiga']],
+  );
+  for (const q of ['kind=studio&id=1', 'kind=studio&id=99', 'kind=label&id=5'])
+    assert.equal((await get(`/group?${q}`)).status, 404, q);
+});
+
+test('before the first load with studios, only their pages are missing', async () => {
+  await db.query('alter table release_studios rename to later');
+  try {
+    assert.deepEqual((await get('/releases/1')).body.studios, []);
+    assert.equal((await get('/group?kind=label&id=3')).status, 200);
+    assert.equal((await get('/group?kind=studio&id=5')).status, 404);
+  } finally {
+    await db.query('alter table later rename to release_studios');
+  }
 });
 
 test('a release has the tags of all its versions, and only real labels can be opened', async () => {

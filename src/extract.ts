@@ -91,10 +91,13 @@ export async function extract(opts: ExtractOptions): Promise<{ releases: Release
       parsed++;
       try {
         const release = parseRelease(xml);
-        release.companies = release.companies.filter((c) => wanted.has(c.labelId));
+        const listed = release.companies.some((c) => wanted.has(c.labelId));
+        // Of all the companies, such as who printed the cover, the atlas only shows the studios.
+        release.companies = release.companies.filter(
+          (c) => wanted.has(c.labelId) || (chosen && c.role === 'Recorded At'),
+        );
         // The byte search can also hit an artist, release or video whose own ID is the same number.
-        if (chosen || release.companies.length || release.labels.some((l) => wanted.has(l.labelId)))
-          releases.push(release);
+        if (chosen || listed || release.labels.some((l) => wanted.has(l.labelId))) releases.push(release);
       } catch (e) {
         failed.push({ near: xml.toString('utf8', 0, 120).trim(), error: String(e) });
       }

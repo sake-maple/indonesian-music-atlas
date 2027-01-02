@@ -55,6 +55,16 @@ test('a release where the label only has another role is kept, with that role', 
   );
 });
 
+test('a chosen release keeps its studios, but no other companies', async () => {
+  const xml = dump(release(1, 5, { company: 99 }), release(2, 5, { company: 99 }));
+  const keep = (record: Buffer) => record.includes('<release id="1"');
+  const { releases } = await extract({ source: Readable.from([Buffer.from(xml)]), gzip: false, labelIds: [], keep });
+  assert.deepEqual(
+    releases.map((r) => [r.id, r.companies]),
+    [[1, [{ labelId: 77, name: 'Studio', role: 'Recorded At' }]]],
+  );
+});
+
 test('reads members and groups of the wanted artists only', async () => {
   const xml =
     '<artists>\n<artist><id>1</id><name>Band (2)</name><members><name id="2">Ana &amp; Co</name><name id="3">Budi</name></members></artist>' +
