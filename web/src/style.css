@@ -434,6 +434,8 @@ a.name {
 
 /* From page to page, see state/turn.ts. The header stays still, what you clicked on becomes the new page, and the rest fades. */
 header:has(.brand) {
+  position: relative;
+  z-index: 3; /* a name for transitions makes the header one layer, which has to stay above the page for the search results */
   view-transition-name: top;
 }
 

@@ -1,6 +1,7 @@
 // What is new since the data before.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { perCassette } from '../web/src/map/decades.ts';
 import { findNews, tease, type Album, type Credit } from '../src/news.ts';
 
 let last = 0;
@@ -95,4 +96,8 @@ test('the opening page gets the counts and a record from each of the latest deca
     tapes.map((t) => t.year),
     [2024, 2011], // an act people can know goes first, and no compilations
   );
+});
+
+test('in a month with many records, one cassette stands for several', () => {
+  assert.deepEqual([1, 60, 61, 120, 121, 503, 601].map(perCassette), [1, 1, 2, 2, 5, 10, 20]);
 });
