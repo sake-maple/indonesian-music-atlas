@@ -33,17 +33,21 @@ with titles as materialized ( -- on its own, or PostgreSQL goes through every al
   union all
   select 'label', l.id, n.name, ${SCORE('n.name')}, n.name from labels l, lateral (select ${LABEL_NAME}) n(name)
   where ${MATCH('n.name', short)} and ${REAL_LABEL} and l.id in (select label_id from release_labels) and not $2::boolean
+  union all
+  select 'studio', l.id, n.name, ${SCORE('n.name')}, n.name from labels l, lateral (select ${LABEL_NAME}) n(name)
+  where ${MATCH('n.name', short)} and l.id in (select studio_id from release_studios) and not $2::boolean
 ), best as (
   select *, lower(spelling) = lower($1) as exact from scored order by exact desc, score desc, name, id limit 200
 ), counted as (
   select b.*, w.records, score + case when exact then 0.3 else 0 end + 0.2 * ln(greatest(w.records, 1)) as total from best b, lateral (
     select count(distinct al.album_id)::int as records from (
       select release_id from links where b.type = 'artist' and artist_id = b.id
-      union all select release_id from release_labels where b.type = 'label' and label_id = b.id) o join albums al using (release_id)) w
+      union all select release_id from release_labels where b.type = 'label' and label_id = b.id
+      union all select release_id from release_studios where b.type = 'studio' and studio_id = b.id) o join albums al using (release_id)) w
 ), hit as (
   select *, exact and rank() over (partition by exact order by total desc) = 1 as top from counted order by top desc, total desc, name, id limit 20
 )
-select s.type, s.id, s.name, case s.type when 'release' then 'record' when 'label' then 'label' else k.kind end as kind,
+select s.type, s.id, s.name, case s.type when 'release' then 'record' when 'artist' then k.kind else s.type end as kind,
   case when s.type <> 'release' then s.records end as records, y.first as year, y.last as "lastYear",
   case when s.type = 'artist' and position(lower($1) in lower(s.name)) = 0 and position(lower($1) in lower(s.spelling)) > 0 then s.spelling end as spelling, m.by
 from hit s
@@ -57,6 +61,7 @@ left join lateral (
     select min(r.year) as year from (
       select al.album_id from links l join albums al using (release_id) where s.type = 'artist' and l.artist_id = s.id
       union select al.album_id from release_labels l join albums al using (release_id) where s.type = 'label' and l.label_id = s.id
+      union select al.album_id from release_studios l join albums al using (release_id) where s.type = 'studio' and l.studio_id = s.id
       union select s.id where s.type = 'release') o join albums al using (album_id) join releases r on r.id = al.release_id group by al.album_id) x) y on true
 left join lateral (
   select json_agg(name order by name) as by from (

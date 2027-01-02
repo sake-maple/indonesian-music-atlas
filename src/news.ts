@@ -1,6 +1,11 @@
 // What is new since the data before: records, acts, and names that share a record for the first time.
 import { shareSong } from './route.ts';
 
+/** Small scenes that put everything they make on Discogs, with a full date. They would fill any short list, and their titles are often not for the top of a page. */
+const LOUD = ['Goregrind', 'Pornogrind', 'Grindcore', 'Noisecore', 'Noise', 'Harsh Noise Wall'];
+
+export const isLoud = (styles: string[]) => styles.some((s) => LOUD.includes(s));
+
 /** tracks: the songs a credit is for. Null means the whole record. */
 export interface Credit {
   artistId: number;
@@ -9,21 +14,23 @@ export interface Credit {
   role: string | null;
   tracks: string | null;
 }
-/** An album, with the credits of all its versions. various: a compilation. */
+/** An album, with the credits of all its versions. various: a compilation. styles: of all its versions, only needed for new ones. */
 export interface Album {
   id: number;
   title: string;
   year: number | null;
   various: boolean;
+  styles?: string[];
   credits: Credit[];
 }
-/** kind: by an act that is new too, by one that was here already, or a compilation. */
+/** kind: by an act that is new too, by one that was here already, or a compilation. loud: noise, goregrind and such, which the page shows only when asked for everything. */
 export interface NewRecord {
   id: number;
   title: string;
   year: number | null;
   by: string;
   kind: 'new' | 'known' | 'various';
+  loud?: true;
 }
 /** act: who the record is by. other: who is on it, and how. between: the acts on the shortest way before, or null if there was none. */
 export interface NewPair {
@@ -35,11 +42,11 @@ export interface NewPair {
   track: boolean;
   roles: string[];
 }
-/** pairs: a few of pairCount. editions: records that were here already and got another version. */
+/** pairs: a few of pairCount. editions: records that were here already and got another version. An act is loud when all its new records are. */
 export interface News {
   month: string;
   records: NewRecord[];
-  acts: { id: number; name: string; year: number | null }[];
+  acts: { id: number; name: string; year: number | null; loud?: true }[];
   pairs: NewPair[];
   pairCount: number;
   editions: number;
@@ -119,15 +126,23 @@ export function findNews({ month, before, fresh, members, same, editions }: Inpu
 
   const acts = new Map<number, News['acts'][number]>(),
     pairs = new Map<string, NewPair>(),
+    calm = new Set<NewPair>(),
     ways = new Map<number, Map<number, number>>();
   const list = fresh.map((album): NewRecord => {
     const { id, title, year, various } = album,
+      loud = isLoud(album.styles ?? []) ? { loud: true as const } : {},
       mains = new Map(album.credits.filter((c) => c.kind === 'main').map((c) => [c.artistId, c.name]));
-    if (various || !mains.size) return { id, title, year, by: 'Various artists', kind: 'various' };
+    if (various || !mains.size) return { id, title, year, by: 'Various artists', kind: 'various', ...loud };
     for (const [act, name] of mains) {
       if (!known.has(act)) {
-        const first = acts.get(act)?.year;
-        acts.set(act, { id: act, name, year: first && year ? Math.min(first, year) : (first ?? year) });
+        const so = acts.get(act),
+          first = so?.year;
+        acts.set(act, {
+          id: act,
+          name,
+          year: first && year ? Math.min(first, year) : (first ?? year),
+          ...(so && !so.loud ? {} : loud),
+        });
       }
       if (!on.has(act)) continue;
       for (const other of new Set(album.credits.map((c) => c.artistId))) {
@@ -137,7 +152,7 @@ export function findNews({ month, before, fresh, members, same, editions }: Inpu
         const steps = ways.get(act)!.get(other);
         if (steps === 1) continue;
         const theirs = album.credits.filter((c) => c.artistId === other);
-        pairs.set(pair, {
+        const found: NewPair = {
           act: { id: act, name },
           other: { id: other, name: theirs[0]!.name },
           between: steps ? steps - 1 : null,
@@ -145,16 +160,21 @@ export function findNews({ month, before, fresh, members, same, editions }: Inpu
           main: mains.has(other),
           track: theirs.some((c) => c.kind === 'track'),
           roles: [...new Set(theirs.flatMap((c) => c.role ?? []))],
-        });
+        };
+        pairs.set(pair, found);
+        if (!loud.loud) calm.add(found);
       }
     }
     const kind = [...mains.keys()].some((act) => !known.has(act)) ? 'new' : 'known';
-    return { id, title, year, by: [...mains.values()].join(', '), kind };
+    return { id, title, year, by: [...mains.values()].join(', '), kind, ...loud };
   });
 
   // The ones to show: the names on the most records, and each name and record once. First a few that were far apart.
+  // Loud records only when there is nothing else.
   const size = (p: NewPair) => Math.min(records.get(p.act.id) ?? 0, records.get(p.other.id) ?? 0);
-  const sorted = [...pairs.values()].sort((a, b) => size(b) - size(a) || a.record.id - b.record.id);
+  const sorted = [...(calm.size ? calm : pairs.values())].sort(
+    (a, b) => size(b) - size(a) || a.record.id - b.record.id,
+  );
   const used = new Set<string>(),
     shown: NewPair[] = [];
   const take = (from: NewPair[], most: number) => {
@@ -192,7 +212,7 @@ export function findNews({ month, before, fresh, members, same, editions }: Inpu
 /** Music that came out in the month's own year or the one before. The rest is older, and only new on Discogs. */
 export const isRecent = (year: number | null, month: string) => !!year && year >= Number(month.slice(0, 4)) - 1;
 
-/** What the opening page tells of it: the counts, and a record from each of the latest decades. */
+/** What the opening page tells of it: the counts, and a record from each of the latest decades, no loud ones. */
 export interface Teaser {
   month: string;
   records: number;
@@ -202,7 +222,7 @@ export interface Teaser {
 }
 export function tease({ month, records, acts }: News): Teaser {
   const tapes = new Map<number, Teaser['tapes'][number]>();
-  const named = records.filter((r) => r.kind !== 'various');
+  const named = records.filter((r) => r.kind !== 'various' && !r.loud);
   for (const { id, title, year } of [...named.filter((r) => r.kind === 'known'), ...named])
     if (year && !tapes.has(Math.floor(year / 10))) tapes.set(Math.floor(year / 10), { id, title, year });
   return {

@@ -61,6 +61,11 @@ const undated = computed(() => ages.value.find((d) => !d.decade)?.records ?? 0);
 const older = computed(() => props.news.records.length - recent.value - undated.value);
 const thisYear = computed(() => Number(props.news.month.slice(0, 4)));
 
+/** What shows before "Show all". Noise and goregrind can be most of a month, so they wait behind it, unless there is nothing else. */
+function front<T extends { loud?: true }>(all: T[], most: number) {
+  const calm = all.filter((x) => !x.loud);
+  return (calm.length ? calm : all).slice(0, most);
+}
 /** From new to old, and the ones without a year last. */
 const walls = computed(() => {
   const found = decades(props.news.records.filter((r) => !only.value || r.kind === only.value.kind));
@@ -70,7 +75,7 @@ const walls = computed(() => {
     return {
       decade,
       total: records.length,
-      records: chosen.value.has(String(decade)) ? records : records.slice(0, most),
+      records: chosen.value.has(String(decade)) ? records : front(records, most),
     };
   });
 });
@@ -78,7 +83,7 @@ const walls = computed(() => {
 const ROW = 28;
 const shelves = computed(() => {
   const all = props.news.acts,
-    shown = chosen.value.has('acts') ? all : all.slice(0, wide.value ? ROW : 10);
+    shown = chosen.value.has('acts') ? all : front(all, wide.value ? ROW : 10);
   if (!wide.value) return [shown];
   return Array.from({ length: Math.ceil(shown.length / ROW) }, (_, i) => shown.slice(i * ROW, (i + 1) * ROW));
 });
@@ -260,6 +265,10 @@ function goTo(decade: number | null) {
         Once a month the atlas reads all of Discogs again and compares it with the data before. A record is new here
         when it wasn’t there last time. Usually somebody has just added it to Discogs. That says nothing about when it
         came out.
+      </p>
+      <p>
+        Noise, goregrind and grindcore are often most of a month, because those scenes put everything on Discogs. So
+        that they don’t hide the rest, they only show under “Show all”. Every count includes them.
       </p>
       <p>
         Connections leave out compilations and later editions, because people on those often didn’t work together. They

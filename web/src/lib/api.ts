@@ -100,7 +100,7 @@ export interface Route {
 }
 /** spelling: the other name that matched. by: whose record it is. */
 export interface Hit {
-  type: 'artist' | 'release' | 'label' | 'genre' | 'style' | 'song';
+  type: 'artist' | 'release' | 'label' | 'studio' | 'genre' | 'style' | 'song';
   id: number | string; // only a song's is text
   name: string;
   kind: string;

@@ -17,7 +17,7 @@ const hitLink = (h: Hit) => (h.type === 'genre' || h.type === 'style' ? tagLink(
       <SearchBox
         :to="hitLink"
         none="Nothing by that name in the atlas."
-        aria-label="Find a band, record, person, label or style"
+        aria-label="Find a band, record, person, label, studio or style"
         placeholder="Find a band, record or person"
       />
       <SurpriseButton />

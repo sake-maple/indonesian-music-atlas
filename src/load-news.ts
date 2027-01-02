@@ -11,7 +11,8 @@ const FRESH = `
 with known as (select distinct album_id from albums where release_id = any($1)),
   fresh as (select album_id, array_agg(release_id) as ids, min(r.year) as year, bool_or(compilation) as various
     from albums join releases r on r.id = release_id where album_id not in (select album_id from known) group by 1)
-select f.album_id as id, r.title, f.year, f.various, (
+select f.album_id as id, r.title, f.year, f.various,
+  array(select distinct unnest(v.styles) from releases v where v.id = any(f.ids)) as styles, (
   select coalesce(json_agg(json_build_object('artistId', a.id, 'name', a.display_name, 'kind', c.kind, 'role', c.role, 'tracks', c.tracks) order by c.release_id <> f.album_id, c.id), '[]')
   from credits c left join artist_aliases x on x.alias_id = c.artist_id join artists a on a.id = coalesce(x.artist_id, c.artist_id)
   where c.release_id = any(f.ids) and a.flag is null and c.verified) as credits
