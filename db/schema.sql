@@ -104,6 +104,12 @@ create table if not exists public.song_places (
   primary key (release_id, line)
 );
 
+-- What each month brought, worked out by src/load-news.ts after each load. Every month stays, because a load only has the two latest.
+create table if not exists public.news (
+  month text primary key,  -- the dump it came with, such as 2027-01
+  doc   json not null      -- See News in src/news.ts
+);
+
 create table source (month text not null);  -- the dump in use, such as 2026-12
 
 create table credits (

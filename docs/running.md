@@ -56,7 +56,7 @@ Then, after each import:
 npm run db:load
 ```
 
-This rebuilds every table from `data/`, applies the hand-made fixes in `db/manual.sql`, then prepares what Connect and search read (`db/prepare.sql`). It builds the new tables next to the old ones and swaps them at the very end (`db/swap.sql`), so the site keeps working during a load. It is one transaction, so a failed load changes nothing. After it, `src/load-map.ts` works out the whole map and `src/load-songs.ts` the songs. **Edits made directly in the database are lost on the next load.** Put them in `db/manual.sql`.
+This rebuilds every table from `data/`, applies the hand-made fixes in `db/manual.sql`, then prepares what Connect and search read (`db/prepare.sql`). It builds the new tables next to the old ones and swaps them at the very end (`db/swap.sql`), so the site keeps working during a load. It is one transaction, so a failed load changes nothing. After it, `src/load-map.ts` works out the whole map, `src/load-songs.ts` the songs and `src/load-news.ts` what is new since `data/previous.jsonl`. **Edits made directly in the database are lost on the next load.** Put them in `db/manual.sql`.
 
 ## Names and duplicates
 
@@ -94,7 +94,8 @@ Then open http://localhost:5173. `npm run web:build` makes the production files 
 | `/songs/bengawansolo-2279221` | A song: who wrote it, every act that recorded it, and the writer's other songs. The address is the title in plain letters and the writer's ID |
 | `/route?from=6867973&to=7240217` | The shortest route between two artists, through records and band members. `steps` is empty if there is none, and `map` holds its part of the map. Add `&skipCompilations=true` to avoid compilations |
 | `/duplicates?q=eko&skip=100` | Pairs of profiles that may be one person, 100 at a time, and how many there are. Both parts are optional |
-| `/start` | The opening page: decades, genres, the most recorded songs and acts to start from |
+| `/start` | The opening page: decades, genres, the most recorded songs, acts to start from and a summary of what is new |
+| `/new?month=2027-01` | What a month brought: records, acts and names that share a record for the first time. Without `month`, the latest |
 | `/group?kind=era&id=2000` | The records and acts of a decade. Also `kind=genre&name=Jazz`, `kind=style&name=Punk` and `kind=label&id=482669`. Lists stop at 100 |
 | `/map?open=a3675544` | One artist (`a`) or release (`r`), and what is next to it |
 | `/whole` | The whole map: every act with its place, and the lines between them. `npm run db:load` works it out |
@@ -134,7 +135,7 @@ The letters in the pictures come from `src/fonts/`: Sofia Sans Extra Condensed a
 
 Never put any of these addresses in a file or a commit.
 
-After that it runs by itself. A push to `main` updates the site. After each import, and when `db/` changes on `main`, [`publish.yml`](../.github/workflows/publish.yml) loads the newest data release into Neon. A failed load keeps the old data. Vercel keeps copies of answers for up to 30 days, so after a load the site is deployed again, which starts without them. Without `VERCEL_DEPLOY_HOOK`, old answers stay until the next deployment.
+After that it runs by itself. A push to `main` updates the site. After each import, and when `db/` changes on `main`, [`publish.yml`](../.github/workflows/publish.yml) loads the newest data release into Neon and compares it with the release before. A failed load keeps the old data. Vercel keeps copies of answers for up to 30 days, so after a load the site is deployed again, which starts without them. Without `VERCEL_DEPLOY_HOOK`, old answers stay until the next deployment.
 
 ## Make a change
 

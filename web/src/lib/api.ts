@@ -1,4 +1,5 @@
 // What the API answers, and the one function that asks it.
+import type { News, Teaser } from '../../../src/news.ts';
 import type { Song } from '../../../src/songs.ts';
 
 export interface Album {
@@ -45,9 +46,12 @@ export interface SongCard {
   acts: number;
 }
 export type SongDetail = Song & { more: SongCard[] };
+/** months: every month with news, the latest first. */
+export type MonthNews = News & { months: string[] };
 export interface Start {
   songs: SongCard[];
   month: string | null;
+  news: Teaser | null; // null until there is a month to compare with
   decades: { decade: number | null; records: number }[];
   genres: string[];
   starts: (Named & { decade: number })[];

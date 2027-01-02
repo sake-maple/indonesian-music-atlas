@@ -1,10 +1,10 @@
 # Loads the newest data release into the live database on Neon. One transaction: if a check fails, the old data stays.
-# Then works out the whole map and the songs. If that fails, the site keeps the previous ones.
+# Then works out the whole map, the songs and what is new. If that fails, the site keeps the previous ones.
 name: Publish data
 on:
   push:
     branches: [main]
-    paths: ['db/**', 'src/whole.ts', 'src/songs.ts', 'src/load-*.ts']
+    paths: ['db/**', 'src/whole.ts', 'src/songs.ts', 'src/news.ts', 'src/load-*.ts']
   workflow_dispatch: # npm run update starts it this way
 permissions:
   contents: read
@@ -27,6 +27,12 @@ jobs:
           if [ -z "$(gh release list --limit 1)" ]; then echo "::warning::Nothing loaded. Run npm run update on your computer first."; exit 0; fi
           gh release download --pattern atlas-data.tar.gz --dir out
           tar -xzf out/atlas-data.tar.gz
+          # The data before it, to see what is new.
+          before="$(gh release list --limit 100 --json tagName --jq '[.[].tagName | select(startswith("data-"))] | sort | .[-2] // ""')"
+          if [ -n "$before" ]; then
+            gh release download "$before" --pattern atlas-data.tar.gz --dir out/before
+            tar -xzOf out/before/atlas-data.tar.gz data/releases.jsonl > data/previous.jsonl
+          fi
           PGDATABASE="$NEON_ADMIN_URL" npm run --silent db:load
       # Vercel keeps answers for up to 30 days. A new deployment starts without them, so nobody sees the old data.
       - name: Redeploy the site

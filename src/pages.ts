@@ -3,7 +3,8 @@
 import type { Pool } from 'pg';
 import { some, writers } from '../web/src/lib/credits.ts';
 import { stories } from '../web/src/lib/stories.ts';
-import { count } from '../web/src/lib/words.ts';
+import { count, monthName, newsTitle } from '../web/src/lib/words.ts';
+import type { News } from './news.ts';
 import { drawable, picture, type Cassette } from './picture.ts';
 import { ARTIST_CARD, CANONICAL, FINDABLE, GROUP_CARD, RELEASE_CARD, SONG_CARD_OF } from './queries.ts';
 
@@ -39,6 +40,10 @@ const FIXED: Record<string, Card> = {
   },
   stories: { title: 'Stories', text: 'Short tales of who worked with whom, each with a chart.' },
   duplicates: { title: 'Possible duplicates', text: 'Profiles on Discogs that may be one person.' },
+  new: {
+    title: newsTitle(),
+    text: 'Which records, acts and connections the latest Discogs data brought to the atlas.',
+  },
   about: { title: 'About', text: 'What the atlas is, where its credits come from, and who made it.' },
   'how-it-was-built': {
     title: 'How it was built',
@@ -77,6 +82,19 @@ async function read(db: Pool, path: string): Promise<Card | undefined> {
   if (b !== undefined) return undefined;
   if (a === undefined) return Object.hasOwn(FIXED, page) ? FIXED[page] : undefined;
 
+  if (page === 'new') {
+    const doc: News | undefined = /^20\d\d-(0[1-9]|1[0-2])$/.test(a)
+      ? (await row('select doc from news where month = $1', a))?.doc
+      : undefined;
+    if (!doc) return undefined;
+    const records = count(doc.records.length, 'record'),
+      title = newsTitle(a);
+    return {
+      title,
+      text: `${records} and ${count(doc.acts.length, 'act')} joined the atlas. See who they are, and who met for the first time.`,
+      tape: { colour: 'orange', top: 'New', title: monthName(a), line: records },
+    };
+  }
   if (page === 'story') {
     const story = stories.find((s) => s.slug === a);
     return (

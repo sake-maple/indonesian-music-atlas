@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import DecadeTapes from '../components/DecadeTapes.vue';
+import NewStrip from '../components/NewStrip.vue';
 import SongList from '../components/SongList.vue';
 import StoryInlay from '../components/StoryInlay.vue';
 import TagLinks from '../components/TagLinks.vue';
@@ -16,6 +17,7 @@ import { opener, openerGraph, start } from '../state/atlas.ts';
     </div>
     <p class="what">See who played on whose record, who was in which band, and how one act leads to another.</p>
   </StoryInlay>
+  <NewStrip v-if="start!.news" :news="start!.news" />
   <h2>Pull out a decade</h2>
   <p>The fuller the left reel, the more records.</p>
   <DecadeTapes />

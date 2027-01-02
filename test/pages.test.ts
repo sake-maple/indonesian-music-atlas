@@ -49,6 +49,8 @@ test('an address that cannot exist, or with extra words, does not reach the data
     '/nothing',
     '/wp-login.php',
     '/era/abc',
+    '/new/2027-13',
+    '/new/january',
     '/genre/%',
     '/genre/a%00',
     '/song/A-1',

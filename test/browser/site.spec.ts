@@ -133,6 +133,8 @@ test('a shared link has the title that the page itself shows, and a picture', as
     '/about',
     '/how-it-was-built',
     '/duplicates',
+    '/new',
+    '/new/2026-12',
   ]) {
     const html = await (await request.get(path)).text(),
       title = html.match(/<title>([^<]*)/)![1]!;
@@ -273,6 +275,29 @@ test('"How it was built" is linked where people look for it, and plays back a se
   await expect(page.locator('.found:not(.off) circle')).toHaveCount(59);
 });
 
+test('the opening page leads to what is new, and Back keeps the filter there', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('link', { name: 'See what’s new' }).click();
+  await expect(page).toHaveURL('/new');
+  const title = page.locator('#records'),
+    all = await title.innerText();
+  expect(all).toMatch(/^\d+ new records$/);
+  const filter = page.getByRole('group', { name: 'Show only' }).getByRole('button').first();
+  await filter.click();
+  const some = `${await filter.locator('b').innerText()} of ${all}`;
+  await expect(title).toHaveText(some);
+  await page.locator('.every li a').first().click();
+  await expect(page).toHaveURL(/release/);
+  await page.goBack();
+  await expect(title).toHaveText(some);
+  // A heap of cassettes leads to its decade, which the filter could hide.
+  await page.locator('.pile button:enabled').first().click();
+  await expect(title).toHaveText(all);
+  await expect(page.locator('.every h3:focus')).toBeInViewport();
+  await page.goto('/new/2020-01');
+  await expect(page.getByText('That is not in the atlas.')).toBeVisible();
+});
+
 test('no page scrolls sideways on a phone', async ({ page }) => {
   const pages = [
     '',
@@ -287,6 +312,7 @@ test('no page scrolls sideways on a phone', async ({ page }) => {
     '/about',
     '/how-it-was-built',
     '/duplicates',
+    '/new',
     '/map',
     `/map/${SORE}`,
   ];

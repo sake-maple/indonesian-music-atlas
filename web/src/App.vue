@@ -8,6 +8,7 @@ import ArtistPage from './pages/ArtistPage.vue';
 import BuiltPage from './pages/BuiltPage.vue';
 import ConnectPage from './pages/ConnectPage.vue';
 import DuplicatesPage from './pages/DuplicatesPage.vue';
+import NewPage from './pages/NewPage.vue';
 import GroupPage from './pages/GroupPage.vue';
 import TroubleNote from './components/TroubleNote.vue';
 import HomePage from './pages/HomePage.vue';
@@ -26,6 +27,7 @@ import {
   group,
   load,
   loading,
+  news,
   opened,
   pairs,
   problem,
@@ -104,6 +106,7 @@ saveOnExit(() => panel.value);
       <RecordPage v-else-if="release" :release="release" />
       <SongPage v-else-if="song" :song="song" />
       <DuplicatesPage v-else-if="pairs" :pairs="pairs" />
+      <NewPage v-else-if="news" :news="news" :heading="title!" />
       <GroupPage v-else-if="group" :group="group" />
       <StoriesPage v-else-if="story || opened.page === 'stories'" />
       <AboutPage v-else-if="opened.page === 'about'" />
