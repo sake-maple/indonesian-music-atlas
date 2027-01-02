@@ -43,6 +43,7 @@ const fixed = (w: Words): Record<string, Card> => ({
   new: { title: w.newsTitle(), text: w.cards.news, findable: true },
   'on-this-day': { title: w.dayTitle(), text: w.cards.day, findable: true },
   about: { title: w.about, text: w.cards.about, findable: true },
+  contact: { title: w.contact, text: w.cards.contact },
   'how-it-was-built': { title: w.built, text: w.cards.built, findable: true },
 });
 const FIXED = { en: fixed(WORDS.en), id: fixed(WORDS.id) };

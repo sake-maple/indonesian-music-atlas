@@ -22,6 +22,7 @@ import {
   type Ids,
 } from './queries.ts';
 import { isDay } from '../web/src/lib/day.ts';
+import { mailer, type Message } from './contact.ts';
 import { highlights, type Dated } from './day.ts';
 import { tease, type News } from './news.ts';
 import { findRoute } from './route.ts';
@@ -40,7 +41,7 @@ function oneSpelling(url: string, values: Record<string, unknown>): boolean {
   return NUMBERS.every((name) => values[name] === undefined || /^(0|-?[1-9]\d*)$/.test(String(values[name])));
 }
 
-export function buildApi(db: Pool, opts: FastifyServerOptions = {}) {
+export function buildApi(db: Pool, opts: FastifyServerOptions = {}, post = mailer()) {
   const app = Fastify(opts);
 
   // Only the parameters a route knows, in one spelling, and no zero characters, which PostgreSQL can't store. This runs before any query.
@@ -306,6 +307,34 @@ export function buildApi(db: Pool, opts: FastifyServerOptions = {}) {
         steps,
         map: await map(steps.length ? ids('artist') : ends.map((e) => e.id), ids('release')),
       };
+    },
+  );
+
+  // The only address that takes something in. It never touches the database.
+  // subject: a box that visitors can't see. Only a robot fills it in, and it hears that all went well.
+  app.post<{ Body: Message & { subject?: string } }>(
+    '/contact',
+    {
+      bodyLimit: 32_768,
+      schema: {
+        body: {
+          type: 'object',
+          required: ['name', 'email', 'message'],
+          properties: {
+            name: { type: 'string', maxLength: 100, pattern: '\\S' },
+            email: { type: 'string', maxLength: 200, format: 'email' },
+            message: { type: 'string', maxLength: 5000, pattern: '\\S' },
+            subject: { type: 'string' },
+          },
+        },
+      },
+    },
+    async (req, reply) => {
+      const { subject, ...message } = req.body;
+      if (subject) return reply.code(204).send();
+      if (!post) throw new Error('The contact form needs RESEND_API_KEY and CONTACT_TO');
+      await post(message);
+      return reply.code(204).send();
     },
   );
 

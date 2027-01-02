@@ -43,6 +43,7 @@ import { words } from '../state/atlas.ts';
       </p>
       <p class="row">
         <a class="go" :href="local('/how-it-was-built')">{{ words.built }}</a>
+        <a class="go alt" :href="local('/contact')">{{ words.contact }}</a>
       </p>
       <h2>{{ words.aboutPage.wrong }}</h2>
       <p>

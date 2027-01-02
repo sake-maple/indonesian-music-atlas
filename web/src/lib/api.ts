@@ -170,3 +170,17 @@ export async function get<T>(path: string): Promise<T> {
   }
   throw new Error(missing ? MISSING : 'The atlas is not responding. Try again in a moment.');
 }
+/** Sends the contact form. wrong: something in it can't be right, such as the email address. */
+export async function post(path: string, body: object): Promise<'sent' | 'wrong' | 'failed'> {
+  try {
+    const res = await fetch(`/api${path}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(20_000),
+    });
+    return res.ok ? 'sent' : res.status === 400 ? 'wrong' : 'failed';
+  } catch {
+    return 'failed';
+  }
+}

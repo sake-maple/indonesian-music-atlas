@@ -1,6 +1,6 @@
 // The address holds the page's state, so links can be shared and the back button works.
 //   / (the opening page)   /route/<from>/<to>[/all]   /artist/<id>   /release/<id>   /map[/<act>]
-//   /song/<title and writer>   /era/<decade or unknown>   /genre/<name>   /style/<name>   /label/<id>   /studio/<id>   /duplicates   /new[/<month>]   /on-this-day[/<01-02>]   /about   /how-it-was-built   /stories   /story/<slug>
+//   /song/<title and writer>   /era/<decade or unknown>   /genre/<name>   /style/<name>   /label/<id>   /studio/<id>   /duplicates   /new[/<month>]   /on-this-day[/<01-02>]   /about   /contact   /how-it-was-built   /stories   /story/<slug>
 // The same address after /id is that page in Indonesian, such as /id/artist/<id>. /id is its opening page.
 // src/pages.ts gives each of these a title and picture for shared links, so a new kind of page goes there too.
 import { computed, ref } from 'vue';
@@ -22,6 +22,7 @@ export const PAGES = [
   'new',
   'on-this-day',
   'about',
+  'contact',
   'how-it-was-built',
   'stories',
   'story',

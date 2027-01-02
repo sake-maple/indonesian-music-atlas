@@ -84,6 +84,12 @@ Vercel keeps answers for 30 days, so an answer about "today" or a random one wou
 
 **The cost:** the first visitor of a day may wait for the database, so the opening page shows that strip after the rest.
 
+### The contact form is an email, not an inbox of our own
+
+The form sends one email through [Resend](https://resend.com) ([`src/contact.ts`](../src/contact.ts)) and saves nothing, so there are no messages to protect, and the site's database user can still only read. The address it goes to is a setting in Vercel, not in this repo. A hidden box catches simple robots, a rule in Vercel's firewall limits each visitor, and there is no puzzle to solve.
+
+**The cost:** if Resend is down, or its 100 emails a day are used up, the message isn't sent. The page says so and keeps the text.
+
 ### The import runs on my computer
 
 Discogs refuses downloads from GitHub's servers, and disguising the import to get around that would be wrong. So `npm run update` runs by hand once a month and does the rest by itself.
