@@ -354,12 +354,11 @@ test('the opening page shows what came out on the date where the visitor is, and
   await expect(page.getByRole('link', { name: 'Today' })).toHaveCount(0);
   await page.getByRole('link', { name: '← 9 December' }).click();
   await expect(page.getByRole('heading', { level: 2, name: 'On 9 December' })).toBeVisible();
-  // The calendar starts at the month of the page, and goes round from January to December.
+  // The calendar starts at the month of the page, and any other month is one click away.
   await page.getByRole('button', { name: 'Pick a date' }).click();
   const calendar = page.getByRole('dialog', { name: 'Pick a date' });
   await expect(calendar.getByRole('link', { name: '9 December', exact: true })).toHaveAttribute('aria-current', 'page');
-  await calendar.getByRole('button', { name: 'Month after' }).click();
-  await calendar.getByRole('button', { name: 'Month after' }).click();
+  await calendar.getByRole('button', { name: 'February' }).click();
   await expect(calendar.getByRole('link')).toHaveCount(29);
   await calendar.getByRole('link', { name: '29 February' }).click();
   await expect(page).toHaveURL('/on-this-day/02-29');

@@ -8,7 +8,6 @@ const props = defineProps<{ day: string }>();
 const open = ref(false),
   month = ref(1);
 watch(open, () => (month.value = Number(props.day.slice(0, 2))));
-const turn = (by: number) => (month.value = ((month.value + by + 11) % 12) + 1);
 const days = computed(() => daysOf(month.value));
 const today = todayHere();
 </script>
@@ -18,10 +17,10 @@ const today = todayHere();
     <PopoverTrigger class="go">Pick a date</PopoverTrigger>
     <PopoverPortal>
       <PopoverContent class="calendar" aria-label="Pick a date" align="start" :side-offset="8" :collision-padding="12">
-        <div class="month">
-          <button aria-label="Month before" @click="turn(-1)">←</button>
-          <b aria-live="polite">{{ monthOnly(month) }}</b>
-          <button aria-label="Month after" @click="turn(1)">→</button>
+        <div class="months" role="group" aria-label="Month">
+          <button v-for="m in 12" :key="m" :aria-label="monthOnly(m)" :aria-pressed="m === month" @click="month = m">
+            {{ monthOnly(m).slice(0, 3) }}
+          </button>
         </div>
         <div class="dates">
           <a
@@ -53,23 +52,23 @@ const today = todayHere();
   animation: drop 0.16s ease-out;
 }
 
-.calendar .month {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 6px;
-  font: 900 28px/1 var(--big);
+/* All of them at once, so that any month is one click away. */
+.calendar .months {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 4px;
+  margin-bottom: 8px;
+  padding-bottom: 10px;
+  border-bottom: 2px solid var(--line);
 }
 
 .calendar button {
-  width: 44px;
   height: 44px;
+  padding: 0;
   border: 0;
   border-radius: 5px;
   background: var(--fill);
-  font:
-    700 18px/1 'Sofia Sans',
-    sans-serif;
+  font: 800 20px/1 var(--big);
 }
 
 .calendar .dates {
@@ -97,7 +96,7 @@ const today = todayHere();
   color: #1c1358;
 }
 
-.calendar [aria-current] {
+.calendar :is([aria-current], [aria-pressed='true']) {
   background: var(--ink);
   color: var(--card);
 }
