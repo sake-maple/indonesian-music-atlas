@@ -25,21 +25,40 @@ test('search finds an act despite a typing mistake, and Enter works before the r
   await expect(page.getByRole('heading', { level: 2, name: 'Sore' })).toBeVisible();
 });
 
-test('nothing on the page is drawn over the search results', async ({ page }) => {
-  await page.goto('/');
-  await page.getByPlaceholder('Find a band, record or person').fill('s');
-  await expect(page.getByRole('option').nth(5)).toBeVisible();
-  const over = await page.locator('.hits').evaluate((hits) => {
-    const box = hits.getBoundingClientRect(),
-      found: string[] = [];
-    for (let x = box.left + 8; x < box.right - 8; x += 12)
-      for (let y = box.top + 8; y < box.bottom - 8; y += 8) {
-        const top = document.elementFromPoint(x, y);
-        if (top && !hits.contains(top)) found.push(top.outerHTML.slice(0, 60));
-      }
-    return found;
-  });
-  expect(over).toEqual([]);
+test('nothing on any page is drawn over the search results', async ({ page }) => {
+  for (const path of [
+    '/',
+    '/route',
+    `/route/${SORE}/${SARI}`,
+    `/artist/${SORE}`,
+    '/release/17374660',
+    '/song/anginmalam-2813313',
+    '/era/1970',
+    '/genre/Jazz',
+    '/new',
+    '/stories',
+    `/story/${stories[0]!.slug}`,
+    '/how-it-was-built',
+    '/duplicates',
+    '/map',
+    `/map/${SORE}`,
+  ]) {
+    await page.goto(path);
+    await expect(page.locator('main'), path).toHaveAttribute('aria-busy', 'false');
+    await page.getByPlaceholder('Find a band, record or person').fill('s');
+    await expect(page.getByRole('option').nth(5), path).toBeVisible();
+    const over = await page.locator('header .hits').evaluate((hits) => {
+      const box = hits.getBoundingClientRect(),
+        found = new Set<string>();
+      for (let x = box.left + 8; x < box.right - 8; x += 12)
+        for (let y = box.top + 8; y < Math.min(box.bottom, innerHeight) - 8; y += 8) {
+          const top = document.elementFromPoint(x, y);
+          if (top && !hits.contains(top)) found.add(top.outerHTML.slice(0, 60));
+        }
+      return [...found];
+    });
+    expect(over, path).toEqual([]);
+  }
 });
 
 test('Back returns to the same place, with the filter still on', async ({ page }) => {
