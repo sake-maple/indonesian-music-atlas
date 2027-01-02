@@ -137,7 +137,7 @@ The letters in the pictures come from `src/fonts/`: Sofia Sans Extra Condensed a
 4. **Redeploy after an update:** in Vercel, open **Settings > Git > Deploy Hooks** and create one named `new-data` for the branch `main`. Save its address in GitHub as a secret named `VERCEL_DEPLOY_HOOK`, like the one in step 2.
 
 5. **Contact form:** make a free account at [Resend](https://resend.com) with the email address that should get the messages, and create an API key that may only send. In Vercel, add two environment variables: `RESEND_API_KEY`, and `CONTACT_TO` with that same address. Deploy again, because a deployment keeps the variables it started with. Without them, the form says that the message wasn't sent.
-6. **Limit the contact form:** in Vercel, open **Firewall > Configure > New Rule**. If **Request Path** equals `/api/contact`, then **Rate Limit**: 5 requests in 10 minutes for each IP address. The free plan has room for one such rule.
+6. **Limit the API:** in Vercel, open **Firewall > Rules** and make a rule: if **Request Path** starts with `/api/`, then **Rate Limit** to 60 requests in 60 seconds for each IP address, with **Too Many Requests (429)**. It protects the database and the contact form. The free plan has room for one rate limit, so don't make a second one for the form.
 
 Never put any of these addresses or keys in a file or a commit.
 
