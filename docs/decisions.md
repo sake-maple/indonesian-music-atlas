@@ -90,6 +90,12 @@ The form sends one email through [Resend](https://resend.com) ([`src/contact.ts`
 
 **The cost:** if Resend is down, or its 100 emails a day are used up, the message isn't sent. The page says so and keeps the text.
 
+### Statistics from the host, without cookies
+
+Vercel already runs the site, so its own analytics, speed measurements and traces need no other service and no cookies. Pages are counted per kind, because 90,000 addresses with one visit each say nothing. [`src/spans.ts`](../src/spans.ts) gives every query a name in the traces, and never records what somebody typed.
+
+**The cost:** the tracing code adds about 50 ms when a function starts cold, and the free plan keeps logs for only an hour.
+
 ### The import runs on my computer
 
 Discogs refuses downloads from GitHub's servers, and disguising the import to get around that would be wrong. So `npm run update` runs by hand once a month and does the rest by itself.

@@ -1,6 +1,7 @@
 // Every query of the API. What $1 and the others stand for is said above each one.
-// Every query shows duplicate profiles as one person.
+// Every query shows duplicate profiles as one person. The comment it starts with is its name in Vercel's traces.
 import type { Pool } from 'pg';
+import { measured } from './spans.ts';
 
 // Discogs files self-released records under "Not On Label", which is not a label to browse.
 const REAL_LABEL = `l.name not like 'Not On Label%'`;
@@ -20,7 +21,7 @@ const SCORE = (name: string) =>
 
 // names has every spelling of everyone, from db/prepare.sql. The shown name counts for more than another spelling.
 // Many records lift a name too, so the 200 best names are counted. Of the names that are exactly the text, the biggest is on top.
-const SEARCH = (short: boolean) => `
+const SEARCH = (short: boolean) => `-- search names
 with titles as materialized ( -- on its own, or PostgreSQL goes through every album instead of the index
   select r.id, r.title from releases r where ${MATCH('r.title', short)} and not $2::boolean
 ), scored as (
@@ -71,7 +72,7 @@ left join lateral (
 order by s.top desc, s.total desc, s.name, y.first nulls last, s.id`;
 
 /** Genres and styles whose name contains the text, or starts with one or two letters, the three most common of each. */
-export const TAGS = (short: boolean) => `
+export const TAGS = (short: boolean) => `-- search genres
 select type, null as id, name, null as year, type as kind from (
   select t.type, t.name, count(*) as n, row_number() over (partition by t.type order by count(*) desc, t.name) as place
   from releases r, lateral (select 'genre' as type, unnest(r.genres) as name union all select 'style', unnest(r.styles)) t
@@ -80,7 +81,7 @@ where place <= 3 order by type, place`;
 
 const CREDIT = `'creditedAs', c.credited_as, 'kind', c.kind, 'role', c.role, 'roleDetail', c.role_detail, 'tracks', c.tracks, 'verified', c.verified`;
 
-export const ARTIST = `
+export const ARTIST = `-- artist
 with me as (select coalesce((select artist_id from artist_aliases where alias_id = $1), $1) as id),
 profiles as (select id from me union select alias_id from artist_aliases where artist_id = (select id from me))
 select a.id, a.display_name as name,
@@ -104,7 +105,7 @@ select a.id, a.display_name as name,
    where b.id in (select band_id from members where member_id in (select id from profiles)) and b.id in (select artist_id from links)) as "memberOf"
 from artists a join me using (id) where a.id in (select artist_id from links)`;
 
-export const RELEASE = `
+export const RELEASE = `-- release
 select r.id, r.master_id as "masterId", r.title, r.year, r.released, r.country, r.formats,
   r.songs,
   (select coalesce(json_agg(distinct g), '[]') from releases v, unnest(v.genres) g where v.id = r.id or v.master_id = r.master_id) as genres,
@@ -125,13 +126,13 @@ select r.id, r.master_id as "masterId", r.title, r.year, r.released, r.country, 
 from releases r where r.id = $1`;
 
 /** Where any version of release $1 was recorded. records: how many the studio has in the atlas. */
-export const STUDIOS = `
+export const STUDIOS = `-- studios of a release
 select l.id, ${LABEL_NAME} as name, (select count(distinct al.album_id)::int from release_studios o join albums al using (release_id) where o.studio_id = l.id) as records
 from labels l where l.id in (
   select s.studio_id from release_studios s join albums al using (release_id) where al.album_id = (select album_id from albums where release_id = $1))
 order by name, l.id`;
 
-export const CANONICAL = `
+export const CANONICAL = `-- ends of a route
 select a.id, a.display_name as name from unnest($1::int[]) with ordinality x(id, n)
 left join artist_aliases al on al.alias_id = x.id join artists a on a.id = coalesce(al.artist_id, x.id)
 where a.id in (select artist_id from links) order by x.n`;
@@ -141,7 +142,7 @@ where a.id in (select artist_id from links) order by x.n`;
 // $4: leave out people only credited on a later edition, such as a reissue's designer.
 const ORIGINAL = `(not $4::boolean or (select min(e.year) >= min(e.year) filter (where k.artist_id is not null) or bool_or(e.year is null and k.artist_id is not null)
   from albums v join releases e on e.id = v.release_id left join links k on k.release_id = v.release_id and k.artist_id = l.artist_id where v.album_id = al.album_id) is not false)`;
-export const NEXT = `
+export const NEXT = `-- next step of a route
 select l.artist_id as artist, l.release_id as release, null::int as member, l.verified, c.main, c.songs
 from links l join albums al using (release_id) cross join lateral (
   select coalesce(bool_or(c.kind = 'main'), false) as main, case when $3::boolean and bool_and(c.tracks is not null) then string_agg(distinct c.tracks, ', ') end as songs
@@ -152,12 +153,12 @@ select m.band_id, null, m.member_id, true, false, null from memberships m where 
 union all
 select m.member_id, null, m.band_id, true, false, null from memberships m where m.member_id = any($1)`;
 
-export const STEPS = `
+export const STEPS = `-- names on a route
 select case when n.id > 0 then 'artist' else 'release' end as type, abs(n.id) as id, coalesce(a.display_name, r.title) as name, r.year
 from unnest($1::int[]) with ordinality n(id, place) left join artists a on a.id = n.id left join releases r on r.id = -n.id order by n.place`;
 
 // $1: part of either name, or nothing for all. $2: pairs to skip. Two profiles on one record are the likeliest to be one person, so they come first.
-export const DUPLICATES = `
+export const DUPLICATES = `-- duplicates
 with found as materialized (
   select a.id as a_id, a.display_name as a_name, b.id as b_id, b.display_name as b_name, d.reason
   from possible_duplicates d join artists a on a.id = d.a_id join artists b on b.id = d.b_id
@@ -174,7 +175,7 @@ select (select count(*)::int from found) as total, coalesce(json_agg(json_build_
 // creditedAs: the alias, if the first version that credits the artist uses that name.
 // edition: the year of the first version that credits the artist, when the album is older than that.
 // The kind and number of links of an artist count the whole atlas, not just this part.
-const MAP = `
+const MAP = `-- map
 with member as materialized (
   select m.band_id as "bandId", m.member_id as "memberId" from memberships m
 ), open_artists as materialized (
@@ -227,7 +228,7 @@ select
    where m."bandId" in (select id from shown_artists) and m."memberId" in (select id from shown_artists)) as members`;
 
 // The lines of the whole map between these acts ($1): they share a record or a person, in any year.
-export const NEAR = `
+export const NEAR = `-- lines between acts
 with act as materialized (
   select o.place - 1 as place, (o.act->>0)::int as id from whole_map, jsonb_array_elements(doc::jsonb->'acts') with ordinality o(act, place) where (o.act->>0)::int = any($1::int[])
 )
@@ -248,7 +249,7 @@ al as materialized (
 
 // The opening page. Acts to start from: for each decade the two on the most compilations, which are the names people
 // know, so no list has to be kept by hand. An act belongs to the decade most of its records are from.
-export const START = `
+export const START = `-- opening page
 with ${ALBUM_YEARS}, act as (
   select r.artist_id as id, mode() within group (order by album.year / 10 * 10) as decade, count(*) as records
   from released r join album on album.id = r.album_id where album.year is not null group by 1 having count(*) >= 3
@@ -285,7 +286,7 @@ on_day as (
   having min(r.released) filter (where r.released ~ '^\\d{4}-\\d\\d-\\d\\d$' and r.released !~ '-00'
     and array_to_string(r.formats, ', ') !~ '\\m(Reissue|Repress)\\M') = min(r.year) || '-' || $1
 )`;
-export const DAY = `
+export const DAY = `-- day
 with ${ON_DAY}, heard as materialized (${HEARD}
 )
 select d.id, r.title, d.year, d.various, coalesce(m.by, '[]') as by, coalesce(m.known, 0) as known, r.genres, r.styles
@@ -297,7 +298,7 @@ from on_day d join releases r using (id) left join lateral (
 order by d.year, r.title, d.id`;
 
 /** For "Surprise me": acts that people may know, records of theirs with many people on them, and every song. A few thousand in all, so the pages stay in Vercel's copies. */
-export const SURPRISES = `
+export const SURPRISES = `-- surprises
 with heard as (${HEARD}
 ), released as (
   select distinct coalesce(x.artist_id, c.artist_id) as id, al.album_id from credits c join albums al using (release_id)
@@ -327,7 +328,7 @@ const GROUP_NAME = `case $1 when 'era' then case $3::int when 0 then 'Year unkno
 
 // Those albums, and the acts that released them.
 // The totals count everything. The lists stop at 100, because a genre can hold thousands.
-export const GROUP = (kind: string) => `
+export const GROUP = (kind: string) => `-- group
 ${PICKED(kind)}, act as (
   select artist_id as id, count(*)::int as records from released where album_id in (select id from picked) group by 1
 ), listed as (
@@ -346,7 +347,7 @@ select ${GROUP_NAME} as name,
 const SONG_CARD = `json_build_object('id', s.id, 'title', s.title, 'writers', s.writers, 'either', s.either, 'acts', s.act_count)`;
 
 /** $1: the song. With it the most recorded other songs by its writers. */
-export const SONG = `
+export const SONG = `-- song
 select s.id, s.title, s.writers, s.either, s.named, s.acts,
   (select coalesce(json_agg(card order by act_count desc, id), '[]') from (
     select ${SONG_CARD} as card, s.act_count, s.id from songs s
@@ -355,23 +356,23 @@ select s.id, s.title, s.writers, s.either, s.named, s.acts,
 from songs s where s.id = $1`;
 
 /** For the opening page. A writer that only a few records name says too little: White Christmas has 3. */
-export const MOST_RECORDED = `
+export const MOST_RECORDED = `-- most recorded songs
 select coalesce(json_agg(card order by act_count desc, id), '[]') as songs from (
   select ${SONG_CARD} as card, s.act_count, s.id from songs s where s.named >= 5 order by s.act_count desc, s.id limit 10) x`;
 
 /** The lines of release $1 that have a song page. */
-export const SONGS_ON = `
+export const SONGS_ON = `-- songs of a release
 select coalesce(json_agg(json_build_object('line', p.line, 'id', s.id, 'acts', s.act_count) order by p.line), '[]') as songs
 from song_places p join songs s on s.id = p.song_id where p.release_id = $1`;
 
 /** The three most recorded songs with $1 in their title, or starting with it when it is short. */
-export const FIND_SONGS = (short: boolean) => `
+export const FIND_SONGS = (short: boolean) => `-- search songs
 select 'song' as type, s.id, s.title as name, 'song' as kind, s.act_count as acts, (select json_agg(w->>'name') from jsonb_array_elements(s.writers) w) as by
 from songs s where position(lower($1) in lower(s.title)) ${short ? '= 1' : '> 0'}
 order by lower(s.title) = lower($1) desc, s.act_count desc, s.id limit 3`;
 
 // For the title and picture of a shared link, so only what those say. $1: the ID.
-export const ARTIST_CARD = `
+export const ARTIST_CARD = `-- card of an artist
 with me as (select coalesce((select artist_id from artist_aliases where alias_id = $1), $1) as id), album as (
   select al.album_id, min(r.year) as year from (select distinct al.album_id from links l join me on me.id = l.artist_id join albums al using (release_id)) x
   join albums al using (album_id) join releases r on r.id = al.release_id group by 1
@@ -379,7 +380,7 @@ with me as (select coalesce((select artist_id from artist_aliases where alias_id
 select a.id, a.display_name as name, (select count(*)::int from album) as records, (select min(year) from album) as first, (select max(year) from album) as last
 from artists a join me using (id) where a.id in (select artist_id from links)`;
 
-export const RELEASE_CARD = `
+export const RELEASE_CARD = `-- card of a release
 select r.title, r.year, (select count(*)::int from links where release_id = r.id) as people,
   (select json_agg(name order by place) from (
     select coalesce(a.display_name, c.credited_as) as name, min(c.id) as place from credits c
@@ -387,20 +388,20 @@ select r.title, r.year, (select count(*)::int from links where release_id = r.id
     where c.release_id = r.id and c.kind = 'main' and c.artist_id is not null and a.flag is distinct from 'placeholder' group by 1) m) as by
 from releases r where r.id = $1`;
 
-export const SONG_CARD_OF = `
+export const SONG_CARD_OF = `-- card of a song
 select title, writers, either, act_count as acts, (select min((r->>'year')::int) from json_array_elements(acts) a, json_array_elements(a->'records') r) as first from songs where id = $1`;
 
 /** The same parameters as GROUP. */
-export const GROUP_CARD = (kind: string) => `
+export const GROUP_CARD = (kind: string) => `-- card of a group
 ${PICKED(kind)}
 select ${GROUP_NAME} as name, count(*)::int as records, min(year) as first, max(year) as last from picked`;
 
 /** The same day as DAY. */
-export const DAY_CARD = `
+export const DAY_CARD = `-- card of a day
 with ${ON_DAY} select count(*)::int as records, min(year) as first, max(year) as last from on_day`;
 
 /** The acts with at least $1 records, and every song, decade and genre: the pages that search engines are told about. */
-export const FINDABLE = `
+export const FINDABLE = `-- sitemap
 select 'artist' as page, artist_id::text as name from (
   select artist_id, count(distinct album_id) as n from links join albums using (release_id) group by 1) a where n >= $1
 union all select 'song', id from songs
@@ -425,14 +426,17 @@ export const readMap = async (
 ): Promise<MapRow> => (await db.query<MapRow>(MAP, [artists, releases, neighbours, aliases])).rows[0]!;
 
 /** Search, with a lower bar for how much a misspelled name has to look like the real one. */
-export async function findNames(db: Pool, short: boolean, values: [string, boolean]) {
-  const client = await db.connect();
-  try {
-    await client.query(
-      'begin; set local pg_trgm.similarity_threshold = 0.4; set local pg_trgm.word_similarity_threshold = 0.4',
-    );
-    return await client.query(SEARCH(short), values);
-  } finally {
-    await client.query('rollback').finally(() => client.release());
-  }
+export function findNames(db: Pool, short: boolean, values: [string, boolean]) {
+  const sql = SEARCH(short);
+  return measured(sql, async () => {
+    const client = await db.connect();
+    try {
+      await client.query(
+        'begin; set local pg_trgm.similarity_threshold = 0.4; set local pg_trgm.word_similarity_threshold = 0.4',
+      );
+      return await client.query(sql, values);
+    } finally {
+      await client.query('rollback').finally(() => client.release());
+    }
+  });
 }

@@ -185,7 +185,7 @@ export function buildApi(db: Pool, opts: FastifyServerOptions = {}, post = maile
   let saved: { doc: string; until: number } | undefined;
   app.get('/whole', async (_req, reply) => {
     if (!saved || saved.until < Date.now()) {
-      const row = (await db.query('select doc::text from whole_map')).rows[0];
+      const row = (await db.query('-- whole map\nselect doc::text from whole_map')).rows[0];
       saved = row && { doc: row.doc, until: Date.now() + 3_600_000 };
     }
     const doc = saved?.doc;
@@ -200,7 +200,7 @@ export function buildApi(db: Pool, opts: FastifyServerOptions = {}, post = maile
     const [{ rows }, [most], [latest]] = await Promise.all([
       db.query(START),
       newerRows(MOST_RECORDED),
-      newerRows('select doc from news order by month desc limit 1'),
+      newerRows('-- latest news\nselect doc from news order by month desc limit 1'),
     ]);
     const news = latest?.doc as News | undefined;
     // Old news isn't new this month.
@@ -220,7 +220,8 @@ export function buildApi(db: Pool, opts: FastifyServerOptions = {}, post = maile
     },
     async (req, reply) => {
       const [found] = await newerRows(
-        `select (select json_agg(month order by month desc) from news) as months,
+        `-- news of a month
+         select (select json_agg(month order by month desc) from news) as months,
            (select doc from news where month = coalesce($1, (select max(month) from news))) as doc`,
         [req.query.month ?? null],
       );

@@ -505,3 +505,35 @@ test('no page scrolls sideways on a phone', async ({ page }) => {
     }
   }
 });
+
+test('every page that is opened counts once, and its speed belongs to its own kind of page', async ({ page }) => {
+  // Stand-ins for Vercel's two scripts, which also show that the security policy lets them in.
+  const views: { route: string; path: string }[] = [];
+  await page.exposeFunction('seen', (view: (typeof views)[number]) => void views.push(view));
+  await page.route('**/_vercel/insights/script.js', (r) =>
+    r.fulfill({
+      contentType: 'text/javascript',
+      body: `window.va = (kind, view) => kind === 'pageview' && window.seen(view); window.vaq.forEach((v) => window.va(...v))`,
+    }),
+  );
+  await page.route('**/_vercel/speed-insights/script.js', (r) =>
+    r.fulfill({ contentType: 'text/javascript', body: '' }),
+  );
+  await page.goto(`/artist/${SORE}?utm_source=test`);
+  await expect(page.getByRole('heading', { level: 2, name: 'Sore' })).toBeVisible();
+  await expect.poll(() => views.length).toBe(1);
+  await page.getByRole('link', { name: 'About', exact: true }).first().click();
+  await expect(page).toHaveTitle(/About/);
+  await page.goBack();
+  await expect(page).toHaveTitle(/Sore/);
+  expect(views).toEqual([
+    { route: '/artist/[id]', path: `/artist/${SORE}` },
+    { route: '/about', path: '/about' },
+    { route: '/artist/[id]', path: `/artist/${SORE}` },
+  ]);
+  await expect(page.locator('script[src="/_vercel/speed-insights/script.js"]')).toHaveAttribute(
+    'data-route',
+    '/artist/[id]',
+  );
+  expect(await page.context().cookies()).toEqual([]);
+});

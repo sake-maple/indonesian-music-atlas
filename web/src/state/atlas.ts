@@ -18,10 +18,11 @@ import {
 } from '../lib/api.ts';
 import { WORDS } from '../lib/language.ts';
 import { todayHere } from '../lib/day.ts';
+import { PAGES } from '../lib/pages.ts';
 import { keys, stories, told } from '../lib/stories.ts';
 
 import { buildGraph, type Edge, type Graph } from '../map/graph.ts';
-import { at, PAGES } from './address.ts';
+import { at } from './address.ts';
 
 export const opener = stories[0]!; // the chart on the opening page
 export const openerGraph = shallowRef<Graph>();

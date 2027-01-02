@@ -77,7 +77,7 @@ async function read(db: Pool, address: string): Promise<Card | undefined> {
 
   if (page === 'new') {
     const doc: News | undefined = /^20\d\d-(0[1-9]|1[0-2])$/.test(a)
-      ? (await row('select doc from news where month = $1', a))?.doc
+      ? (await row('-- card of a month\nselect doc from news where month = $1', a))?.doc
       : undefined;
     if (!doc) return undefined;
     const records = w.records(doc.records.length);
