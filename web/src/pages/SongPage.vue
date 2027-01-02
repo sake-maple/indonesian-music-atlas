@@ -4,10 +4,11 @@ import NameLinks from '../components/NameLinks.vue';
 import SongList from '../components/SongList.vue';
 import type { SongDetail } from '../lib/api.ts';
 import { listen, writers } from '../lib/credits.ts';
-import { count, titleSize } from '../lib/words.ts';
+import { titleSize } from '../lib/words.ts';
 import { byDecade } from '../map/decades.ts';
 import { kept } from '../state/place.ts';
 import { local } from '../state/address.ts';
+import { words } from '../state/atlas.ts';
 
 const props = defineProps<{ song: SongDetail }>();
 const decades = computed(() => byDecade(props.song.acts));
@@ -19,8 +20,8 @@ const shown = computed(() =>
     .filter((d) => d.acts.length),
 );
 const since = computed(() => props.song.acts[0]!.records[0]!.year);
-const by = computed(() => writers(props.song));
-const name = (decade: number | null) => (decade ? `${decade}s` : 'No year');
+const by = computed(() => writers(props.song, words.value));
+const name = (decade: number | null) => (decade ? words.value.decade(decade) : words.value.noYear);
 /** An address of its own would leave this page, so these are buttons. */
 function go(decade: number | null) {
   kept.value = '';
@@ -36,30 +37,36 @@ function go(decade: number | null) {
   <article :key="song.id">
     <div class="card song">
       <section class="front">
-        <b v-if="since" class="year">On record since {{ since }}</b>
+        <b v-if="since" class="year">{{ words.song.since(since) }}</b>
         <h2 :style="{ '--size': `${titleSize(song.title)}px` }">{{ song.title }}</h2>
         <p>
-          Written by
+          {{ words.song.writtenBy }}
           <template v-for="(w, i) in song.writers" :key="w.id"
-            >{{ i ? (song.either ? ' or ' : i === song.writers.length - 1 ? ' and ' : ', ') : ''
+            >{{ i ? (song.either ? words.song.or : i === song.writers.length - 1 ? words.song.and : ', ') : ''
             }}<a v-if="w.id" :href="local(`/artist/${w.id}`)">{{ w.name }}</a
             ><template v-else>{{ w.name }}</template></template
-          ><br />{{ count(song.acts.length, 'act') }} recorded it
+          ><br />{{ words.cards.recorded(words.acts(song.acts.length)) }}
         </p>
-        <nav class="row" aria-label="Listen">
-          <a v-for="s in listen('', song.title)" :key="s.name" class="go" :href="s.url" target="_blank" rel="noopener"
-            >Search on {{ s.name }}</a
+        <nav class="row" :aria-label="words.listen">
+          <a
+            v-for="s in listen('', song.title)"
+            :key="s.name"
+            class="go"
+            :href="s.url"
+            target="_blank"
+            rel="noopener"
+            >{{ words.searchOn(s.name) }}</a
           >
         </nav>
       </section>
       <section class="credited picked">
-        <h2>Who picked it up, and when</h2>
-        <p>One dot is one act, in the decade of its oldest record with this song.</p>
+        <h2>{{ words.song.picked }}</h2>
+        <p>{{ words.song.pickedHow }}</p>
         <ol class="heap">
           <li v-for="d in decades" :key="d.decade ?? 0">
             <button
               :disabled="!d.acts.length"
-              :aria-label="`${name(d.decade)}, ${count(d.acts.length, 'act')}`"
+              :aria-label="`${name(d.decade)}, ${words.acts(d.acts.length)}`"
               @click="go(d.decade)"
             >
               <span
@@ -73,38 +80,38 @@ function go(decade: number | null) {
             </button>
           </li>
         </ol>
-        <p class="small means"><i class="named"></i>A record names the writer ({{ song.named }})</p>
+        <p class="small means"><i class="named"></i>{{ words.song.named(song.named) }}</p>
         <p v-if="song.named < song.acts.length" class="small means">
-          <i></i>Same title, writer not named ({{ song.acts.length - song.named }})
+          <i></i>{{ words.song.unnamed(song.acts.length - song.named) }}
         </p>
       </section>
     </div>
     <section class="leaf takes">
-      <h2>Everyone who recorded it</h2>
-      <div v-if="song.named < song.acts.length" class="tags" role="group" aria-label="Show">
-        <button :aria-pressed="!only" @click="kept = ''">All {{ song.acts.length }}</button>
-        <button :aria-pressed="only" @click="kept = 'named'">Writer named, {{ song.named }}</button>
+      <h2>{{ words.song.everyone }}</h2>
+      <div v-if="song.named < song.acts.length" class="tags" role="group" :aria-label="words.song.show">
+        <button :aria-pressed="!only" @click="kept = ''">{{ words.song.all(song.acts.length) }}</button>
+        <button :aria-pressed="only" @click="kept = 'named'">{{ words.song.onlyNamed(song.named) }}</button>
       </div>
       <div v-for="d in shown" :key="d.decade ?? 0" class="decade">
         <h3 :id="`in-${d.decade}`" tabindex="-1">
-          {{ name(d.decade) }} <small>{{ count(d.acts.length, 'act') }}</small>
+          {{ name(d.decade) }} <small>{{ words.acts(d.acts.length) }}</small>
         </h3>
         <ul>
           <li v-for="a in d.acts" :key="a.id">
             <i :class="{ named: a.named }"
-              ><span class="unseen">{{ a.named ? 'Writer named' : 'Writer not named' }}</span></i
+              ><span class="unseen">{{ a.named ? words.song.isNamed : words.song.notNamed }}</span></i
             >
             <div>
               <a class="name" :href="local(`/artist/${a.id}`)">{{ a.name }}</a>
               <template v-for="(r, i) in a.records.slice(0, 1)" :key="i">
                 <p class="small">
                   <a :href="local(`/release/${r.id}`)">{{ r.title }}</a><template v-if="r.others.length"
-                    >, with <NameLinks :list="r.others"
+                    >{{ words.song.with }}<NameLinks :list="r.others"
                   /></template>
                 </p>
               </template>
               <details v-if="a.records.length > 1" class="small">
-                <summary>{{ count(a.records.length - 1, 'more record') }}</summary>
+                <summary>{{ words.song.more(a.records.length - 1) }}</summary>
                 <p v-for="r in a.records.slice(1)" :key="r.id">
                   <a :href="local(`/release/${r.id}`)">{{ r.title }}</a>{{ r.year ? `, ${r.year}` : '' }}
                 </p>
@@ -116,20 +123,12 @@ function go(decade: number | null) {
       </div>
     </section>
     <section v-if="song.more.length" class="leaf more">
-      <h2>More songs by {{ by }}</h2>
+      <h2>{{ words.song.moreBy(by) }}</h2>
       <SongList :songs="song.more" :by="false" />
     </section>
     <details class="how">
-      <summary>How this list is made</summary>
-      <p>
-        Discogs has no list of songs, so the atlas compares titles and writers. A filled dot means that a record by this
-        act names {{ by }}. An open dot means that the title is the same, but no writer is named. About one in seven of
-        those may be another song.
-      </p>
-      <p>
-        Records that name a different writer are left out. The year is that of the oldest record in the atlas, which can
-        be later than the recording.
-      </p>
+      <summary>{{ words.howMade }}</summary>
+      <p v-for="(say, i) in words.song.how" :key="i">{{ say(by) }}</p>
     </details>
   </article>
 </template>
@@ -369,6 +368,11 @@ function go(decade: number | null) {
     border: 0;
     border-top: 6px solid var(--tape);
     font-size: 60px;
+  }
+
+  /* "1950-an" is longer than "1950s", and would break at its hyphen. */
+  .takes h3:lang(id) {
+    font-size: 46px;
   }
 
   .takes h3 small {

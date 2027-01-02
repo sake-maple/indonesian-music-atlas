@@ -4,9 +4,9 @@ import { computed } from 'vue';
 import DayPicker from '../components/DayPicker.vue';
 import type { Day } from '../lib/api.ts';
 import { some } from '../lib/credits.ts';
-import { dayAfter, dayName, dayTitle, todayHere } from '../lib/day.ts';
-import { count } from '../lib/words.ts';
+import { dayAfter, todayHere } from '../lib/day.ts';
 import { local } from '../state/address.ts';
+import { opened, words } from '../state/atlas.ts';
 
 const props = defineProps<{ day: Day; heading: string }>();
 const years = computed(() =>
@@ -19,23 +19,22 @@ const after = computed(() => dayAfter(props.day.day));
 <template>
   <article :key="day.day" class="card act">
     <section class="front">
-      <b class="year">{{ heading === dayTitle() ? dayName(day.day) : years.join('–') }}</b>
+      <b class="year">{{ !opened.name ? words.day(day.day) : years.join('–') }}</b>
       <h2 :style="{ '--size': '104px' }">{{ heading }}</h2>
       <p v-if="day.records.length">
-        <b>{{ count(day.records.length, 'record') }}</b> in the atlas came out on {{ dayName(day.day)
-        }}{{ years.length > 1 ? `, from ${years.join(' to ')}` : '' }}.
+        <b>{{ words.records(day.records.length) }}</b>{{ words.date.came(words.day(day.day), years.map(String)) }}
       </p>
-      <p v-else>No record in the atlas has this date.</p>
-      <p>Most records on Discogs only have a year, so there were surely more. Full dates are rare before 2000.</p>
-      <nav class="row days" aria-label="Other days">
-        <a class="go" :href="local(`/on-this-day/${before}`)">← {{ dayName(before) }}</a>
-        <a class="go" :href="local(`/on-this-day/${after}`)">{{ dayName(after) }} →</a>
+      <p v-else>{{ words.date.none }}</p>
+      <p>{{ words.date.surely }}</p>
+      <nav class="row days" :aria-label="words.date.others">
+        <a class="go" :href="local(`/on-this-day/${before}`)">← {{ words.day(before) }}</a>
+        <a class="go" :href="local(`/on-this-day/${after}`)">{{ words.day(after) }} →</a>
         <DayPicker :day="day.day" />
-        <a v-if="day.day !== todayHere()" class="go" :href="local('/on-this-day')">Today</a>
+        <a v-if="day.day !== todayHere()" class="go" :href="local('/on-this-day')">{{ words.date.today }}</a>
       </nav>
     </section>
     <section v-if="day.records.length" class="credited wall">
-      <h2>From old to new</h2>
+      <h2>{{ words.date.order }}</h2>
       <ol>
         <li
           v-for="(r, i) in day.records"
@@ -47,7 +46,7 @@ const after = computed(() => dayAfter(props.day.day));
             ><i class="tape">{{ r.year }}</i
             >{{ r.title }}</a
           >
-          <span class="small">{{ r.various || !r.by.length ? 'Various artists' : some(r.by, 3) }}</span>
+          <span class="small">{{ r.various || !r.by.length ? words.date.various : some(r.by, 3, words) }}</span>
         </li>
       </ol>
     </section>

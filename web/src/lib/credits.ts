@@ -1,7 +1,6 @@
 // Turns credits into words. w: the words of the page's language, English without it.
 import type { Credit, Hit, Link, ReleaseDetail, SongCard } from './api.ts';
 import { english, type Words } from './english.ts';
-import { and } from './words.ts';
 
 // Discogs' roles in plain words: what somebody added, and what they did. "Composed By" becomes "with music by" and "wrote music on".
 // Only the common ones, because there are hundreds. The rest keep Discogs' words.
@@ -53,32 +52,39 @@ const line = (list: string[]) => {
   const text = [...new Set(list)].join(', ');
   return text.charAt(0).toUpperCase() + text.slice(1);
 };
-export const some = (list: string[], max: number, w = english) =>
+export const some = (list: string[], max: number, w: Words = english) =>
   list.length <= max + 1 ? list.join(', ') : w.more(list.slice(0, max), list.length - max);
 
 /** Goes between two stops of a route, which can run from the artist to the record or back: "Ade Paloh | sang on | Centralismo | released by | Sore". */
-export function hop(l: Link | null, fromArtist: boolean): string {
-  if (!l) return fromArtist ? 'is or was a member of' : 'has or had as a member'; // Discogs doesn't say when
-  if (l.main) return fromArtist ? 'released' : 'released by';
+export function hop(l: Link | null, fromArtist: boolean, w: Words = english): string {
+  const say = w.hop;
+  if (!l) return fromArtist ? say.memberOf : say.hasMember;
+  if (l.main) return fromArtist ? say.released : say.releasedBy;
   const named = l.roles.filter((r) => r !== 'Performer'),
     telling = named.filter((r) => !/^(featuring|guest|musician)$/i.test(r)),
     known = telling.length ? telling : named;
   if (known.length) {
-    const words = known.map(plain),
-      things = [...new Set(words.map((w) => w.thing))],
-      strange = words.filter((w) => !w.did).map((w) => w.thing);
-    if (!fromArtist) return `with ${things.length > 4 ? some(things, 3) : and(things)} by`;
-    const did = [...new Set(words.flatMap((w) => w.did ?? []))],
-      played = did.filter((d) => d.startsWith('played ')).map((d) => d.slice(7));
+    const parts = known.map(plain),
+      things = [...new Set(parts.map((p) => w.thing(p.thing)))],
+      strange = parts.filter((p) => !p.did).map((p) => w.thing(p.thing));
+    if (!fromArtist) return say.with(things.length > 4 ? some(things, 3, w) : w.and(things));
+    const did = [...new Set(parts.flatMap((p) => p.did ?? []))],
+      played = did.filter((d) => d.startsWith('played ')).map((d) => w.thing(d.slice(7)));
     const doings = [
-      ...did.filter((d) => !d.startsWith('played ')),
-      ...(played.length ? [`played ${and(played)}`] : []),
-      ...(strange.length ? [`is credited with ${and(strange)}`] : []),
+      ...did.filter((d) => !d.startsWith('played ')).map(say.did),
+      ...(played.length ? [say.played(w.and(played))] : []),
+      ...(strange.length ? [say.credited(w.and(strange))] : []),
     ];
-    return `${doings.length > 3 ? `${doings.slice(0, 3).join(', ')} and more` : doings.length > 1 && played.length > 1 ? `${doings.slice(0, -1).join(', ')}, and ${doings.at(-1)}` : and(doings)} on`;
+    return say.on(
+      doings.length > 3
+        ? say.andMore(doings.slice(0, 3))
+        : doings.length > 1 && played.length > 1
+          ? say.andLast(doings)
+          : w.and(doings),
+    );
   }
-  if (l.track || l.roles.length) return fromArtist ? 'performed on' : 'with a performance by';
-  return fromArtist ? 'worked on' : 'with work by';
+  if (l.track || l.roles.length) return fromArtist ? say.performed : say.performedBy;
+  return fromArtist ? say.worked : say.workedBy;
 }
 
 /** What tells one search result from another with the same name: "act · 178 records · 1977–2021", and "by Chrisye" under a record. */

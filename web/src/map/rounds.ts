@@ -1,5 +1,5 @@
 // One real search of Connect, played back on "How it was built": God Bless to White Shoes And The Couples Company, without compilations.
-// Written down once from the data of December 2026, by counting what findRoute in src/route.ts read and found. It doesn't change with the data.
+// Written down once from the data of December 2026, by counting what findRoute in src/route.ts read and found. What each round says is in web/src/lib/english.ts. It doesn't change with the data.
 
 export interface Round {
   end: 0 | 1; // whose turn it was: God Bless or White Shoes
@@ -7,7 +7,6 @@ export interface Round {
   people: number; // new people and bands
   records: number; // new records
   area: [number, number]; // where its dots go, from God Bless at 0 to White Shoes at 1
-  text: string;
 }
 export const ROUNDS: Round[] = [
   {
@@ -16,7 +15,6 @@ export const ROUNDS: Round[] = [
     people: 12,
     records: 47,
     area: [0.13, 0.24],
-    text: 'From God Bless: 47 records and 12 people. Eet Sjahranie, who is or was in the band, is one of them.',
   },
   {
     end: 1,
@@ -24,7 +22,6 @@ export const ROUNDS: Round[] = [
     people: 6,
     records: 37,
     area: [0.81, 0.88],
-    text: 'From White Shoes: 37 records and 6 people. That side now has fewer open ends, so it goes again.',
   },
   {
     end: 1,
@@ -32,7 +29,6 @@ export const ROUNDS: Round[] = [
     people: 102,
     records: 23,
     area: [0.64, 0.75],
-    text: 'From White Shoes: 102 people and 23 more records. Album Vakansi has led to Fariz RM.',
   },
   {
     end: 0,
@@ -40,7 +36,6 @@ export const ROUNDS: Round[] = [
     people: 45,
     records: 658,
     area: [0.31, 0.57],
-    text: 'From God Bless: 658 records and 45 people. Eet Sjahranie has led to Superdigi.',
   },
   {
     end: 1,
@@ -48,7 +43,6 @@ export const ROUNDS: Round[] = [
     people: 141,
     records: 739,
     area: [0.43, 0.61],
-    text: 'From White Shoes: Fariz RM leads to Superdigi too. The two sides meet, and that is the route.',
   },
 ];
 export const LINKS_READ = ROUNDS.reduce((sum, r) => sum + r.read, 0);

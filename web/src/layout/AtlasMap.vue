@@ -2,7 +2,7 @@
 import { useTemplateRef, watch } from 'vue';
 import { createWhole } from '../map/whole.ts';
 import { local, open } from '../state/address.ts';
-import { chosen, full, pointed, whole } from '../state/atlas.ts';
+import { chosen, full, pointed, whole, words } from '../state/atlas.ts';
 
 const canvas = useTemplateRef('canvas');
 let map: ReturnType<typeof createWhole> | undefined;
@@ -14,14 +14,14 @@ watch(canvas, (el) => {
     el && whole.value ? createWhole(el, whole.value, (id) => open(local(`/map/${id}`)), chosen.value?.[0]) : undefined;
 });
 const MOVES = [
-  ['Move up', '↑', 0, -1],
-  ['Move left', '←', -1, 0],
-  ['Move down', '↓', 0, 1],
-  ['Move right', '→', 1, 0],
+  ['up', '↑', 0, -1],
+  ['left', '←', -1, 0],
+  ['down', '↓', 0, 1],
+  ['right', '→', 1, 0],
 ] as const;
 /** The arrow keys work after a click on the map, and on its buttons. */
 function key(e: KeyboardEvent) {
-  const move = MOVES.find((m) => `Arrow${m[0].slice(5)}`.toLowerCase() === e.key.toLowerCase());
+  const move = MOVES.find((m) => `arrow${m[0]}` === e.key.toLowerCase());
   if (!move || e.ctrlKey || e.metaKey || e.altKey) return;
   e.preventDefault();
   map?.move(move[2], move[3]);
@@ -31,20 +31,15 @@ function key(e: KeyboardEvent) {
 <template>
   <div v-if="!full" class="map" @keydown="key">
     <template v-if="whole">
-      <canvas
-        ref="canvas"
-        role="img"
-        tabindex="-1"
-        aria-label="Map of every act. Find an act by name to read where it is and who it is linked to."
-      ></canvas>
-      <div class="tools" role="group" aria-label="Move and zoom the map">
-        <button aria-label="Zoom out" @click="map?.zoom(1 / 1.8)">−</button>
-        <button aria-label="Zoom in" @click="map?.zoom(1.8)">+</button>
+      <canvas ref="canvas" role="img" tabindex="-1" :aria-label="words.whole.canvas"></canvas>
+      <div class="tools" role="group" :aria-label="words.whole.tools">
+        <button :aria-label="words.whole.out" @click="map?.zoom(1 / 1.8)">−</button>
+        <button :aria-label="words.whole.in" @click="map?.zoom(1.8)">+</button>
         <button
           v-for="[name, sign, x, y] in MOVES"
           :key="name"
-          :aria-label="name"
-          :class="name.slice(5)"
+          :aria-label="words.whole[name]"
+          :class="name"
           @click="map?.move(x, y)"
         >
           {{ sign }}

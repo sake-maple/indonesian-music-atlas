@@ -12,6 +12,26 @@ test.beforeEach(({ page }) => {
 });
 test.afterEach(() => expect(errors, 'errors in the page').toEqual([]));
 
+/** One of every kind of page, without the opening page. */
+const PAGES = [
+  `/artist/${SORE}`,
+  '/release/17374660',
+  '/song/anginmalam-2813313',
+  `/route/${SORE}/${SARI}`,
+  '/era/1970',
+  '/genre/Funk%20%2F%20Soul',
+  '/studio/669254',
+  '/stories',
+  `/story/${stories[0]!.slug}`,
+  '/map',
+  `/map/${SORE}`,
+  '/duplicates',
+  '/new',
+  '/on-this-day/12-10',
+  '/about',
+  '/how-it-was-built',
+];
+
 test('search finds an act despite a typing mistake, and Enter works before the results are there', async ({ page }) => {
   await page.goto('/');
   const box = page.getByPlaceholder('Find a band, record or person');
@@ -174,14 +194,12 @@ test('the site in Indonesian stays in Indonesian, and the switch keeps the page'
   await expect(page).toHaveURL('/id/artist/1797393');
   await expect(page.getByRole('heading', { name: /^\d+ rilisan$/ })).toBeVisible();
   expect(await strays()).toEqual([]);
-  // A record isn't translated yet: it says so, and the way back is still Indonesian.
-  const note = page.getByText('Halaman ini baru tersedia dalam bahasa Inggris.');
-  await expect(note).toHaveCount(0);
-  await page.locator('.wall li a').first().click();
-  await expect(page).toHaveURL(/\/id\/release\/\d+$/);
-  await expect(note).toBeVisible();
-  await expect(page.locator('main')).toHaveAttribute('lang', 'en');
-  expect(await strays()).toEqual([]);
+  for (const path of PAGES) {
+    await page.goto(`/id${path}`);
+    await expect(page.locator('main'), path).toHaveAttribute('aria-busy', 'false');
+    await expect(page.locator('main h2').first(), path).toBeVisible();
+    expect(await strays(), path).toEqual([]);
+  }
   await page.goto('/id/artist/1797393');
   await page.getByRole('link', { name: 'English', exact: true }).click();
   await expect(page).toHaveURL('/artist/1797393');
@@ -191,29 +209,7 @@ test('the site in Indonesian stays in Indonesian, and the switch keeps the page'
 });
 
 test('a shared link has the title that the page itself shows, and a picture', async ({ page, request }) => {
-  for (const path of [
-    `/artist/${SORE}`,
-    `/id/artist/${SORE}`,
-    '/id/stories',
-    '/release/17374660',
-    '/song/anginmalam-2813313',
-    `/route/${SORE}/${SARI}`,
-    '/era/1970',
-    '/era/unknown',
-    '/genre/Funk%20%2F%20Soul',
-    '/studio/669254',
-    `/story/${stories[0]!.slug}`,
-    `/map/${SORE}`,
-    '/map',
-    '/stories',
-    '/about',
-    '/how-it-was-built',
-    '/duplicates',
-    '/new',
-    '/on-this-day/12-10',
-    '/new/2026-12',
-    '/on-this-day',
-  ]) {
+  for (const path of [...PAGES, '/era/unknown', '/new/2026-12', '/on-this-day'].flatMap((p) => [p, `/id${p}`])) {
     const html = await (await request.get(path)).text(),
       title = html.match(/<title>([^<]*)/)![1]!;
     expect(title, path).not.toBe('Indonesian Music Atlas');
@@ -462,27 +458,7 @@ test('"Surprise me" opens another page each time, also when its list does not lo
 });
 
 test('no page scrolls sideways on a phone', async ({ page }) => {
-  const pages = [
-    '',
-    '/id',
-    `/id/artist/${SORE}`,
-    `/artist/${SORE}`,
-    '/release/17374660',
-    '/song/anginmalam-2813313',
-    `/route/${SORE}/${SARI}`,
-    '/era/1970',
-    '/genre/Jazz',
-    '/studio/669254',
-    '/stories',
-    `/story/${stories[0]!.slug}`,
-    '/about',
-    '/how-it-was-built',
-    '/duplicates',
-    '/new',
-    '/on-this-day/12-10',
-    '/map',
-    `/map/${SORE}`,
-  ];
+  const pages = ['', ...PAGES].flatMap((p) => [p, `/id${p}`]);
   for (const width of [390, 320]) {
     await page.setViewportSize({ width, height: 844 });
     for (const path of pages) {

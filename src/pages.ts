@@ -2,10 +2,10 @@
 // The page itself is the same file for every address. web/src/state/address.ts reads the address again and fills it.
 import type { Pool } from 'pg';
 import { some, writers } from '../web/src/lib/credits.ts';
-import { dayName, dayTitle, isDay } from '../web/src/lib/day.ts';
+import { isDay } from '../web/src/lib/day.ts';
+import type { Words } from '../web/src/lib/english.ts';
 import { split, translate, WORDS } from '../web/src/lib/language.ts';
-import { stories } from '../web/src/lib/stories.ts';
-import { count, monthName, newsTitle } from '../web/src/lib/words.ts';
+import { stories, told } from '../web/src/lib/stories.ts';
 import type { News } from './news.ts';
 import { drawable, picture, type Cassette } from './picture.ts';
 import { ARTIST_CARD, CANONICAL, DAY_CARD, FINDABLE, GROUP_CARD, RELEASE_CARD, SONG_CARD_OF } from './queries.ts';
@@ -34,31 +34,21 @@ export interface Answer {
 }
 const MONTH = 2_592_000;
 
-const FIXED: Record<string, Card> = {
-  route: { title: 'Connect', text: 'Pick two names and see the records and people between them.' },
-  map: {
-    title: 'Whole map',
-    text: 'Every act in Indonesian music at once. Find anyone, and see who they are linked to.',
-  },
-  stories: { title: 'Stories', text: 'Short tales of who worked with whom, each with a chart.' },
-  duplicates: { title: 'Possible duplicates', text: 'Profiles on Discogs that may be one person.' },
-  new: {
-    title: newsTitle(),
-    text: 'Which records, acts and connections the latest Discogs data brought to the atlas.',
-  },
-  'on-this-day': { title: dayTitle(), text: 'Indonesian records that came out on today’s date, in other years.' },
-  about: { title: 'About', text: 'What the atlas is, where its credits come from, and who made it.' },
-  'how-it-was-built': {
-    title: 'How it was built',
-    text: 'Watch a real route search, round by round, and read which problems were worth solving.',
-  },
-};
-for (const [page, card] of Object.entries(FIXED)) card.findable = page !== 'duplicates' && page !== 'route';
+/** The pages without a name or number in their address. */
+const fixed = (w: Words): Record<string, Card> => ({
+  route: { title: w.connect, text: w.cards.connect },
+  map: { title: w.map, text: w.cards.map, findable: true },
+  stories: { title: w.stories, text: w.cards.stories, findable: true },
+  duplicates: { title: w.duplicates, text: w.cards.duplicates },
+  new: { title: w.newsTitle(), text: w.cards.news, findable: true },
+  'on-this-day': { title: w.dayTitle(), text: w.cards.day, findable: true },
+  about: { title: w.about, text: w.cards.about, findable: true },
+  'how-it-was-built': { title: w.built, text: w.cards.built, findable: true },
+});
+const FIXED = { en: fixed(WORDS.en), id: fixed(WORDS.id) };
 
 const span = (first: number | null, last: number | null) =>
   first ? (first === last ? `${first}` : `${first}–${last}`) : '';
-const between = (first: number | null, last: number | null) =>
-  first ? (first === last ? ` from ${first}` : ` from ${first} to ${last}`) : '';
 
 /** The card of a page, or nothing if there is no such page. Only asks the database when the address could exist. */
 async function read(db: Pool, address: string): Promise<Card | undefined> {
@@ -74,65 +64,55 @@ async function read(db: Pool, address: string): Promise<Card | undefined> {
     if (!id(a) || !id(b) || (all !== undefined && all !== 'all')) return undefined;
     const [from, to] = (await db.query(CANONICAL, [[id(a), id(b)]])).rows;
     if (!to) return undefined;
+    const title = w.routeTitle(from.name, to.name);
     return {
-      title: `${from.name} to ${to.name}`,
-      text: `Which records and people connect ${from.name} and ${to.name}? The atlas looks for the shortest route.`,
-      tape: {
-        colour: 'orange',
-        top: 'Connect',
-        title: `${from.name} to ${to.name}`,
-        line: 'Which records are between them?',
-      },
+      title,
+      text: w.cards.route(from.name, to.name),
+      tape: { colour: 'orange', top: w.connect, title, line: w.cards.routeLine },
     };
   }
   if (b !== undefined) return undefined;
-  if (a === undefined) return Object.hasOwn(FIXED, page) ? FIXED[page] : undefined;
+  if (a === undefined) return Object.hasOwn(FIXED[lang], page) ? FIXED[lang][page] : undefined;
 
   if (page === 'new') {
     const doc: News | undefined = /^20\d\d-(0[1-9]|1[0-2])$/.test(a)
       ? (await row('select doc from news where month = $1', a))?.doc
       : undefined;
     if (!doc) return undefined;
-    const records = count(doc.records.length, 'record'),
-      title = newsTitle(a);
+    const records = w.records(doc.records.length);
     return {
-      title,
-      text: `${records} and ${count(doc.acts.length, 'act')} joined the atlas. See who they are, and who met for the first time.`,
-      tape: { colour: 'orange', top: 'New', title: monthName(a), line: records },
+      title: w.newsTitle(a),
+      text: w.cards.month(records, w.acts(doc.acts.length)),
+      tape: { colour: 'orange', top: w.cards.monthTop, title: w.month(a), line: records },
     };
   }
   if (page === 'on-this-day') {
     const found = isDay(a) && (await row(DAY_CARD, a));
     if (!found) return undefined;
-    const records = count(found.records, 'record');
+    const records = w.records(found.records);
     return {
-      title: dayTitle(a),
-      text: `${records} in the atlas came out on ${dayName(a)}${span(found.first, found.last) && ` (${span(found.first, found.last)})`}.`,
-      tape: { colour: 'green', top: 'On this day', title: dayName(a), line: records },
+      title: w.dayTitle(a),
+      text: w.cards.onDay(records, w.day(a), span(found.first, found.last)),
+      tape: { colour: 'green', top: w.onThisDay, title: w.day(a), line: records },
     };
   }
   if (page === 'story') {
     const story = stories.find((s) => s.slug === a);
-    return (
-      story && {
-        title: story.title,
-        text: story.summary,
-        tape: { colour: 'indigo', top: 'A story', title: story.title, line: 'Who worked with whom' },
-        findable: true,
-      }
-    );
+    if (!story) return undefined;
+    const { title, summary } = told(story, lang);
+    return {
+      title,
+      text: summary,
+      tape: { colour: 'indigo', top: w.cards.storyTop, title, line: w.cards.storyLine },
+      findable: true,
+    };
   }
   if (page === 'artist' || page === 'map') {
     const act = id(a) && (await row(ARTIST_CARD, id(a)));
     if (!act) return undefined;
-    const records = (page === 'map' ? WORDS.en : w).records(act.records),
+    const records = w.records(act.records),
       tape: Cassette = { colour: 'orange', top: span(act.first, act.last), title: act.name, line: records };
-    if (page === 'map')
-      return {
-        title: `${act.name} on the map`,
-        text: `See who ${act.name} is linked to, among every act in the atlas.`,
-        tape,
-      };
+    if (page === 'map') return { title: w.mapTitle(act.name), text: w.cards.onMap(act.name), tape };
     return {
       title: act.name,
       text: w.actCard(act.name, records, act.first, act.last),
@@ -143,21 +123,26 @@ async function read(db: Pool, address: string): Promise<Card | undefined> {
   if (page === 'release') {
     const record = id(a) && (await row(RELEASE_CARD, id(a)));
     if (!record) return undefined;
-    const by = record.by ? `By ${some(record.by, 3)}` : 'By various artists';
+    const by = record.by ? w.cards.byNames(some(record.by, 3, w)) : w.cards.byVarious;
     return {
       title: record.title,
-      text: `${by}${record.year ? `, ${record.year}` : ''}. See who did what on it, and where else they turn up.`,
-      tape: { colour: 'green', top: record.year ? `${record.year}` : 'Record', title: record.title, line: by },
+      text: w.cards.record(by, record.year),
+      tape: { colour: 'green', top: record.year ? `${record.year}` : w.cards.recordTop, title: record.title, line: by },
     };
   }
   if (page === 'song') {
     const song = /^[a-z0-9]{2,100}-[1-9]\d{0,9}$/.test(a) && (await row(SONG_CARD_OF, a));
     if (!song) return undefined;
-    const acts = `${count(song.acts, 'act')} recorded it`;
+    const acts = w.cards.recorded(w.acts(song.acts));
     return {
       title: song.title,
-      text: `Written by ${writers(song)}. ${acts}. See who, and when.`,
-      tape: { colour: 'indigo', top: song.first ? `Since ${song.first}` : 'Song', title: song.title, line: acts },
+      text: w.cards.song(writers(song, w), acts),
+      tape: {
+        colour: 'indigo',
+        top: song.first ? w.cards.since(song.first) : w.cards.songTop,
+        title: song.title,
+        line: acts,
+      },
       findable: true,
     };
   }
@@ -173,14 +158,15 @@ async function read(db: Pool, address: string): Promise<Card | undefined> {
       return undefined;
     const group = await row(GROUP_CARD(page), page, byId ? '' : name, byId ? id(a) : 0);
     if (!group.records) return undefined;
-    const records = count(group.records, 'record');
+    const records = w.records(group.records),
+      title = page === 'era' ? (id(a) ? w.decade(id(a)) : w.yearUnknown) : group.name;
     return {
-      title: group.name,
-      text: `${records}${page === 'studio' ? ' recorded here' : ''}${page === 'era' ? '' : between(group.first, group.last)}, and the acts who made them.`,
+      title,
+      text: w.cards.group(records, page === 'studio', page === 'era' ? '' : w.years(group.first, group.last)),
       tape: {
         colour: 'green',
-        top: page === 'era' ? 'Decade' : span(group.first, group.last),
-        title: group.name,
+        top: page === 'era' ? w.cards.decadeTop : span(group.first, group.last),
+        title,
         line: records,
       },
       findable: page === 'era' || page === 'genre',
@@ -212,7 +198,7 @@ export function dress(html: string, card: Card | undefined, path: string): strin
       (_, start: string) => start + plain(value),
     );
   const { lang, path: bare } = split(path);
-  // In Indonesian, only the opening page for now: each act page more is one more that a search engine can wake Neon with.
+  // In Indonesian, only the opening page: each page more is one more that a search engine can wake Neon with.
   const findable = card?.findable && (lang === 'en' || bare === '/');
   let page = put(html, 'robots', findable ? 'nofollow' : 'noindex, nofollow').replace(
     '<html lang="en"',
@@ -256,7 +242,7 @@ export function buildPages(db: Pool, html: string) {
         const paths = [
           '/',
           translate('/', 'id'),
-          ...Object.keys(FIXED).flatMap((p) => (FIXED[p]!.findable ? `/${p}` : [])),
+          ...Object.entries(FIXED.en).flatMap(([p, card]) => (card.findable ? `/${p}` : [])),
           ...stories.map((s) => `/story/${s.slug}`),
           ...rows.map((r) => `/${r.page}/${encodeURIComponent(r.name)}`),
         ];

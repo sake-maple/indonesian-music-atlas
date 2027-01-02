@@ -15,7 +15,7 @@ It holds 13,167 acts and 30,052 records, from the 1920s to today (December 2026)
 - **New this month:** the records, acts and connections that each monthly update brought, and how old they really are
 - **[On this day](https://indonesian-music-atlas.vercel.app/on-this-day):** what came out on today's date in other years. Or press **Surprise me** for a random act, record or song
 - **[Whole map](https://indonesian-music-atlas.vercel.app/map):** every act at once. Find anyone on it, and see who they are linked to
-- **[In Indonesian](https://indonesian-music-atlas.vercel.app/id):** the opening page, search and every act's page, with the rest to follow
+- **[In Indonesian](https://indonesian-music-atlas.vercel.app/id):** every page and every story, with a switch at the top
 
 Made by [「ＲＩＣＫ」](https://github.com/sake-maple).
 

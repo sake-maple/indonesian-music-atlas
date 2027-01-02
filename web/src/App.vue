@@ -24,7 +24,6 @@ import {
   artist,
   day,
   failed,
-  frame,
   full,
   graph,
   group,
@@ -54,7 +53,7 @@ async function change(show: () => boolean) {
     update = async () => {
       if (!show()) return undefined;
       document.title = [title.value, 'Indonesian Music Atlas'].filter(Boolean).join(' · ');
-      document.documentElement.lang = frame.value.lang;
+      document.documentElement.lang = words.value.lang;
       const place = arrive();
       // Changing a route keeps your place, because the boxes are still there. Another new page starts at the top.
       const stay = !place && page === 'route' && before === page;
@@ -101,10 +100,9 @@ saveOnExit(() => panel.value);
   <SiteHeader />
   <AtlasMap />
 
-  <main ref="panel" class="panel" :class="{ full: full }" tabindex="-1" :lang="words.lang" :aria-busy="loading">
-    <p v-if="graph && words.lang !== frame.lang" class="small only" :lang="frame.lang">{{ frame.onlyEnglish }}</p>
+  <main ref="panel" class="panel" :class="{ full: full }" tabindex="-1" :aria-busy="loading">
     <TroubleNote v-if="failed && !graph" :text="failed" />
-    <p v-else-if="!graph || !start">{{ frame.opening }}</p>
+    <p v-else-if="!graph || !start">{{ words.opening }}</p>
     <ConnectPage v-else-if="opened.page === 'route'" />
     <template v-else>
       <TroubleNote v-if="problem" :text="problem" />
@@ -124,7 +122,7 @@ saveOnExit(() => panel.value);
     <SiteFooter />
   </main>
   <p class="winding" role="status">
-    <span v-if="loading"><i></i><i></i>{{ frame.loading }}</span>
+    <span v-if="loading"><i></i><i></i>{{ words.loading }}</span>
   </p>
 </template>
 

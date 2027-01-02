@@ -3,6 +3,7 @@
 import RouteSearch from '../components/RouteSearch.vue';
 import { LINKS_READ } from '../map/rounds.ts';
 import { local, routeLink } from '../state/address.ts';
+import { words } from '../state/atlas.ts';
 
 const CODE = 'https://github.com/sake-maple/indonesian-music-atlas';
 const ONE_IN = 530; // 19.7 million releases, 37,167 of them in the atlas
@@ -10,120 +11,115 @@ const ONE_IN = 530; // 19.7 million releases, 37,167 of them in the atlas
 
 <template>
   <header class="opening">
-    <h2>How it was built</h2>
+    <h2>{{ words.built }}</h2>
     <p>
-      Every month, Discogs publishes every release it knows, 63 GB of them. This is how that becomes a map of one
-      country's scene, and the problems that were worth solving on the way.
+      {{ words.builtPage.intro }}
     </p>
   </header>
   <section class="search-tale">
-    <h2>Finding a way between two bands</h2>
+    <h2>{{ words.builtPage.way }}</h2>
     <p>
-      How do you get from God Bless to White Shoes And The Couples Company? Connect searches from both ends at once, and
-      the side with fewer open ends always goes next. Every dot is a record or a person that this search found.
+      {{ words.builtPage.wayHow }}
     </p>
     <RouteSearch />
     <dl>
       <div>
-        <dt>links in the atlas</dt>
-        <dd>168,555</dd>
+        <dt>{{ words.builtPage.links }}</dt>
+        <dd>{{ words.number(168555) }}</dd>
       </div>
       <div>
-        <dt>read for this route</dt>
-        <dd>{{ LINKS_READ.toLocaleString('en') }}</dd>
+        <dt>{{ words.builtPage.read }}</dt>
+        <dd>{{ words.number(LINKS_READ) }}</dd>
       </div>
       <div>
-        <dt>for a typical route, down from 510</dt>
+        <dt>{{ words.builtPage.typical }}</dt>
         <dd>65 ms</dd>
       </div>
     </dl>
     <p>
-      It's plain PostgreSQL and one file of TypeScript, without a graph database.
-      <a :href="`${CODE}/blob/main/src/route.ts`" target="_blank" rel="noopener">Read the code</a> or
-      <a :href="routeLink(2305947, 1175876, true)">open this route</a>.
+      {{ words.builtPage.plain[0]
+      }}<a :href="`${CODE}/blob/main/src/route.ts`" target="_blank" rel="noopener">{{ words.builtPage.plain[1] }}</a
+      >{{ words.builtPage.plain[2] }}<a :href="routeLink(2305947, 1175876, true)">{{ words.builtPage.plain[3] }}</a
+      >.
     </p>
   </section>
   <div class="problems">
     <section class="leaf">
-      <h2>One release in every {{ ONE_IN }}</h2>
+      <h2>{{ words.builtPage.oneIn(ONE_IN) }}</h2>
       <p>
-        The data lists 19.7 million releases, and 37,167 of them belong here. Reading all that XML properly would be
-        slow. So the importer cuts it into records as raw bytes, looks for the artists it wants, and only parses the
-        matches. From disk, the import takes under 5 minutes.
+        {{ words.builtPage.oneInHow }}
       </p>
       <div class="exhibit">
-        <div class="needle" role="img" :aria-label="`${ONE_IN} dots, one of them orange`">
+        <div class="needle" role="img" :aria-label="words.builtPage.dots(ONE_IN)">
           <i v-for="n in ONE_IN" :key="n" :class="{ hit: n === 288 }"></i>
         </div>
-        <p class="small">The orange dot is what the atlas keeps out of every {{ ONE_IN }} releases.</p>
+        <p class="small">{{ words.builtPage.orange(ONE_IN) }}</p>
       </div>
     </section>
     <section class="leaf">
-      <h2>The designer who was 47 years late</h2>
+      <h2>{{ words.builtPage.late }}</h2>
       <p>
-        All versions of an album are one record on the map. So the designers of a 2024 reissue looked like part of the
-        1977 session, and Connect linked musicians who never worked together. Now a late credit carries its own year,
-        and routes avoid it when they can.
+        {{ words.builtPage.lateHow }}
       </p>
       <div class="exhibit">
         <ol class="late">
           <li>
             <b class="year">1977</b><a :href="local('/release/17374660')">Badai Pasti Berlalu</a>
-            <span>Chrisye sings, Fariz RM plays drums</span>
+            <span>{{ words.builtPage.in1977 }}</span>
           </li>
           <li>
-            <b class="year">2024</b><b>The reissue</b>
-            <span>Herry Sutresna and Lody Andrian do the graphic design, Bill Skibbe remasters it</span>
+            <b class="year">2024</b><b>{{ words.builtPage.reissue }}</b>
+            <span>{{ words.builtPage.in2024 }}</span>
           </li>
         </ol>
-        <p class="small">About 2,600 links had this problem.</p>
+        <p class="small">{{ words.builtPage.lateMany }}</p>
       </div>
     </section>
     <section class="leaf">
-      <h2>Who counts as Indonesian?</h2>
+      <h2>{{ words.builtPage.who }}</h2>
       <p>
-        Discogs has no field for it, and the country of a release isn't enough: foreign records are pressed in
-        Indonesia, and Indonesian ones abroad. A rule decides, so there's no list of thousands of acts to keep up to
-        date.
+        {{ words.builtPage.whoHow }}
       </p>
       <div class="exhibit">
         <ol class="rule">
-          <li>The act's profile says it's Indonesian <b>In</b></li>
-          <li>The profile says it's from somewhere else <b>Out</b></li>
-          <li>It doesn't say, but at least half its releases came out in Indonesia <b>In</b></li>
+          <li v-for="[when, then] in words.builtPage.rules" :key="when">
+            {{ when }} <b>{{ then }}</b>
+          </li>
         </ol>
       </div>
     </section>
     <section class="leaf">
-      <h2>13,167 dots that move smoothly</h2>
+      <h2>{{ words.builtPage.smooth }}</h2>
       <p>
-        Redrawing every line each time you move the <a :href="local('/map')">whole map</a> made it stutter in Firefox.
-        Now the lines are kept as a picture that moves with the map, and they're only redrawn when it stops.
+        {{ words.builtPage.smoothHow[0] }}<a :href="local('/map')">{{ words.builtPage.smoothHow[1] }}</a
+        >{{ words.builtPage.smoothHow[2] }}
       </p>
       <div class="exhibit frames">
-        <p>Before <b>231 ms a frame</b></p>
+        <p>
+          {{ words.builtPage.before[0] }} <b>{{ words.builtPage.before[1] }}</b>
+        </p>
         <i></i>
-        <p>After <b>24 ms a frame</b></p>
+        <p>
+          {{ words.builtPage.after[0] }} <b>{{ words.builtPage.after[1] }}</b>
+        </p>
         <i class="now"></i>
       </div>
     </section>
   </div>
   <section class="leaf">
-    <h2>From the data to your screen</h2>
+    <h2>{{ words.builtPage.flow }}</h2>
     <ol class="flow">
-      <li><b>Discogs data</b>Published every month</li>
-      <li><b>Importer</b>TypeScript on Node, without a build step</li>
-      <li><b>PostgreSQL</b>New data is built beside the old, then swapped</li>
-      <li><b>Fastify API</b>Search, routes and records</li>
-      <li><b>Vue and D3</b>The site you're looking at</li>
+      <li v-for="[part, does] in words.builtPage.flowSteps" :key="part">
+        <b>{{ part }}</b>{{ does }}
+      </li>
     </ol>
     <div class="row">
-      <a class="go" :href="CODE" target="_blank" rel="noopener">See it on GitHub</a>
-      <a class="go alt" :href="`${CODE}/blob/main/docs/decisions.md`" target="_blank" rel="noopener"
-        >Why it's built this way</a
-      >
+      <a class="go" :href="CODE" target="_blank" rel="noopener">{{ words.builtPage.github }}</a>
+      <a class="go alt" :href="`${CODE}/blob/main/docs/decisions.md`" target="_blank" rel="noopener">{{
+        words.builtPage.why
+      }}</a>
     </div>
-    <p class="small">The numbers on this page are from December 2026.</p>
+    <p class="small">{{ words.builtPage.numbers }}</p>
   </section>
 </template>
 

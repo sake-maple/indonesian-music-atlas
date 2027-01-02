@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { frame } from '../state/atlas.ts';
+import { words } from '../state/atlas.ts';
 import { choosing, surprise } from '../state/surprise.ts';
 </script>
 
 <template>
-  <button class="surprise" :class="{ choosing }" :title="frame.surpriseMore" @click="surprise">
-    <i></i><span>{{ frame.surprise }}</span>
+  <button class="surprise" :class="{ choosing }" :title="words.surpriseMore" @click="surprise">
+    <i></i><span>{{ words.surprise }}</span>
   </button>
 </template>
 

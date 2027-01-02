@@ -62,6 +62,7 @@ const THINGS: Record<string, string> = {
 const INSTRUMENTS: Record<string, string> = {
   guitar: 'gitar',
   drums: 'drum',
+  keyboards: 'keyboard',
   bass: 'bas',
   violin: 'biola',
   trumpet: 'trompet',
@@ -109,14 +110,51 @@ const REASONS: Record<string, string> = {
 const number = (n: number) => n.toLocaleString('id');
 const date = (day: Date, options: Intl.DateTimeFormatOptions) =>
   day.toLocaleDateString('id', { ...options, timeZone: 'UTC' });
+const monthName = (month: string) => date(new Date(`${month}-01T00:00:00Z`), { month: 'long', year: 'numeric' });
+const dayName = (day: string) => date(new Date(`2024-${day}T00:00:00Z`), { day: 'numeric', month: 'long' });
+const fromTo = (first: number | null, last: number | null) =>
+  first ? (first === last ? ` dari tahun ${first}` : ` dari tahun ${first} sampai ${last}`) : '';
+
+/** What somebody did, for the sentence of a route. The same words as in PLAIN, in credits.ts. */
+const DID: Record<string, string> = {
+  'wrote music': 'menulis musik',
+  'wrote songs': 'menulis lagu',
+  'wrote lyrics': 'menulis lirik',
+  'arranged songs': 'mengaransemen lagu',
+  'was a producer': 'menjadi produser',
+  'was a co-producer': 'menjadi ko-produser',
+  'was executive producer': 'menjadi produser eksekutif',
+  'was an engineer': 'menjadi teknisi rekaman',
+  'remixed songs': 'membuat remix',
+  'was music director': 'menjadi pengarah musik',
+  'took photos': 'mengambil foto',
+  'made artwork': 'membuat gambar sampul',
+  'worked on the design': 'mengerjakan desain',
+  'wrote the liner notes': 'menulis catatan album',
+  'was a guest': 'menjadi bintang tamu',
+  accompanied: 'mengiringi',
+  sang: 'bernyanyi',
+  'led the band': 'memimpin band',
+  'was the band': 'menjadi band',
+  played: 'bermain musik',
+  'did creative work': 'mengerjakan karya kreatif',
+  'did other work': 'mengerjakan hal lain',
+};
+const MEDIA: Record<string, string> = {
+  cassette: 'kaset',
+  vinyl: 'piringan hitam',
+  shellac: 'piringan shellac',
+  'digital release': 'rilisan digital',
+  release: 'rilisan',
+};
 
 export const indonesian: Words = {
   lang: 'id',
   number,
   records: (n) => `${number(n)} rilisan`,
   acts: (n) => `${number(n)} musisi`,
-  day: (day) => date(new Date(`2024-${day}T00:00:00Z`), { day: 'numeric', month: 'long' }),
-  month: (month) => date(new Date(`${month}-01T00:00:00Z`), { month: 'long', year: 'numeric' }),
+  day: dayName,
+  month: monthName,
   decade: (year) => `${year}-an`,
   noYear: 'Tanpa tahun',
   noYearShort: 'Tanpa th.',
@@ -126,7 +164,6 @@ export const indonesian: Words = {
   more: (list, n) => `${list.join(', ')}, dan ${n} lainnya`,
 
   language: 'Bahasa',
-  onlyEnglish: 'Halaman ini baru tersedia dalam bahasa Inggris.',
   main: 'Utama',
   explore: 'Jelajahi',
   connect: 'Hubungkan',
@@ -231,6 +268,335 @@ export const indonesian: Words = {
 
   site: 'Peta hubungan antara band, rilisan, dan orang-orang di musik Indonesia.',
   actCard: (name, records, first, last) =>
-    `${name} ada di ${records}${first ? (first === last ? ` dari tahun ${first}` : ` dari tahun ${first} sampai ${last}`) : ''}. Lihat satu per satu, dan siapa saja yang ikut di dalamnya.`,
+    `${name} ada di ${records}${fromTo(first, last)}. Lihat satu per satu, dan siapa saja yang ikut di dalamnya.`,
   tapeAlt: (title) => `Kaset dengan tulisan “${title}” di labelnya.`,
+
+  routeTitle: (from, to) => `${from} ke ${to}`,
+  mapTitle: (name) => `${name} di peta`,
+  newsTitle: (month) => (month ? `Baru di ${monthName(month)}` : 'Baru bulan ini'),
+  dayTitle: (day) => (day ? `Pada ${dayName(day)}` : 'Pada hari ini'),
+  cards: {
+    connect: 'Pilih dua nama dan lihat rilisan serta orang-orang di antara mereka.',
+    map: 'Semua musisi Indonesia sekaligus. Cari siapa saja, dan lihat mereka terhubung dengan siapa.',
+    stories: 'Cerita singkat tentang siapa bekerja dengan siapa, masing-masing dengan bagannya.',
+    duplicates: 'Profil di Discogs yang mungkin orangnya sama.',
+    news: 'Rilisan, musisi, dan hubungan baru yang dibawa data Discogs terbaru ke atlas ini.',
+    day: 'Rilisan Indonesia yang terbit pada tanggal hari ini, di tahun-tahun lain.',
+    about: 'Apa itu atlas ini, dari mana data kreditnya, dan siapa pembuatnya.',
+    built:
+      'Lihat pencarian rute yang sebenarnya, babak demi babak, dan masalah apa saja yang menarik untuk dipecahkan.',
+    route: (from, to) =>
+      `Rilisan dan orang mana yang menghubungkan ${from} dan ${to}? Atlas ini mencari rute terpendeknya.`,
+    routeLine: 'Rilisan apa di antara mereka?',
+    month: (records, acts) =>
+      `${records} dan ${acts} masuk ke atlas. Lihat siapa saja mereka, dan siapa yang bertemu untuk pertama kalinya.`,
+    monthTop: 'Baru',
+    onDay: (records, day, years) => `${records} di atlas terbit pada ${day}${years && ` (${years})`}.`,
+    storyTop: 'Cerita',
+    storyLine: 'Siapa bekerja dengan siapa',
+    onMap: (name) => `Lihat ${name} terhubung dengan siapa saja, di antara semua musisi di atlas.`,
+    byNames: (names) => `Oleh ${names}`,
+    byVarious: 'Oleh berbagai artis',
+    record: (by, year) =>
+      `${by}${year ? `, ${year}` : ''}. Lihat siapa mengerjakan apa, dan di mana lagi nama mereka muncul.`,
+    recordTop: 'Rilisan',
+    recorded: (acts) => `Direkam oleh ${acts}`,
+    song: (writers, recorded) => `Ditulis oleh ${writers}. ${recorded}. Lihat siapa saja, dan kapan.`,
+    since: (year) => `Sejak ${year}`,
+    songTop: 'Lagu',
+    group: (records, studio, years) =>
+      `${records}${studio ? ' yang direkam di sini' : ''}${years}, dan para musisi yang membuatnya.`,
+    decadeTop: 'Dekade',
+  },
+  years: fromTo,
+
+  route: {
+    from: 'Dari',
+    to: 'Ke',
+    type: 'Ketik nama',
+    nobody: 'Tidak ada nama itu di atlas.',
+    swap: 'Tukar kedua nama',
+    steps: (n) => `${n} langkah`,
+    searching: 'Menggulung pita…',
+    pick: 'Pilih dua nama yang berbeda untuk melihat hubungan mereka.',
+    none: 'Belum ada rute',
+    noneSkipping:
+      'Tanpa kompilasi, keduanya tidak pernah bertemu. Hilangkan centang “Lewati kompilasi” untuk mencari lagi.',
+    noneAtAll: 'Tidak ada apa pun di atlas yang menghubungkan keduanya.',
+    found: (from, to, steps) => `${from} ke ${to} dalam ${steps}`,
+    skip: 'Lewati kompilasi, supaya rutenya lewat orang',
+    wonder: 'Bagaimana cara kerja pencarian ini?',
+  },
+  hop: {
+    memberOf: 'anggota atau mantan anggota',
+    hasMember: 'punya anggota atau mantan anggota',
+    released: 'merilis',
+    releasedBy: 'dirilis oleh',
+    with: (things) => `dengan kredit ${things} untuk`,
+    performed: 'tampil di',
+    performedBy: 'dengan penampilan',
+    worked: 'terlibat di',
+    workedBy: 'dengan kontribusi',
+    did: (english) =>
+      DID[english] ??
+      (english.startsWith('did the ') ? `mengerjakan ${thing(english.slice(8))}` : undefined) ??
+      (english.startsWith('sang ') ? `mengisi ${thing(english.slice(5))}` : english),
+    played: (instruments) => `bermain ${instruments}`,
+    credited: (things) => `mendapat kredit ${things}`,
+    on: (doings) => `${doings} di`,
+    andMore: (list) => `${list.join(', ')}, dan lain-lain`,
+    andLast: (list) => `${list.slice(0, -1).join(', ')}, serta ${list.at(-1)}`,
+  },
+
+  record: {
+    label: 'Label: ',
+    recordedAt: 'Direkam di: ',
+    see: (n) => (n === 1 ? 'Lihat lagunya' : `Lihat ${n} lagu`),
+    tags: 'Genre dan gaya musik',
+    onThis: (medium, year) => `Di ${MEDIA[medium] ?? medium}${year ? ` tahun ${year}` : ''} ini`,
+    none: 'Discogs tidak mencatat kredit untuk versi ini.',
+    elsewhere: 'Hanya tercantum di versi lain',
+    later: 'Siapa yang menyusul',
+    laterHow: 'Di bawah tiap tahun: orang-orang yang baru tercantum sejak edisi itu.',
+    every: 'Semua edisi',
+    format: 'Format tidak diketahui',
+    here: ' (yang ini)',
+    nobody: 'Tidak ada nama baru',
+    start: 'Di sini awalnya',
+    songs: 'Lagu',
+    song: 'Lagu',
+    sings: 'Penyanyi',
+    writes: 'Penulis',
+    untitled: 'Tanpa judul',
+    recorded: 'merekamnya',
+    empty: 'Kalau kosong, berarti Discogs tidak mencantumkan siapa pun untuk lagu itu.',
+  },
+
+  song: {
+    since: (year) => `Direkam sejak ${year}`,
+    writtenBy: 'Ditulis oleh',
+    or: ' atau ',
+    and: ' dan ',
+    picked: 'Siapa yang membawakannya, dan kapan',
+    pickedHow: 'Satu titik adalah satu musisi, di dekade rilisan tertuanya yang memuat lagu ini.',
+    named: (n) => `Ada rilisan yang menyebut penulisnya (${n})`,
+    unnamed: (n) => `Judulnya sama, penulisnya tidak disebut (${n})`,
+    everyone: 'Semua yang pernah merekamnya',
+    show: 'Tampilkan',
+    all: (n) => `Semua ${n}`,
+    onlyNamed: (n) => `Penulis disebut, ${n}`,
+    isNamed: 'Penulis disebut',
+    notNamed: 'Penulis tidak disebut',
+    with: ', bersama ',
+    more: (n) => `${number(n)} rilisan lain`,
+    moreBy: (writers) => `Lagu lain karya ${writers}`,
+    how: [
+      (writers) =>
+        `Discogs tidak punya daftar lagu, jadi atlas ini membandingkan judul dan penulisnya. Titik penuh berarti ada rilisan dari musisi ini yang menyebut ${writers}. Titik kosong berarti judulnya sama, tetapi penulisnya tidak disebut. Kira-kira satu dari tujuh titik kosong mungkin lagu yang berbeda.`,
+      () =>
+        'Rilisan yang menyebut penulis lain tidak dimasukkan. Tahunnya adalah tahun rilisan tertua di atlas, yang bisa saja lebih baru daripada rekamannya.',
+    ],
+  },
+  howMade: 'Bagaimana daftar ini dibuat',
+
+  group: {
+    total: (n, which) =>
+      `${number(n)} rilisan di atlas${which === 'undated' ? ' tidak punya tahun di Discogs' : which ? ' direkam di sini' : ''}.`,
+    most: (n) => `Inilah ${n} musisi dengan rilisan terbanyak.`,
+    thick: 'Makin tebal kasetnya, makin banyak rilisannya.',
+    arc: 'Garis lengkung menghubungkan dua musisi yang pernah ada di rilisan yang sama atau bekerja dengan orang yang sama, di tahun berapa pun.',
+    dotted: 'Garis lengkung putus-putus menghubungkan band dan anggotanya.',
+    styles: 'Gaya musik',
+    earliest:
+      'Berdasarkan tahun paling awal yang tercatat di Discogs. Sebagian mungkin rilis ulang dari musik yang lebih lama.',
+    studio: 'Kebanyakan rilisan di Discogs tidak menyebut tempat rekamannya, jadi mungkin masih ada yang lain.',
+    another: 'Ambil dekade lain',
+    more: 'Musisi lainnya',
+    shelf: (n, all) => `Bersama yang di rak, inilah ${n} musisi dengan rilisan terbanyak, dari ${all}.`,
+    records: 'Rilisan',
+    compilations: 'Kompilasi',
+    first: (n, all) => `${n} yang pertama dari ${all}.`,
+  },
+
+  whole: {
+    canvas: 'Peta semua musisi. Cari nama musisi untuk membaca letaknya dan siapa saja yang terhubung dengannya.',
+    tools: 'Geser dan perbesar peta',
+    out: 'Perkecil',
+    in: 'Perbesar',
+    up: 'Geser ke atas',
+    left: 'Geser ke kiri',
+    down: 'Geser ke bawah',
+    right: 'Geser ke kanan',
+    find: 'Cari musisi di peta',
+    nobody: 'Tidak ada musisi dengan nama itu.',
+    note: 'Hanya musisi yang punya rilisan sendiri yang ada di peta. Cari yang lain lewat pencarian di atas.',
+    example: 'Misalnya God Bless',
+    on: 'di peta',
+    open: (name) => `Buka ${name}`,
+    alone: 'Belum ada yang menghubungkan musisi ini dengan musisi lain.',
+    connected: (n) =>
+      `${n} di antaranya terhubung lewat rilisan dan orang yang sama. Alur di bagian luar berisi yang lainnya. Makin besar titiknya, makin banyak rilisannya. Perbesar peta untuk melihat lebih banyak nama.`,
+    linked: 'Terhubung dengan',
+    index: 'Indeks',
+    indexHow: (n) => `${n} musisi dengan rilisan terbanyak, berwarna oranye di peta, dan kotak tempat mencarinya.`,
+    most: (n, all) => `${n} dengan rilisan terbanyak, dari ${all}. `,
+    linkedHow:
+      'Mereka ada di rilisan yang sama atau bekerja dengan orang yang sama. Peta hanya menggambar hubungan yang paling kuat.',
+  },
+
+  tales: {
+    more: 'Cerita lainnya',
+    intro: 'Cerita singkat tentang siapa bekerja dengan siapa, masing-masing dengan bagan rilisan dan orang-orangnya.',
+  },
+
+  date: {
+    came: (day, between) =>
+      ` di atlas terbit pada ${day}${between.length > 1 ? `, dari tahun ${between.join(' sampai ')}` : ''}.`,
+    none: 'Tidak ada rilisan di atlas dengan tanggal ini.',
+    surely:
+      'Kebanyakan rilisan di Discogs hanya punya tahun, jadi pasti masih ada yang lain. Tanggal lengkap jarang ada sebelum tahun 2000.',
+    others: 'Tanggal lain',
+    today: 'Hari ini',
+    order: 'Dari lama ke baru',
+    various: 'Berbagai artis',
+    pick: 'Pilih tanggal',
+    month: 'Bulan',
+    monthName: (month) => date(new Date(Date.UTC(2024, month - 1)), { month: 'long' }),
+  },
+
+  news: {
+    byNew: 'Dari musisi yang baru di sini',
+    byKnown: 'Dari musisi yang sudah ada',
+    compilations: 'Kompilasi',
+    and: ' dan ',
+    joined: ' masuk ke atlas.',
+    pairs: (n) => `${number(n)} pasang`,
+    share: () => ' nama muncul di rilisan yang sama untuk pertama kalinya.',
+    older: 'Kebanyakan bukan rilisan baru. Hanya saja baru ada yang menambahkannya ke Discogs.',
+    connections: 'Hubungan baru',
+    acts: 'Musisi baru',
+    all: 'Semua rilisan',
+    editions: (n) => `${number(n)} rilisan yang sudah ada di sini mendapat edisi lain.`,
+    ages: 'Seberapa tua yang baru masuk',
+    one: 'Satu kaset adalah satu rilisan, di dekade terbitnya.',
+    upTo: (n) => `Satu kaset berisi paling banyak ${n} rilisan, di dekade terbitnya.`,
+    recent: (year, n) => `Terbit tahun ${year - 1} atau ${year} (${n})`,
+    old: (n, undated) => `Lebih lama, dan baru di sini (${n})${undated ? `, atau tanpa tahun (${undated})` : ''}`,
+    connectionsHow: 'Nama-nama yang belum pernah ada di rilisan yang sama di atlas, sampai sekarang.',
+    before: 'Dulu',
+    noRoute: 'tidak ada rute',
+    now: 'Kini',
+    both: 'Nama keduanya ada di',
+    nothing: 'Sebelumnya tidak ada yang menghubungkan keduanya.',
+    between: (n) => `Dulu harus lewat ${n === 1 ? 'satu' : n} nama di antaranya.`,
+    actsHow: (n) => `${number(n)} musisi dengan rilisan pertamanya di atlas, dan tahun rilisan itu.`,
+    showAll: (n) => `Tampilkan semua ${n}`,
+    records: (n) => `${number(n)} rilisan baru`,
+    others: 'Bulan lain',
+    months: 'Bulan',
+    how: [
+      'Sebulan sekali, atlas ini membaca ulang seluruh Discogs dan membandingkannya dengan data sebelumnya. Sebuah rilisan disebut baru di sini kalau terakhir kali belum ada. Biasanya karena baru saja ada yang menambahkannya ke Discogs. Itu tidak berarti rilisannya baru terbit.',
+      'Noise, goregrind, dan grindcore sering mengisi sebagian besar data dalam sebulan, karena skena-skena itu memasukkan semuanya ke Discogs. Supaya tidak menutupi yang lain, semuanya hanya muncul di “Tampilkan semua”. Semua jumlah di sini tetap menghitungnya.',
+      'Hubungan baru tidak menghitung kompilasi dan edisi yang lebih baru, karena orang-orang di dalamnya sering tidak bekerja bersama. Penulis lagu tetap dihitung, juga kalau lagunya direkam orang lain. “Dulu” adalah jalan terpendek antara dua nama di data sebelumnya, lewat rilisan dan band.',
+    ],
+  },
+
+  twins: {
+    intro:
+      'Profil-profil ini mungkin orang yang sama, atau hanya namanya yang mirip. Atlas ini tetap memisahkannya sampai ada yang memastikan. Kalau kamu tahu, usulkan perbaikannya di Discogs, dan hasilnya akan muncul di sini setelah pembaruan bulanan berikutnya.',
+    find: 'Cari nama di daftar ini',
+    total: (n) => `${number(n)} pasang. Profil yang ada di rilisan yang sama muncul lebih dulu.`,
+    noName: 'Tidak ada pasangan dengan nama itu.',
+    none: 'Saat ini tidak ada.',
+    and: 'dan',
+    onDiscogs: 'Di Discogs:',
+    more: (n, all) => `Tampilkan lagi (${n} dari ${all})`,
+  },
+
+  aboutPage: {
+    title: 'Tentang atlas ini',
+    intro:
+      'Band berbagi anggota, penyanyi jadi bintang tamu di album orang lain, dan produser serta pemain yang sama muncul di mana-mana. Atlas ini menggambar hubungan-hubungan itu untuk musik Indonesia, dari rekaman tahun 1920-an sampai sekarang: lebih dari 13.000 musisi dalam satu peta.',
+    by: ['Dibuat oleh ', ' sebagai proyek pribadi.'],
+    ways: 'Mulai dari mana',
+    explore: 'Mulai dari satu musisi, dekade, atau genre, lalu klik dari satu ke yang berikutnya.',
+    map: 'Semua musisi sekaligus.',
+    made: 'Dari mana datanya',
+    credits:
+      'Data kreditnya berasal dari data yang diterbitkan Discogs setiap bulan. Seorang musisi masuk kalau profilnya di Discogs menyebut Indonesia. Kalau profilnya tidak menyebut apa-apa, ia masuk jika paling sedikit setengah rilisannya terbit di Indonesia. Musisi asing hanya muncul kalau ada di rilisan yang sama dengan salah satu dari mereka.',
+    site: 'Situs ini dibuat dengan TypeScript, Vue, D3, Fastify, dan PostgreSQL. Lihat bagaimana sebuah rute ditemukan, dan masalah apa saja yang menarik untuk dipecahkan.',
+    wrong: 'Ada yang salah atau kurang?',
+    fix: 'Atlas ini hanya tahu apa yang sudah ditambahkan orang ke Discogs. Perbaiki di sana, dan hasilnya akan muncul di sini setelah pembaruan bulanan berikutnya.',
+  },
+
+  builtPage: {
+    intro:
+      'Setiap bulan, Discogs menerbitkan semua rilisan yang dikenalnya, sebesar 63 GB. Inilah cara data itu menjadi peta skena satu negara, dan masalah-masalah menarik yang harus dipecahkan di sepanjang jalan.',
+    way: 'Mencari jalan di antara dua band',
+    wayHow:
+      'Bagaimana caranya dari God Bless sampai ke White Shoes And The Couples Company? Pencarian dimulai dari kedua ujung sekaligus, dan giliran berikutnya selalu jatuh ke sisi yang cabangnya lebih sedikit. Setiap titik adalah rilisan atau orang yang ditemukan pencarian ini.',
+    links: 'hubungan di atlas',
+    read: 'dibaca untuk rute ini',
+    typical: 'untuk rute pada umumnya, turun dari 510',
+    plain: [
+      'Semuanya cukup dengan PostgreSQL dan satu file TypeScript, tanpa database graf. ',
+      'Baca kodenya',
+      ' atau ',
+      'buka rute ini',
+    ],
+    oneIn: (n) => `Satu dari setiap ${n} rilisan`,
+    oneInHow:
+      'Datanya memuat 19,7 juta rilisan, dan 37.167 di antaranya masuk ke sini. Membaca semua XML itu secara utuh akan lambat. Jadi program impornya memotong data menjadi potongan byte mentah, mencari artis yang diperlukan, dan hanya mengurai yang cocok. Dari disk, impornya selesai dalam waktu kurang dari 5 menit.',
+    dots: (n) => `${n} titik, salah satunya oranye`,
+    orange: (n) => `Titik oranye adalah yang disimpan atlas dari setiap ${n} rilisan.`,
+    late: 'Desainer yang terlambat 47 tahun',
+    lateHow:
+      'Semua versi sebuah album adalah satu rilisan di peta. Akibatnya, desainer rilis ulang tahun 2024 terlihat seperti ikut dalam sesi tahun 1977, dan rute menghubungkan musisi yang tidak pernah bekerja bersama. Sekarang kredit yang menyusul membawa tahunnya sendiri, dan rute menghindarinya kalau bisa.',
+    in1977: 'Chrisye bernyanyi, Fariz RM bermain drum',
+    reissue: 'Rilis ulangnya',
+    in2024: 'Herry Sutresna dan Lody Andrian mengerjakan desain grafis, Bill Skibbe mengerjakan remastering',
+    lateMany: 'Sekitar 2.600 hubungan punya masalah ini.',
+    who: 'Siapa yang termasuk musisi Indonesia?',
+    whoHow:
+      'Discogs tidak punya kolom untuk itu, dan negara rilisannya saja tidak cukup: rilisan asing dicetak di Indonesia, dan rilisan Indonesia dicetak di luar negeri. Jadi yang menentukan adalah sebuah aturan, tanpa daftar ribuan musisi yang harus terus diperbarui.',
+    rules: [
+      ['Profilnya menyebut Indonesia', 'Masuk'],
+      ['Profilnya menyebut negara lain', 'Tidak'],
+      ['Profilnya tidak menyebut, tetapi paling sedikit setengah rilisannya terbit di Indonesia', 'Masuk'],
+    ],
+    smooth: '13.167 titik yang bergerak mulus',
+    smoothHow: [
+      'Menggambar ulang setiap garis tiap kali ',
+      'peta',
+      ' digeser membuatnya tersendat di Firefox. Sekarang garis-garisnya disimpan sebagai gambar yang ikut bergerak dengan peta, dan baru digambar ulang saat peta berhenti.',
+    ],
+    before: ['Sebelum', '231 ms per frame'],
+    after: ['Sesudah', '24 ms per frame'],
+    flow: 'Dari data sampai ke layarmu',
+    flowSteps: [
+      ['Data Discogs', 'Terbit setiap bulan'],
+      ['Program impor', 'TypeScript di Node, tanpa tahap build'],
+      ['PostgreSQL', 'Data baru disiapkan di samping yang lama, lalu ditukar'],
+      ['API Fastify', 'Pencarian, rute, dan rilisan'],
+      ['Vue dan D3', 'Situs yang sedang kamu lihat'],
+    ],
+    github: 'Lihat di GitHub',
+    why: 'Kenapa dibuat seperti ini',
+    numbers: 'Angka-angka di halaman ini dari Desember 2026.',
+    picture:
+      'Titik-titik menyebar dari kedua band, babak demi babak, sampai kedua sisi mencapai Superdigi. Rutenya: God Bless, Eet Sjahranie, Superdigi, Fariz RM, Album Vakansi, White Shoes And The Couples Company.',
+    round: (n, text) => `Babak ${n}. ${text}`,
+    rounds: [
+      'Dari God Bless: 47 rilisan dan 12 orang. Salah satunya Eet Sjahranie, anggota atau mantan anggota band ini.',
+      'Dari White Shoes: 37 rilisan dan 6 orang. Cabang di sisi itu sekarang lebih sedikit, jadi gilirannya lagi.',
+      'Dari White Shoes: 102 orang dan 23 rilisan lagi. Album Vakansi membawa ke Fariz RM.',
+      'Dari God Bless: 658 rilisan dan 45 orang. Eet Sjahranie membawa ke Superdigi.',
+      'Dari White Shoes: Fariz RM juga membawa ke Superdigi. Kedua sisi bertemu, dan itulah rutenya.',
+    ],
+    nothing: 'Dua ujung, dan belum ada yang dibaca.',
+    restart: 'Ulangi',
+    next: 'Babak berikutnya',
+    pause: 'Jeda',
+    play: 'Putar semua',
+  },
 };

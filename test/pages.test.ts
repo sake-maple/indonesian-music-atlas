@@ -39,7 +39,7 @@ test('search engines may keep acts with many records, under one address', async 
   assert.equal(await robots({ ...act, records: 3 }, '/artist/7'), 'noindex, nofollow');
 });
 
-test('a page in Indonesian has Indonesian words, and search engines only get the opening page for now', async () => {
+test('a page in Indonesian has Indonesian words, and search engines only get the opening page', async () => {
   const { answer } = site(act);
   const page = async (path: string) => String((await answer(path)).body);
   const home = await page('/id');
@@ -53,7 +53,8 @@ test('a page in Indonesian has Indonesian words, and search engines only get the
   assert.match(artist, /og:image"\s+content="[^"]*\/picture\/id\/artist\/7\.png"/);
   assert.match(artist, /"robots"\s+content="noindex, nofollow"/);
   assert.ok(!artist.includes('hreflang'));
-  assert.match(await page('/id/map/7'), /<title>[^<]* on the map/); // not translated yet
+  assert.match(await page('/id/map/7'), /<title>[^<]* di peta · /);
+  assert.match(await page('/id/stories'), /<title>Cerita · /);
   for (const path of ['/id/', '/id/nothing', '/id/id/artist/7', '/idx'])
     assert.equal((await answer(path)).status, 404, path);
 });

@@ -7,9 +7,10 @@ import SongList from '../components/SongList.vue';
 import StoryInlay from '../components/StoryInlay.vue';
 import TagLinks from '../components/TagLinks.vue';
 import { connectLink, local } from '../state/address.ts';
+import { told } from '../lib/stories.ts';
 import { opener, openerGraph, start, words } from '../state/atlas.ts';
 
-const tale = computed(() => (words.value.lang === 'id' && opener.id) || opener);
+const tale = computed(() => told(opener, words.value.lang));
 </script>
 
 <template>

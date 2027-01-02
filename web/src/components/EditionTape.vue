@@ -4,6 +4,7 @@ import type { ReleaseDetail } from '../lib/api.ts';
 import { linkRoles, type Edition, type Twin } from '../lib/credits.ts';
 import CreditMarks from './CreditMarks.vue';
 import { local } from '../state/address.ts';
+import { words } from '../state/atlas.ts';
 
 defineProps<{ release: ReleaseDetail; editions: Edition[]; doubles: Map<number, Twin> }>();
 </script>
@@ -11,30 +12,30 @@ defineProps<{ release: ReleaseDetail; editions: Edition[]; doubles: Map<number, 
 <template>
   <section class="editions">
     <template v-if="editions.some((e) => e.people.length)">
-      <h2>Who came in later</h2>
-      <p>Under each year: the people only credited from that edition on.</p>
+      <h2>{{ words.record.later }}</h2>
+      <p>{{ words.record.laterHow }}</p>
     </template>
-    <h2 v-else>Every edition</h2>
+    <h2 v-else>{{ words.record.every }}</h2>
     <ol>
       <li v-for="(e, i) in editions" :key="e.year ?? 0" :class="{ has: e.people.length, much: e.people.length > 4 }">
-        <b class="when">{{ e.year ?? 'No year' }}</b>
+        <b class="when">{{ e.year ?? words.noYear }}</b>
         <div v-for="v in e.versions" :key="v.id">
           <component
             :is="v.id === release.id ? 'span' : 'a'"
             :href="v.id === release.id ? undefined : local(`/release/${v.id}`)"
-            >{{ v.formats.join(' + ') || 'Unknown format'
+            >{{ v.formats.join(' + ') || words.record.format
             }}{{ v.country && v.country !== release.country ? `, ${v.country}` : '' }}</component
-          >{{ v.id === release.id ? ' (this one)' : '' }}
+          >{{ v.id === release.id ? words.record.here : '' }}
         </div>
         <ul v-if="e.people.length">
           <li v-for="p in e.people" :key="p.id">
             <a :href="local(`/artist/${p.id}`)">{{ p.name }}</a><CreditMarks
               :unverified="!p.link.verified"
               :twin="doubles.get(p.id)"
-            /><span>{{ linkRoles(p.link) }}</span>
+            /><span>{{ linkRoles(p.link, Infinity, words) }}</span>
           </li>
         </ul>
-        <p v-else-if="e.year && editions.length > 1">{{ i ? 'Nobody new' : 'Where it starts' }}</p>
+        <p v-else-if="e.year && editions.length > 1">{{ i ? words.record.nobody : words.record.start }}</p>
       </li>
     </ol>
   </section>

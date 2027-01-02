@@ -2,7 +2,7 @@
 // The same page in the other language. It looks like a cassette that slides from one side of its tray to the other.
 import { translate } from '../lib/language.ts';
 import { at } from '../state/address.ts';
-import { frame } from '../state/atlas.ts';
+import { words } from '../state/atlas.ts';
 
 const LANGUAGES = [
   { lang: 'en', short: 'EN', name: 'English', full: 'English' },
@@ -11,7 +11,7 @@ const LANGUAGES = [
 </script>
 
 <template>
-  <nav class="languages" :class="frame.lang" :aria-label="frame.language">
+  <nav class="languages" :class="words.lang" :aria-label="words.language">
     <a
       v-for="l in LANGUAGES"
       :key="l.lang"
@@ -19,7 +19,7 @@ const LANGUAGES = [
       :hreflang="l.lang"
       :lang="l.lang"
       :aria-label="l.full"
-      :aria-current="l.lang === frame.lang ? 'true' : undefined"
+      :aria-current="l.lang === words.lang ? 'true' : undefined"
       ><i></i><span class="short">{{ l.short }}</span
       ><span class="long">{{ l.name }}</span></a
     >

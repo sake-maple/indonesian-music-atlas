@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // A page that can't open: why, and what to do now.
 import { MISSING } from '../lib/api.ts';
-import { frame, tries } from '../state/atlas.ts';
+import { words, tries } from '../state/atlas.ts';
 import { local } from '../state/address.ts';
 
 defineProps<{ text: string }>();
@@ -9,14 +9,14 @@ defineProps<{ text: string }>();
 
 <template>
   <section class="trouble" role="alert">
-    <h2>{{ text === MISSING ? frame.missing : frame.broken }}</h2>
+    <h2>{{ text === MISSING ? words.missing : words.broken }}</h2>
     <p v-if="text === MISSING">
-      {{ frame.missingWhy }}<a :href="local('/')">{{ frame.missingStart }}</a
+      {{ words.missingWhy }}<a :href="local('/')">{{ words.missingStart }}</a
       >.
     </p>
     <template v-else>
-      <p>{{ frame.down }}</p>
-      <button class="go" @click="tries++">{{ frame.again }}</button>
+      <p>{{ words.down }}</p>
+      <button class="go" @click="tries++">{{ words.again }}</button>
     </template>
   </section>
 </template>

@@ -3,7 +3,7 @@ import SearchBox from '../components/SearchBox.vue';
 import SurpriseButton from '../components/SurpriseButton.vue';
 import type { Hit } from '../lib/api.ts';
 import { at, connecting, connectLink, link, local, tagLink, telling } from '../state/address.ts';
-import { frame } from '../state/atlas.ts';
+import { words } from '../state/atlas.ts';
 import LanguageSwitch from './LanguageSwitch.vue';
 
 const hitLink = (h: Hit) => (h.type === 'genre' || h.type === 'style' ? tagLink(h.type, h.name) : link(h));
@@ -17,25 +17,25 @@ const hitLink = (h: Hit) => (h.type === 'genre' || h.type === 'style' ? tagLink(
       <LanguageSwitch />
     </div>
     <div class="find" role="search">
-      <SearchBox :to="hitLink" :none="frame.nothing" :aria-label="frame.findAll" :placeholder="frame.find" />
+      <SearchBox :to="hitLink" :none="words.nothing" :aria-label="words.findAll" :placeholder="words.find" />
       <SurpriseButton />
     </div>
-    <nav class="nav" :aria-label="frame.main">
+    <nav class="nav" :aria-label="words.main">
       <a
         :href="local('/')"
         :aria-current="
           connecting || telling || ['map', 'about', 'how-it-was-built'].includes(at.page) ? undefined : 'page'
         "
-        ><span>{{ frame.explore }}</span></a
+        ><span>{{ words.explore }}</span></a
       >
       <a :href="connectLink" :aria-current="connecting ? 'page' : undefined"
-        ><span>{{ frame.connect }}</span></a
+        ><span>{{ words.connect }}</span></a
       >
       <a :href="local('/stories')" :aria-current="telling ? 'page' : undefined"
-        ><span>{{ frame.stories }}</span></a
+        ><span>{{ words.stories }}</span></a
       >
       <a :href="local('/map')" :aria-current="at.page === 'map' ? 'page' : undefined"
-        ><span>{{ frame.map }}</span></a
+        ><span>{{ words.map }}</span></a
       >
     </nav>
   </header>

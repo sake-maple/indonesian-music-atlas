@@ -4,15 +4,14 @@ import RouteTape from '../components/RouteTape.vue';
 import TroubleNote from '../components/TroubleNote.vue';
 import SearchBox from '../components/SearchBox.vue';
 import type { Hit, Step } from '../lib/api.ts';
-import { count } from '../lib/words.ts';
 import { from, local, open, routeLink, skip, to } from '../state/address.ts';
-import { hops, names, problem, searching, steps } from '../state/atlas.ts';
+import { hops, names, problem, searching, steps, words } from '../state/atlas.ts';
 
 const boxes = computed(() =>
   (
     [
-      ['from', 'From', from.value],
-      ['to', 'To', to.value],
+      ['from', words.value.route.from, from.value],
+      ['to', words.value.route.to, to.value],
     ] as const
   ).map(([side, label, id]) => ({ side, label, name: names.get(id) ?? '' })),
 );
@@ -35,14 +34,14 @@ const stops = computed<Step[]>(() =>
         <SearchBox
           :id="`box-${b.side}`"
           :name="b.name"
-          :placeholder="b.name || 'Type a name'"
+          :placeholder="b.name || words.route.type"
           artists-only
           :to="(h) => pickLink(b.side, h)"
-          none="Nobody by that name in the atlas."
+          :none="words.route.nobody"
           @pick="(h) => names.set(Number(h.id), h.name)"
         />
       </div>
-      <button class="swap" aria-label="Swap the two names" @click="open(routeLink(to, from))">
+      <button class="swap" :aria-label="words.route.swap" @click="open(routeLink(to, from))">
         <svg
           width="24"
           height="24"
@@ -57,24 +56,20 @@ const stops = computed<Step[]>(() =>
           <path d="M3 7h15M14 3l4 4-4 4M19 15H4M8 11l-4 4 4 4" />
         </svg>
       </button>
-      <b class="total" aria-hidden="true">{{ found ? count(hops.length, 'step') : '' }}</b>
+      <b class="total" aria-hidden="true">{{ found ? words.route.steps(hops.length) : '' }}</b>
     </div>
     <div class="say" aria-live="polite">
-      <p v-if="searching">Winding the tape…</p>
+      <p v-if="searching">{{ words.route.searching }}</p>
       <TroubleNote v-else-if="problem" :text="problem" />
-      <p v-else-if="!from || !to || from === to">Pick two different names to see how they connect.</p>
+      <p v-else-if="!from || !to || from === to">{{ words.route.pick }}</p>
       <template v-else-if="steps && !steps.length">
-        <h2>No route yet</h2>
+        <h2>{{ words.route.none }}</h2>
         <p>
-          {{
-            skip
-              ? 'Without compilations, these two never meet. Untick “Skip compilations” to look again.'
-              : 'Nothing in the atlas links these two.'
-          }}
+          {{ skip ? words.route.noneSkipping : words.route.noneAtAll }}
         </p>
       </template>
       <h2 v-else-if="found" class="unseen">
-        {{ stops[0]!.name }} to {{ stops.at(-1)!.name }} in {{ count(hops.length, 'step') }}
+        {{ words.route.found(stops[0]!.name, stops.at(-1)!.name, words.route.steps(hops.length)) }}
       </h2>
     </div>
     <RouteTape
@@ -85,10 +80,9 @@ const stops = computed<Step[]>(() =>
     />
   </div>
   <label class="check"
-    ><input type="checkbox" :checked="skip" @change="open(routeLink(from, to, !skip))" />Skip compilations, so routes
-    run through people</label
+    ><input type="checkbox" :checked="skip" @change="open(routeLink(from, to, !skip))" />{{ words.route.skip }}</label
   >
-  <a v-if="found" class="wonder" :href="local('/how-it-was-built')">How does this search work?</a>
+  <a v-if="found" class="wonder" :href="local('/how-it-was-built')">{{ words.route.wonder }}</a>
 </template>
 
 <style>

@@ -7,7 +7,7 @@ import TagLinks from '../components/TagLinks.vue';
 import type { Credit, ReleaseDetail } from '../lib/api.ts';
 import { editions, linkRoles, listen, medium, roles, songs, twins } from '../lib/credits.ts';
 import { titleSize } from '../lib/words.ts';
-import { graph, key } from '../state/atlas.ts';
+import { graph, key, words } from '../state/atlas.ts';
 import { local } from '../state/address.ts';
 
 const props = defineProps<{ release: ReleaseDetail }>();
@@ -64,48 +64,50 @@ const listening = computed(() =>
         <p>
           {{ [release.country, release.formats.join(' + ')].filter(Boolean).join(' · ') }}<br />
           <template v-for="(l, i) in release.labels" :key="i"
-            >{{ i ? ', ' : 'Label: ' }}<a v-if="l.id" :href="local(`/label/${l.id}`)">{{ l.name }}</a
+            >{{ i ? ', ' : words.record.label }}<a v-if="l.id" :href="local(`/label/${l.id}`)">{{ l.name }}</a
             ><template v-else>{{ l.name }}</template
             >{{ l.catalogNumber === 'none' ? '' : ` ${l.catalogNumber}` }}</template
           >
-          <template v-if="release.studios.length"><br />Recorded at: </template>
+          <template v-if="release.studios.length"><br />{{ words.record.recordedAt }}</template>
           <template v-for="(s, i) in release.studios" :key="s.id"
             >{{ i ? ', ' : '' }}<a v-if="s.records > 1" :href="local(`/studio/${s.id}`)">{{ s.name }}</a
             ><template v-else>{{ s.name }}</template></template
           >
         </p>
-        <nav class="row" aria-label="Listen">
-          <a v-for="s in listening" :key="s.name" class="go" :href="s.url" target="_blank" rel="noopener"
-            >Search on {{ s.name }}</a
-          >
+        <nav class="row" :aria-label="words.listen">
+          <a v-for="s in listening" :key="s.name" class="go" :href="s.url" target="_blank" rel="noopener">{{
+            words.searchOn(s.name)
+          }}</a>
           <button v-if="songCount" class="go" @click="table?.go()">
-            See {{ songCount === 1 ? 'the song' : `${songCount} songs` }}
+            {{ words.record.see(songCount) }}
           </button>
         </nav>
-        <TagLinks aria-label="Genres and styles" :genres="release.genres" :styles="release.styles" />
+        <TagLinks :aria-label="words.record.tags" :genres="release.genres" :styles="release.styles" />
         <p>
-          <a :href="`https://www.discogs.com/release/${release.id}`" target="_blank" rel="noopener">Open on Discogs</a>
+          <a :href="`https://www.discogs.com/release/${release.id}`" target="_blank" rel="noopener">{{
+            words.discogs
+          }}</a>
         </p>
       </section>
       <section class="credited">
-        <h2>On this {{ release.year }} {{ medium(release.formats) }}</h2>
+        <h2>{{ words.record.onThis(medium(release.formats), release.year) }}</h2>
         <ul v-if="people.length">
           <li v-for="c in people" :key="c[0]!.artistId ?? c[0]!.name">
             <a v-if="c[0]!.artistId" :href="local(`/artist/${c[0]!.artistId}`)">{{ c[0]!.name }}</a><b v-else>{{
               c[0]!.name
             }}</b>
             <CreditMarks :unverified="c.every((x) => !x.verified)" :twin="doubles.get(c[0]!.artistId ?? 0)" />
-            <span class="small">{{ roles(c) }}</span>
+            <span class="small">{{ roles(c, words) }}</span>
           </li>
         </ul>
-        <p v-else>Discogs lists no credits for this version.</p>
+        <p v-else>{{ words.record.none }}</p>
         <template v-if="elsewhere.length">
-          <h2>Only credited on other versions</h2>
+          <h2>{{ words.record.elsewhere }}</h2>
           <ul>
             <li v-for="p in elsewhere" :key="p.id">
               <a :href="local(`/artist/${p.id}`)">{{ p.name }}</a>
               <CreditMarks :unverified="!p.link.verified" :twin="doubles.get(p.id)" />
-              <span class="small">{{ linkRoles(p.link) }}</span>
+              <span class="small">{{ linkRoles(p.link, Infinity, words) }}</span>
             </li>
           </ul>
         </template>
