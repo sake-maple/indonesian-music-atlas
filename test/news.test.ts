@@ -98,6 +98,36 @@ test('the opening page gets the counts and a record from each of the latest deca
   );
 });
 
+test('loud records are marked, and are only shown first when there is nothing else', () => {
+  const loud = (a: Album): Album => ({ ...a, styles: ['Punk', 'Goregrind'] }),
+    before = [album(1980, [1], [2]), album(1981, [2], [3]), album(1982, [4], [2])];
+  const fresh = [loud(album(2026, [1], [3])), loud(album(2026, [5])), loud(album(2026, [6])), album(2025, [6])];
+  const found = news(before, [...fresh, album(1999, [1], [4])]);
+  assert.deepEqual(
+    found.records.map((r) => [r.year, !!r.loud]),
+    [
+      [2026, true],
+      [2026, true],
+      [2026, true],
+      [2025, false],
+      [1999, false],
+    ],
+  );
+  assert.deepEqual(
+    found.acts.map((a) => [a.id, !!a.loud]),
+    [
+      [5, true],
+      [6, false], // one of its two records isn't
+    ],
+  );
+  assert.deepEqual([pairs(found), found.pairCount], [[[1, 4, 1]], 2]);
+  assert.deepEqual(pairs(news(before, fresh)), [[1, 3, 1]]);
+  assert.deepEqual(
+    tease(found).tapes.map((t) => t.year),
+    [2025, 1999],
+  );
+});
+
 test('in a month with many records, one cassette stands for several', () => {
   assert.deepEqual([1, 60, 61, 120, 121, 503, 601].map(perCassette), [1, 1, 2, 2, 5, 10, 20]);
 });

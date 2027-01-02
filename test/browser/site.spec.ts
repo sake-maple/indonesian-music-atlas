@@ -197,6 +197,14 @@ test('a record leads to the studio it was recorded at, with the other records fr
   await expect(page.getByRole('link', { name: 'Pendulum Studios, Jakarta' })).toBeVisible();
 });
 
+test('search finds a studio', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('combobox').first().fill('pendulum');
+  await page.getByRole('option', { name: /Pendulum Studios, Jakarta.*studio/i }).click();
+  await expect(page).toHaveURL('/studio/669254');
+  await expect(page.getByRole('heading', { level: 2, name: 'Pendulum Studios, Jakarta' })).toBeVisible();
+});
+
 test('a record shows who came in with each later edition', async ({ page }) => {
   await page.goto('/release/17374660'); // Badai Pasti Berlalu
   const edition = (year: string) => page.locator('.editions ol > li').filter({ hasText: year });
@@ -377,6 +385,18 @@ test('the opening page shows what came out on the date where the visitor is, and
   await page.getByRole('link', { name: 'Today' }).click();
   await expect(page.locator('.wall').getByRole('link', { name: 'Katakan' })).toBeVisible();
   await context.close();
+});
+
+test('on a phone, what is new and the day are one short row each', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.clock.setFixedTime(new Date('2027-12-10T12:00:00Z')); // the test data has records of this day
+  await page.goto('/');
+  const strips = page.locator('.strip');
+  await expect(strips).toHaveCount(2);
+  for (const strip of await strips.all()) {
+    expect((await strip.boundingBox())!.height).toBeLessThan(110);
+    await expect(strip.getByRole('link')).toHaveCount(1);
+  }
 });
 
 test('the opening page does not wait for the day, and does without it', async ({ page }) => {

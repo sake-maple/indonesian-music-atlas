@@ -24,7 +24,11 @@ const tapes = computed(() => found.value?.records.filter((r) => found.value!.pic
     <div>
       <h2>On this day</h2>
       <p>
-        {{ found ? `${count(found.records.length, 'record')} came out on ${dayName(today)}.` : `${dayName(today)}.` }}
+        <template v-if="found"
+          >{{ count(found.records.length, 'record') }} <span class="more">came out</span> on
+          {{ dayName(today) }}</template
+        ><template v-else>{{ dayName(today) }}</template
+        ><span class="more">.</span>
       </p>
     </div>
     <ul v-if="found">

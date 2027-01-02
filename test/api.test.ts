@@ -69,7 +69,7 @@ test('search finds partial, misspelled and alias names', async () => {
   assert.deepEqual(await names('Budi Narotama'), ['artist 2 Budi Narottama']);
   assert.deepEqual(await names('Citra Lama'), ['artist 3 Citra']);
   assert.deepEqual(await names('Boedi'), ['artist 2 Budi Narottama']);
-  assert.deepEqual(await names('Satu'), ['release 1 Satu']);
+  assert.deepEqual(await names('Satu'), ['release 1 Satu', 'studio 5 Studio Satu']);
   assert.equal((await names('a'))[0], 'artist 1 Ana');
   for (const q of ['Lima', 'Various', '%', "'"]) assert.deepEqual(await names(q), [], q);
 });
@@ -386,6 +386,12 @@ test('search says what each result is, and can leave out everything but artists'
   const kinds = async (q: string) => (await get(`/search?${q}`)).body.results.map((r: any) => `${r.kind} ${r.name}`);
   assert.deepEqual(await kinds('q=rekaman'), ['label Rekaman']);
   assert.deepEqual(await kinds('q=punk'), ['style Punk']);
+  const [studio] = (await get('/search?q=studio%20satu')).body.results;
+  assert.deepEqual(
+    [studio.type, studio.id, studio.name, studio.kind, studio.records],
+    ['studio', 5, 'Studio Satu', 'studio', 2],
+  );
+  assert.deepEqual(await kinds('q=studio&artistsOnly=true'), []);
   assert.deepEqual([await kinds('q=self-released'), await kinds('q=punk&artistsOnly=true')], [[], []]);
   assert.deepEqual(
     [(await kinds('q=ana'))[0], (await kinds('q=citra'))[0], (await kinds('q=dewi'))[0]],

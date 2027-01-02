@@ -38,11 +38,11 @@ Discogs has records and tracks, but no songs. A title alone doesn't tell: of two
 
 Only about one release in fifteen says on Discogs where it was recorded, and famous acts do no better: none of the 170 records by Koes Plus does. A page to browse studios would look complete and not be. So a record names its studio, which leads to the other records made there, and that page says that more are missing. A studio with one record has no link, because its page would only lead back.
 
-**The cost:** you only find a studio through a record. A studio that has several profiles on Discogs, such as Musica, has several pages.
+**The cost:** you only find a studio through a record or by its name in search. A studio that has several profiles on Discogs, such as Musica, has several pages.
 
 ### New means new on Discogs
 
-"New this month" compares two monthly data releases ([`src/news.ts`](../src/news.ts)). Most of what arrives is decades old, so the page says so and shows the age of everything first. A further edition of a known record isn't a new record, and compilations make no new connections, because the people on them often never met.
+"New this month" compares two monthly data releases ([`src/news.ts`](../src/news.ts)). Most of what arrives is decades old, so the page says so and shows the age of everything first. A further edition of a known record isn't a new record, and compilations make no new connections, because the people on them often never met. In January 2027, two records in three were noise or goregrind, so those wait behind "Show all".
 
 **The cost:** a duplicate that somebody adds to Discogs, or an act whose profile now says it is Indonesian, also counts as new.
 

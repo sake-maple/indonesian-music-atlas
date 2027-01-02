@@ -11,13 +11,15 @@ defineProps<{ news: Teaser }>();
     <div>
       <h2>New this month</h2>
       <p>
-        {{ count(news.records, 'record') }} and {{ count(news.acts, 'act') }} joined the atlas in
-        {{ monthName(news.month)
-        }}{{
-          news.recent < news.records
-            ? `. Only ${news.recent} came out in ${Number(news.month.slice(0, 4)) - 1} or ${news.month.slice(0, 4)}.`
-            : '.'
-        }}
+        {{ count(news.records, 'record') }} and {{ count(news.acts, 'act') }}
+        <span class="more"
+          >joined the atlas in {{ monthName(news.month)
+          }}{{
+            news.recent < news.records
+              ? `. Only ${news.recent} came out in ${Number(news.month.slice(0, 4)) - 1} or ${news.month.slice(0, 4)}.`
+              : '.'
+          }}</span
+        >
       </p>
     </div>
     <ul>
@@ -36,9 +38,11 @@ defineProps<{ news: Teaser }>();
 .strip {
   --c: #1c1358;
   display: grid;
-  gap: 16px;
-  margin-top: 20px;
-  padding: 18px 16px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  margin-top: 12px;
+  padding: 12px 12px 12px 16px;
   border-radius: 6px;
   background: var(--hot);
   color: #1c1358;
@@ -46,13 +50,13 @@ defineProps<{ news: Teaser }>();
 
 .panel .strip h2 {
   margin: 0;
-  font-size: 46px;
-  line-height: 0.92;
+  font-size: 30px;
+  line-height: 1;
 }
 
 .panel .strip p {
-  margin: 6px 0 0;
-  font-size: 17px;
+  margin: 2px 0 0;
+  font-size: 15px;
 }
 
 .strip ul {
@@ -60,6 +64,7 @@ defineProps<{ news: Teaser }>();
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
+  align-items: start;
   margin: 0;
   padding: 0;
 }
@@ -98,32 +103,35 @@ defineProps<{ news: Teaser }>();
   }
 }
 
+/* On a phone a strip is one row, so that the decades are not far down. */
+@media (max-width: 859.9px) {
+  .strip :is(ul, .more) {
+    display: none;
+  }
+}
+
 @media (min-width: 860px) {
   .strip {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) auto;
     gap: 32px;
-    align-items: center;
+    margin-top: 20px;
     padding: 24px 28px;
   }
 
   .panel .strip h2 {
     font-size: 60px;
+    line-height: 0.92;
   }
 
-  .strip ul {
-    align-items: start;
+  .panel .strip p {
+    margin-top: 6px;
+    font-size: 17px;
   }
 }
 
 @media (min-width: 1100px) {
   .strip ul {
     grid-template-columns: repeat(5, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 359.9px) {
-  .strip .tape {
-    font-size: 19px;
   }
 }
 </style>

@@ -77,7 +77,7 @@ addEventListener('click', (e) => {
   open(a.pathname);
 });
 export const link = (n: { type: string; id: number | string }) =>
-  `/${n.type === 'record' ? 'release' : ['release', 'label', 'song'].includes(n.type) ? n.type : 'artist'}/${n.id}`;
+  `/${n.type === 'record' ? 'release' : ['release', 'label', 'studio', 'song'].includes(n.type) ? n.type : 'artist'}/${n.id}`;
 export const tagLink = (kind: 'genre' | 'style', name: string) => `/${kind}/${encodeURIComponent(name)}`;
 export const routeLink = (a: number, b: number, skipping = skip.value) => `/route/${a}/${b}${skipping ? '' : '/all'}`;
 /** The last route, or God Bless to White Shoes And The Couples Company. */
