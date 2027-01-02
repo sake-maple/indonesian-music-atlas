@@ -2,6 +2,7 @@
 // Plays back how Connect found one route, a round at a time.
 import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue';
 import { dots, placer, ROUNDS, STOPS } from '../map/rounds.ts';
+import { words } from '../state/atlas.ts';
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const LAST = ROUNDS.length;
@@ -33,7 +34,9 @@ const stops = computed(() =>
 );
 const line = computed(() => stops.value.map((s) => `${s.x},${s.y}`).join(' '));
 const text = computed(() =>
-  round.value ? `Round ${round.value}. ${ROUNDS[round.value - 1]!.text}` : 'Two ends, and nothing read yet.',
+  round.value
+    ? words.value.builtPage.round(round.value, words.value.builtPage.rounds[round.value - 1]!)
+    : words.value.builtPage.nothing,
 );
 
 let timer = 0;
@@ -85,12 +88,7 @@ onBeforeUnmount(() => {
 <template>
   <div class="hunt" :class="{ met: round === LAST }">
     <div ref="stage" class="stage">
-      <svg
-        v-if="width"
-        :viewBox="`0 0 ${width} ${height}`"
-        role="img"
-        aria-label="Dots spread out from both bands, round by round, until both sides reach Superdigi. The route: God Bless, Eet Sjahranie, Superdigi, Fariz RM, Album Vakansi, White Shoes And The Couples Company."
-      >
+      <svg v-if="width" :viewBox="`0 0 ${width} ${height}`" role="img" :aria-label="words.builtPage.picture">
         <g v-for="(f, i) in found" :key="i" class="found" :class="[`end-${ROUNDS[i]!.end}`, { off: i >= round }]">
           <circle v-for="(d, j) in f.list" :key="j" :cx="d.x" :cy="d.y" :r="f.r" />
         </g>
@@ -98,21 +96,21 @@ onBeforeUnmount(() => {
         <g v-for="s in stops" :key="s.along" class="stopped" :class="[`end-${s.end}`, { off: s.round > round }]">
           <circle :cx="s.x" :cy="s.y" :r="s.r" />
           <text
-            v-for="(words, i) in s.name"
+            v-for="(part, i) in s.name"
             :key="i"
             :x="s.label.x"
             :y="s.label.y + i * 20"
             :text-anchor="s.label.anchor"
           >
-            {{ words }}
+            {{ part }}
           </text>
         </g>
       </svg>
     </div>
     <p class="told" :aria-live="playing ? 'off' : 'polite'">{{ text }}</p>
     <div class="row">
-      <button class="go" @click="next">{{ round === LAST ? 'Start again' : 'Next round' }}</button>
-      <button class="go quiet" @click="play">{{ playing ? 'Pause' : 'Play it all' }}</button>
+      <button class="go" @click="next">{{ round === LAST ? words.builtPage.restart : words.builtPage.next }}</button>
+      <button class="go quiet" @click="play">{{ playing ? words.builtPage.pause : words.builtPage.play }}</button>
     </div>
   </div>
 </template>

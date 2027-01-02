@@ -2,19 +2,15 @@
 import { computed, useTemplateRef } from 'vue';
 import type { ReleaseDetail } from '../lib/api.ts';
 import type { songs } from '../lib/credits.ts';
-import { count } from '../lib/words.ts';
 import NameLinks from './NameLinks.vue';
+import { local } from '../state/address.ts';
+import { words } from '../state/atlas.ts';
 
 /** pages: the lines that have a page of their own, because several acts recorded the song. */
 const props = defineProps<{ songs: ReturnType<typeof songs>; pages: ReleaseDetail['songPages'] }>();
 const pageOf = computed(() => new Map(props.pages.map((p) => [p.line, p])));
 const columns = computed(() =>
-  (
-    [
-      ['Sings', 'sings'],
-      ['Writes', 'writes'],
-    ] as const
-  ).filter(([, list]) => props.songs.some((s) => s[list].length)),
+  (['sings', 'writes'] as const).filter((list) => props.songs.some((s) => s[list].length)),
 );
 const title = useTemplateRef('title');
 defineExpose({
@@ -26,12 +22,12 @@ defineExpose({
 </script>
 
 <template>
-  <h2 id="songs" ref="title" tabindex="-1">Songs</h2>
+  <h2 id="songs" ref="title" tabindex="-1">{{ words.record.songs }}</h2>
   <table class="songs" aria-labelledby="songs">
     <thead v-if="columns.length">
       <tr>
-        <th scope="col">Song</th>
-        <th v-for="[name] in columns" :key="name" scope="col">{{ name }}</th>
+        <th scope="col">{{ words.record.song }}</th>
+        <th v-for="list in columns" :key="list" scope="col">{{ words.record[list] }}</th>
       </tr>
     </thead>
     <tbody>
@@ -39,19 +35,19 @@ defineExpose({
         <th v-if="s.heading" class="part" scope="rowgroup" :colspan="1 + columns.length">{{ s.title }}</th>
         <template v-else>
           <th scope="row">
-            <small v-if="s.position">{{ s.position }}</small> {{ s.title || 'Untitled' }}
+            <small v-if="s.position">{{ s.position }}</small> {{ s.title || words.record.untitled }}
             <div v-if="s.by.length" class="small"><NameLinks :list="s.by" /></div>
-            <a v-if="pageOf.get(i)" class="many" :href="`/song/${pageOf.get(i)!.id}`"
-              >{{ count(pageOf.get(i)!.acts, 'act') }}<span class="did"> recorded it</span
+            <a v-if="pageOf.get(i)" class="many" :href="local(`/song/${pageOf.get(i)!.id}`)"
+              >{{ words.acts(pageOf.get(i)!.acts) }}<span class="did">{{ ` ${words.record.recorded}` }}</span
               ><span class="unseen">: {{ s.title }}</span></a
             >
           </th>
-          <td v-for="[name, list] in columns" :key="name"><NameLinks :list="s[list]" /></td>
+          <td v-for="list in columns" :key="list"><NameLinks :list="s[list]" /></td>
         </template>
       </tr>
     </tbody>
   </table>
-  <p v-if="columns.length" class="small">An empty space means Discogs names nobody for that song.</p>
+  <p v-if="columns.length" class="small">{{ words.record.empty }}</p>
 </template>
 
 <style>

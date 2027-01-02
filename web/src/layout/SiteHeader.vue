@@ -2,7 +2,9 @@
 import SearchBox from '../components/SearchBox.vue';
 import SurpriseButton from '../components/SurpriseButton.vue';
 import type { Hit } from '../lib/api.ts';
-import { at, connecting, connectLink, link, tagLink, telling } from '../state/address.ts';
+import { at, connecting, connectLink, link, local, tagLink, telling } from '../state/address.ts';
+import { words } from '../state/atlas.ts';
+import LanguageSwitch from './LanguageSwitch.vue';
 
 const hitLink = (h: Hit) => (h.type === 'genre' || h.type === 'style' ? tagLink(h.type, h.name) : link(h));
 </script>
@@ -11,28 +13,30 @@ const hitLink = (h: Hit) => (h.type === 'genre' || h.type === 'style' ? tagLink(
   <header>
     <div class="brand">
       <h1>Indonesian Music Atlas</h1>
-      <a class="by" href="/about">Made by 「ＲＩＣＫ」</a>
+      <a class="by" :href="local('/about')">Made by 「ＲＩＣＫ」</a>
+      <LanguageSwitch />
     </div>
     <div class="find" role="search">
-      <SearchBox
-        :to="hitLink"
-        none="Nothing by that name in the atlas."
-        aria-label="Find a band, record, person, label, studio or style"
-        placeholder="Find a band, record or person"
-      />
+      <SearchBox :to="hitLink" :none="words.nothing" :aria-label="words.findAll" :placeholder="words.find" />
       <SurpriseButton />
     </div>
-    <nav class="nav" aria-label="Main">
+    <nav class="nav" :aria-label="words.main">
       <a
-        href="/"
+        :href="local('/')"
         :aria-current="
           connecting || telling || ['map', 'about', 'how-it-was-built'].includes(at.page) ? undefined : 'page'
         "
-        ><span>Explore</span></a
+        ><span>{{ words.explore }}</span></a
       >
-      <a :href="connectLink" :aria-current="connecting ? 'page' : undefined"><span>Connect</span></a>
-      <a href="/stories" :aria-current="telling ? 'page' : undefined"><span>Stories</span></a>
-      <a href="/map" :aria-current="at.page === 'map' ? 'page' : undefined"><span>Whole map</span></a>
+      <a :href="connectLink" :aria-current="connecting ? 'page' : undefined"
+        ><span>{{ words.connect }}</span></a
+      >
+      <a :href="local('/stories')" :aria-current="telling ? 'page' : undefined"
+        ><span>{{ words.stories }}</span></a
+      >
+      <a :href="local('/map')" :aria-current="at.page === 'map' ? 'page' : undefined"
+        ><span>{{ words.map }}</span></a
+      >
     </nav>
   </header>
 </template>
@@ -45,14 +49,15 @@ header {
 }
 
 .brand {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0 12px;
+  display: grid;
+  grid-template: 'name languages' auto 'by languages' auto / 1fr auto;
+  align-items: center;
+  justify-items: start;
+  column-gap: 12px;
 }
 
 h1 {
+  grid-area: name;
   font-size: clamp(26px, 7.7vw, 31px);
   white-space: nowrap;
 }
@@ -70,10 +75,15 @@ h1 {
 }
 
 .by {
+  grid-area: by;
+  padding: 4px 0;
   font-size: 12.5px;
   font-weight: 700;
-  padding: 5px 0;
   white-space: nowrap;
+}
+
+.languages {
+  grid-area: languages;
 }
 
 /* The tabs stand on the card, like the ones on a cassette's inlay. */
@@ -150,8 +160,8 @@ h1 {
   }
 
   .brand {
-    justify-content: flex-start;
-    gap: 0 14px;
+    grid-template: 'name by' auto 'name languages' auto / auto auto;
+    column-gap: 14px;
   }
 
   h1 {
@@ -159,7 +169,9 @@ h1 {
   }
 
   .by {
+    padding: 0 0 3px;
     font-size: 14px;
+    line-height: 1.3;
   }
 
   /* As wide as the panel below. */
@@ -184,7 +196,7 @@ h1 {
   }
 
   .brand {
-    display: grid;
+    grid-template: 'name name' auto 'by languages' auto / 1fr auto;
     padding-bottom: 8px;
   }
 

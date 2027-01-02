@@ -16,9 +16,10 @@ import {
   type Start,
   type Step,
 } from '../lib/api.ts';
-import { dayTitle, todayHere } from '../lib/day.ts';
-import { keys, stories } from '../lib/stories.ts';
-import { newsTitle } from '../lib/words.ts';
+import { WORDS } from '../lib/language.ts';
+import { todayHere } from '../lib/day.ts';
+import { keys, stories, told } from '../lib/stories.ts';
+
 import { buildGraph, type Edge, type Graph } from '../map/graph.ts';
 import { at, PAGES } from './address.ts';
 
@@ -50,6 +51,8 @@ export const names = reactive(
 
 /** The address of the page on the screen. It changes with the data, so the old page stays until the next one is ready. */
 export const opened = shallowRef(at.value);
+/** Every word on the page, in the language of its address. */
+export const words = computed(() => WORDS[opened.value.lang]);
 /** Every page but the whole map takes the full width. */
 export const full = computed(() => opened.value.page !== 'map' || !!problem.value);
 const storyAt = ({ page, name }: typeof at.value) =>
@@ -60,23 +63,25 @@ export const chosen = computed(() =>
   opened.value.page === 'map' && opened.value.id ? whole.value?.acts.find((a) => a[0] === opened.value.id) : undefined,
 );
 export const title = computed(() => {
-  const ends = steps.value?.length ? `${steps.value[0]!.name} to ${steps.value.at(-1)!.name}` : 'Connect';
+  const w = words.value,
+    { name, id, page } = opened.value;
+  const ends = steps.value?.length ? w.routeTitle(steps.value[0]!.name, steps.value.at(-1)!.name) : w.connect;
   const fixed: Record<string, string> = {
     route: ends,
-    map: chosen.value ? `${chosen.value[1]} on the map` : 'Whole map',
-    duplicates: 'Possible duplicates',
-    new: news.value ? newsTitle(opened.value.name && news.value.month) : '',
-    'on-this-day': day.value ? dayTitle(opened.value.name && day.value.day) : '',
-    about: 'About',
-    'how-it-was-built': 'How it was built',
-    stories: 'Stories',
+    map: chosen.value ? w.mapTitle(chosen.value[1]) : w.map,
+    duplicates: w.duplicates,
+    new: news.value ? w.newsTitle(name && news.value.month) : '',
+    'on-this-day': day.value ? w.dayTitle(name && day.value.day) : '',
+    about: w.about,
+    'how-it-was-built': w.built,
+    stories: w.stories,
   };
   return (
     artist.value?.name ??
     release.value?.title ??
     song.value?.title ??
-    group.value?.name ??
-    story.value?.title ??
+    (group.value && page === 'era' ? (id ? w.decade(id) : w.yearUnknown) : group.value?.name) ??
+    (story.value && told(story.value, w.lang).title) ??
     (problem.value ? undefined : Object.hasOwn(fixed, at.value.page) ? fixed[at.value.page] : undefined)
   );
 });

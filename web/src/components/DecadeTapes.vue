@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { count } from '../lib/words.ts';
-import { at } from '../state/address.ts';
-import { start } from '../state/atlas.ts';
+import { at, local } from '../state/address.ts';
+import { start, words } from '../state/atlas.ts';
 
 /** The fuller the left reel, the more records. The size of its tape, not its width, follows the count. */
 const tapes = computed(() => {
@@ -11,25 +10,25 @@ const tapes = computed(() => {
   return decades.map(({ decade, records }) => ({
     decade,
     records,
-    name: decade ? `${decade}s` : 'No year',
+    name: decade ? words.value.decade(decade) : words.value.noYearShort,
     full: records / most,
   }));
 });
 </script>
 
 <template>
-  <nav class="shelf" aria-label="Records by decade">
+  <nav class="shelf" :aria-label="words.byDecade">
     <a
       v-for="t in tapes"
       :key="t.name"
-      :href="`/era/${t.decade ?? 'unknown'}`"
+      :href="local(`/era/${t.decade ?? 'unknown'}`)"
       :aria-current="at.page === 'era' && (at.id || null) === t.decade ? 'page' : undefined"
-      :aria-label="`${t.decade ? t.name : 'Year unknown'}, ${count(t.records, 'record')}`"
+      :aria-label="`${t.decade ? t.name : words.yearUnknown}, ${words.records(t.records)}`"
       :style="{ '--full': Math.sqrt(t.full), '--rest': Math.sqrt(1 - t.full) }"
     >
       <span
         ><b>{{ t.name }}</b
-        >{{ t.records.toLocaleString('en') }}</span
+        >{{ words.number(t.records) }}</span
       >
       <i></i><i></i>
     </a>
@@ -132,6 +131,31 @@ const tapes = computed(() => {
 @media (min-width: 1240px) {
   .shelf {
     grid-template-columns: repeat(12, 1fr);
+  }
+}
+/* "1970-an" needs more room than "1970s". */
+.shelf:lang(id) b {
+  font-size: 18px;
+}
+
+@media (min-width: 360px) and (max-width: 859.9px) {
+  .shelf:lang(id) {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+@media (min-width: 1240px) {
+  .shelf:lang(id) {
+    grid-template-columns: repeat(6, 1fr);
+  }
+
+  .shelf:lang(id) a {
+    aspect-ratio: 2;
+    padding: 5% 6% 7%;
+  }
+
+  .shelf:lang(id) b {
+    font-size: 26px;
   }
 }
 </style>

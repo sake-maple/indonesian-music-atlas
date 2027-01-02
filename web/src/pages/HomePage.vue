@@ -1,45 +1,49 @@
 <script setup lang="ts">
+import { computed } from 'vue';
 import DayStrip from '../components/DayStrip.vue';
 import DecadeTapes from '../components/DecadeTapes.vue';
 import NewStrip from '../components/NewStrip.vue';
 import SongList from '../components/SongList.vue';
 import StoryInlay from '../components/StoryInlay.vue';
 import TagLinks from '../components/TagLinks.vue';
-import { connectLink } from '../state/address.ts';
-import { opener, openerGraph, start } from '../state/atlas.ts';
+import { connectLink, local } from '../state/address.ts';
+import { told } from '../lib/stories.ts';
+import { opener, openerGraph, start, words } from '../state/atlas.ts';
+
+const tale = computed(() => told(opener, words.value.lang));
 </script>
 
 <template>
-  <StoryInlay :title="opener.title" :graph="openerGraph!">
-    <p>{{ opener.summary }}</p>
+  <StoryInlay :title="tale.title" :graph="openerGraph!">
+    <p>{{ tale.summary }}</p>
     <div class="row">
-      <a class="go" :href="`/story/${opener.slug}`">Read the story</a>
-      <a class="go alt" :href="connectLink">Connect two acts</a>
+      <a class="go" :href="local(`/story/${opener.slug}`)">{{ words.readStory }}</a>
+      <a class="go alt" :href="connectLink">{{ words.connectTwo }}</a>
     </div>
-    <p class="what">See who played on whose record, who was in which band, and how one act leads to another.</p>
+    <p class="what">{{ words.what }}</p>
   </StoryInlay>
   <NewStrip v-if="start!.news" :news="start!.news" />
   <DayStrip />
-  <h2>Pull out a decade</h2>
-  <p>The fuller the left reel, the more records.</p>
+  <h2>{{ words.decades }}</h2>
+  <p>{{ words.decadesHow }}</p>
   <DecadeTapes />
   <template v-if="start!.songs.length">
-    <h2>The most recorded songs</h2>
-    <p>The longer the tape, the more acts recorded it.</p>
+    <h2>{{ words.songs }}</h2>
+    <p>{{ words.songsHow }}</p>
     <SongList :songs="start!.songs" />
   </template>
   <div class="ways">
     <section>
-      <h2>Browse by genre</h2>
-      <TagLinks aria-label="Genres" :genres="start!.genres" />
+      <h2>{{ words.byGenre }}</h2>
+      <TagLinks :aria-label="words.genres" :genres="start!.genres" />
     </section>
     <section>
-      <h2>Start with an act</h2>
-      <p>For each decade, the acts on the most compilations.</p>
+      <h2>{{ words.starts }}</h2>
+      <p>{{ words.startsHow }}</p>
       <div class="list">
-        <a v-for="s in start!.starts" :key="s.id" :href="`/artist/${s.id}`"
+        <a v-for="s in start!.starts" :key="s.id" :href="local(`/artist/${s.id}`)"
           ><div>{{ s.name }}</div>
-          <span>{{ s.decade }}s</span></a
+          <span>{{ words.decade(s.decade) }}</span></a
         >
       </div>
     </section>

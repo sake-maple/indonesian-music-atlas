@@ -2,7 +2,9 @@
 // Picks a day of the year. Not the browser's own date field, because that one also wants a year.
 import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui';
 import { computed, ref, watch } from 'vue';
-import { dayName, daysOf, monthOnly, todayHere } from '../lib/day.ts';
+import { daysOf, todayHere } from '../lib/day.ts';
+import { local } from '../state/address.ts';
+import { words } from '../state/atlas.ts';
 
 const props = defineProps<{ day: string }>();
 const open = ref(false),
@@ -14,20 +16,32 @@ const today = todayHere();
 
 <template>
   <PopoverRoot v-model:open="open">
-    <PopoverTrigger class="go">Pick a date</PopoverTrigger>
+    <PopoverTrigger class="go">{{ words.date.pick }}</PopoverTrigger>
     <PopoverPortal>
-      <PopoverContent class="calendar" aria-label="Pick a date" align="start" :side-offset="8" :collision-padding="12">
-        <div class="months" role="group" aria-label="Month">
-          <button v-for="m in 12" :key="m" :aria-label="monthOnly(m)" :aria-pressed="m === month" @click="month = m">
-            {{ monthOnly(m).slice(0, 3) }}
+      <PopoverContent
+        class="calendar"
+        :aria-label="words.date.pick"
+        align="start"
+        :side-offset="8"
+        :collision-padding="12"
+      >
+        <div class="months" role="group" :aria-label="words.date.month">
+          <button
+            v-for="m in 12"
+            :key="m"
+            :aria-label="words.date.monthName(m)"
+            :aria-pressed="m === month"
+            @click="month = m"
+          >
+            {{ words.date.monthName(m).slice(0, 3) }}
           </button>
         </div>
         <div class="dates">
           <a
             v-for="d in days"
             :key="d"
-            :href="`/on-this-day/${d}`"
-            :aria-label="dayName(d)"
+            :href="local(`/on-this-day/${d}`)"
+            :aria-label="words.day(d)"
             :aria-current="d === day ? 'page' : undefined"
             :class="{ now: d === today }"
             @click="open = false"

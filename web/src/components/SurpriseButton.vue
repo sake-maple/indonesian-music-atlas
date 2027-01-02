@@ -1,10 +1,11 @@
 <script setup lang="ts">
+import { words } from '../state/atlas.ts';
 import { choosing, surprise } from '../state/surprise.ts';
 </script>
 
 <template>
-  <button class="surprise" :class="{ choosing }" title="Open a random act, record or song" @click="surprise">
-    <i></i><span>Surprise me</span>
+  <button class="surprise" :class="{ choosing }" :title="words.surpriseMore" @click="surprise">
+    <i></i><span>{{ words.surprise }}</span>
   </button>
 </template>
 

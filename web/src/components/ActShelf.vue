@@ -1,10 +1,11 @@
 <script setup lang="ts">
 // Acts as cassettes on a shelf, with an arc between two that are linked. On a small screen they lie on their side.
 import { computed, ref } from 'vue';
-import { count } from '../lib/words.ts';
 import { shelf } from '../map/shelf.ts';
 import type { Graph } from '../map/graph.ts';
 import { wide } from '../state/screen.ts';
+import { local } from '../state/address.ts';
+import { words } from '../state/atlas.ts';
 
 const props = defineProps<{ acts: { id: number; name: string; records: number }[]; graph: Graph }>();
 const all = computed(() => shelf(props.acts, props.graph.edges));
@@ -58,9 +59,9 @@ const paths = computed(() =>
         :style="{ '--i': i, flexGrow: t.size }"
       >
         <a
-          :href="`/artist/${t.id}`"
+          :href="local(`/artist/${t.id}`)"
           :title="t.name"
-          :aria-label="`${t.name}, ${count(t.records, 'record')}`"
+          :aria-label="`${t.name}, ${words.records(t.records)}`"
           @pointerenter="
             (e) => {
               if (e.pointerType === 'mouse') over = i;

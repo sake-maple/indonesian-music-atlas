@@ -4,6 +4,7 @@ import { computed, nextTick, ref, useTemplateRef, watch } from 'vue';
 import type { Hit } from '../lib/api.ts';
 import { aside, facts } from '../lib/credits.ts';
 import { open } from '../state/address.ts';
+import { words } from '../state/atlas.ts';
 import { useSearch } from '../state/search.ts';
 
 defineOptions({ inheritAttrs: false }); // they belong on the input
@@ -83,11 +84,11 @@ function pick(hit: Hit) {
         @select="pick(h)"
       >
         <span class="what"
-          >{{ h.name }}<small v-if="aside(h)">{{ aside(h) }}</small></span
-        ><span class="kind">{{ facts(h) }}</span>
+          >{{ h.name }}<small v-if="aside(h, words)">{{ aside(h, words) }}</small></span
+        ><span class="kind">{{ facts(h, words) }}</span>
       </ComboboxItem>
       <div v-if="failed" class="row" role="alert">
-        Search isn't answering. <button class="go alt" @mousedown.prevent @click="search()">Try again</button>
+        {{ words.searchDown }} <button class="go alt" @mousedown.prevent @click="search()">{{ words.again }}</button>
       </div>
       <p v-else-if="!found?.length" role="status">{{ none }}</p>
       <p v-if="note && !failed">{{ note }}</p>

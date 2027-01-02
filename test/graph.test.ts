@@ -8,7 +8,9 @@ import { shelf } from '../web/src/map/shelf.ts';
 import { buildGraph } from '../web/src/map/graph.ts';
 import type { Credit } from '../web/src/lib/api.ts';
 import { editions, hop, linkRoles, listen, medium, part, roles, songs, twins } from '../web/src/lib/credits.ts';
+import { indonesian } from '../web/src/lib/indonesian.ts';
 import { keys, parts, stories } from '../web/src/lib/stories.ts';
+import { WORDS } from '../web/src/lib/language.ts';
 
 test('a part of the atlas becomes nodes and links', () => {
   const g = buildGraph({
@@ -58,8 +60,10 @@ test('every story reads as text with links, and fits in one chart', () => {
   assert.equal(new Set(stories.map((s) => s.slug)).size, stories.length);
   for (const s of stories) {
     assert.ok(keys(s).length > 1 && keys(s).length <= 30, s.slug);
+    assert.deepEqual(keys(s.id).sort(), keys(s).sort(), `${s.slug} has other links in Indonesian`);
+    assert.equal(s.id.text.length, s.text.length, s.slug);
     assert.doesNotMatch(
-      s.text
+      [...s.text, ...s.id.text]
         .flatMap(parts)
         .map((p) => p.text)
         .join(''),
@@ -123,6 +127,19 @@ test('a route reads as one sentence in both directions', () => {
     ['Leader', 'Remastered By', 'Concept By'].map((role) => hop(link({ roles: [role] }), true)),
     ['led the band on', 'did the remastering on', 'is credited with concept on'],
   );
+  assert.deepEqual(
+    [true, false].map((way) =>
+      hop(link({ roles: ['Composed By', 'Vocals', 'Electric Guitar', 'Bass'] }), way, WORDS.id),
+    ),
+    [
+      'menulis musik, bernyanyi, serta bermain gitar elektrik dan bas di',
+      'dengan kredit musik, vokal, gitar elektrik, dan bas untuk',
+    ],
+  );
+  assert.equal(
+    hop(link({ roles: ['Backing Vocals', 'Mixed By'] }), true, WORDS.id),
+    'mengisi vokal latar dan mengerjakan mixing di',
+  );
 });
 
 test('roles read as words, with what matters most first', () => {
@@ -141,6 +158,16 @@ test('roles read as words, with what matters most first', () => {
     'Track A1, track B2, guitar (Solo)',
   );
   assert.equal(roles(['1', '2', '3', '4'].map((t) => credit('track', null, t))), 'Several tracks');
+  assert.equal(
+    roles(
+      [
+        credit('track', null, 'A1'),
+        ...['Electric Guitar', 'Backing Vocals', 'Mixed By', 'Rebab'].map((r) => credit('credit', r)),
+      ],
+      indonesian,
+    ),
+    'Lagu A1, gitar elektrik, vokal latar, mixing, rebab',
+  );
   const link = (more: object) => ({
     artistId: 1,
     albumId: 1,

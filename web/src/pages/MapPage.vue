@@ -2,9 +2,9 @@
 import { computed } from 'vue';
 import type { Whole } from '../../../src/whole.ts';
 import SearchBox from '../components/SearchBox.vue';
-import { count } from '../lib/words.ts';
 import { BIG, square } from '../map/whole.ts';
-import { chosen, pointed } from '../state/atlas.ts';
+import { chosen, pointed, words } from '../state/atlas.ts';
+import { local } from '../state/address.ts';
 
 const props = defineProps<{ whole: Whole }>();
 type Act = Whole['acts'][number];
@@ -24,57 +24,55 @@ const linked = computed(() => {
 });
 const lists = computed(() =>
   [
-    { name: 'Linked to', acts: linked.value.slice(0, MOST) },
-    { name: 'Index', acts: index.value },
+    { linked: true, acts: linked.value.slice(0, MOST) },
+    { linked: false, acts: index.value },
   ].filter((l) => l.acts.length),
 );
 </script>
 
 <template>
   <section class="index">
-    <label for="find-act">Find an act on the map</label>
+    <label for="find-act">{{ words.whole.find }}</label>
     <SearchBox
       id="find-act"
       :key="chosen?.[0]"
       :name="chosen?.[1]"
       artists-only
       :only="(h) => ids.has(Number(h.id))"
-      :to="(h) => `/map/${Number(h.id)}`"
-      none="No act by that name."
-      note="Only acts with a record of their own are on the map. Find everyone else in the search at the top."
-      placeholder="For example God Bless"
+      :to="(h) => local(`/map/${Number(h.id)}`)"
+      :none="words.whole.nobody"
+      :note="words.whole.note"
+      :placeholder="words.whole.example"
     />
     <template v-if="chosen">
       <h2>{{ chosen[1] }}</h2>
       <p>
-        <b>{{ at(chosen) }}</b> on the map · {{ count(chosen[2], 'record') }}
+        <b>{{ at(chosen) }}</b> {{ words.whole.on }} · {{ words.records(chosen[2]) }}
       </p>
       <div class="row">
-        <a class="go" :href="`/artist/${chosen[0]}`">Open {{ chosen[1] }}</a>
-        <a class="go alt" href="/map">Whole map</a>
+        <a class="go" :href="local(`/artist/${chosen[0]}`)">{{ words.whole.open(chosen[1]) }}</a>
+        <a class="go alt" :href="local('/map')">{{ words.map }}</a>
       </div>
-      <p v-if="!linked.length" class="small">Nothing links this act to another one yet.</p>
+      <p v-if="!linked.length" class="small">{{ words.whole.alone }}</p>
     </template>
     <template v-else>
-      <h2>{{ whole.acts.length.toLocaleString('en') }} acts</h2>
+      <h2>{{ words.acts(whole.acts.length) }}</h2>
       <p>
-        {{ whole.connected.toLocaleString('en') }} of them connect through the records and people they share. The outer
-        grooves are everyone else. A bigger dot is on more records. Zoom in for more names.
+        {{ words.whole.connected(words.number(whole.connected)) }}
       </p>
     </template>
-    <template v-for="l in lists" :key="l.name">
-      <h2>{{ l.name }}</h2>
-      <p v-if="l.name === 'Index'" class="small">
-        The {{ index.length }} acts on the most records, in orange on the map, and the square to look in.
+    <template v-for="l in lists" :key="`${l.linked}`">
+      <h2>{{ l.linked ? words.whole.linked : words.whole.index }}</h2>
+      <p v-if="!l.linked" class="small">
+        {{ words.whole.indexHow(index.length) }}
       </p>
       <p v-else class="small">
-        {{ linked.length > MOST ? `The ${MOST} on the most records, of ${linked.length}. ` : '' }}They share a record or
-        a person. The map draws only the strongest links.
+        {{ linked.length > MOST ? words.whole.most(MOST, linked.length) : '' }}{{ words.whole.linkedHow }}
       </p>
       <ul>
         <li v-for="a in l.acts" :key="a[0]">
           <a
-            :href="`/map/${a[0]}`"
+            :href="local(`/map/${a[0]}`)"
             @pointerenter="
               (e) => {
                 if (e.pointerType === 'mouse') pointed = a[0];

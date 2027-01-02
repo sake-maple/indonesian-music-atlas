@@ -4,7 +4,7 @@ import { computed } from 'vue';
 import type { Step } from '../lib/api.ts';
 import { hop } from '../lib/credits.ts';
 import { link } from '../state/address.ts';
-import type { Hop } from '../state/atlas.ts';
+import { words, type Hop } from '../state/atlas.ts';
 import CreditMarks from './CreditMarks.vue';
 
 /** Without hops there is no tape: only the two reels, which turn while the route is being looked for. */
@@ -39,7 +39,7 @@ const wide = computed(() => ({
       <i class="mark">{{ s.type === 'release' ? (s.year ?? '?') : '' }}</i>
       <span v-if="hops[i]" class="how"
         ><span
-          >{{ hop(hops[i]!.edge.link, hops[i]!.forward)
+          >{{ hop(hops[i]!.edge.link, hops[i]!.forward, words)
           }}<CreditMarks
             :unverified="hops[i]!.edge.link?.verified === false"
             :edition="hops[i]!.edge.link?.edition" /></span

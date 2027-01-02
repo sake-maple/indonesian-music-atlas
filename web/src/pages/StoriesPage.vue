@@ -1,36 +1,36 @@
 <script setup lang="ts">
 // One story, or the list of them.
 import StoryInlay from '../components/StoryInlay.vue';
-import { parts, stories } from '../lib/stories.ts';
-import { link } from '../state/address.ts';
-import { graph, story } from '../state/atlas.ts';
+import { parts, stories, told } from '../lib/stories.ts';
+import { link, local } from '../state/address.ts';
+import { graph, story, words } from '../state/atlas.ts';
 
 const known = (p: { type: string; id: number }) =>
   p.type === 'release' ? graph.value!.albumOf.has(p.id) : graph.value!.byKey.has(`a${p.id}`);
 </script>
 
 <template>
-  <StoryInlay v-if="story" :key="story.slug" class="tale" :title="story.title" :graph="graph!">
-    <p v-for="(text, i) in story.text" :key="i">
+  <StoryInlay v-if="story" :key="story.slug" class="tale" :title="told(story, words.lang).title" :graph="graph!">
+    <p v-for="(text, i) in told(story, words.lang).text" :key="i">
       <template v-for="(p, j) in parts(text)" :key="j"
         ><a v-if="p.id && known(p)" class="name" :href="link(p)">{{ p.text }}</a
         ><template v-else>{{ p.text }}</template></template
       >
     </p>
     <p v-if="story.song" class="row">
-      <a class="go" :href="link({ type: 'song', id: story.song })">Everyone who recorded it</a>
+      <a class="go" :href="link({ type: 'song', id: story.song })">{{ words.song.everyone }}</a>
     </p>
   </StoryInlay>
-  <h2 v-if="story">More stories</h2>
+  <h2 v-if="story">{{ words.tales.more }}</h2>
   <header v-else class="opening">
-    <h2>Stories</h2>
-    <p>Short tales of who worked with whom, each with a chart of the records and the people on them.</p>
+    <h2>{{ words.stories }}</h2>
+    <p>{{ words.tales.intro }}</p>
   </header>
   <ul class="tales">
     <li v-for="s in stories.filter((s) => s !== story)" :key="s.slug">
-      <a :href="`/story/${s.slug}`"
-        ><b>{{ s.title }}</b
-        ><span>{{ s.summary }}</span></a
+      <a :href="local(`/story/${s.slug}`)"
+        ><b>{{ told(s, words.lang).title }}</b
+        ><span>{{ told(s, words.lang).summary }}</span></a
       >
     </li>
   </ul>

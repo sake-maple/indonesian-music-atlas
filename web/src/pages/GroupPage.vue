@@ -5,9 +5,9 @@ import ActShelf from '../components/ActShelf.vue';
 import DecadeTapes from '../components/DecadeTapes.vue';
 import TagLinks from '../components/TagLinks.vue';
 import type { Group } from '../lib/api.ts';
-import { count } from '../lib/words.ts';
-import { graph, opened as at, start } from '../state/atlas.ts';
+import { graph, opened as at, start, title, words } from '../state/atlas.ts';
 import { huge, wide } from '../state/screen.ts';
+import { local } from '../state/address.ts';
 
 const props = defineProps<{ group: Group }>();
 const studio = computed(() => at.value.page === 'studio');
@@ -22,24 +22,16 @@ const linked = computed(() => {
 <template>
   <article :key="`${at.page}${group.name}`">
     <header class="opening">
-      <h2>{{ group.name }}</h2>
+      <h2>{{ title }}</h2>
       <p>
-        <b
-          >{{ count(group.records, 'record') }} in the atlas{{
-            at.page === 'era' && !at.id
-              ? ' without a year on Discogs'
-              : studio
-                ? group.records === 1
-                  ? ' was recorded here'
-                  : ' were recorded here'
-                : ''
-          }}.</b
-        >{{ ' ' }}
+        <b>{{
+          words.group.total(group.records, at.page === 'era' && !at.id ? 'undated' : studio ? 'studio' : '')
+        }}</b>{{ ' ' }}
         <template v-if="shelved.length">
-          {{ group.actCount > shelved.length ? `These are the ${shelved.length} acts with the most.` : '' }}
-          {{ wide && new Set(shelved.map((a) => a.records)).size > 1 ? 'A thicker cassette has more of them.' : '' }}
-          {{ linked.length ? 'An arc joins two acts that share a record or a person, in any year.' : '' }}
-          {{ linked.some((e) => !e.near) ? 'A dotted arc joins a band and its member.' : '' }}
+          {{ group.actCount > shelved.length ? words.group.most(shelved.length) : '' }}
+          {{ wide && new Set(shelved.map((a) => a.records)).size > 1 ? words.group.thick : '' }}
+          {{ linked.length ? words.group.arc : '' }}
+          {{ linked.some((e) => !e.near) ? words.group.dotted : '' }}
         </template>
         {{ ' '
         }}<a
@@ -47,45 +39,44 @@ const linked = computed(() => {
           :href="`https://www.discogs.com/label/${at.id}`"
           target="_blank"
           rel="noopener"
-          >Open on Discogs</a
+          >{{ words.discogs }}</a
         >
       </p>
     </header>
-    <TagLinks aria-label="Styles" :styles="group.styles" />
+    <TagLinks :aria-label="words.group.styles" :styles="group.styles" />
     <ActShelf v-if="shelved.length" :acts="shelved" :graph="graph!" />
     <p v-if="at.page === 'era' && at.id">
-      By the earliest year Discogs has for each record. Some may be reissues of older music.
+      {{ words.group.earliest }}
     </p>
-    <p v-if="studio">Most records on Discogs don't say where they were recorded, so there may be more.</p>
+    <p v-if="studio">{{ words.group.studio }}</p>
     <template v-if="at.page !== 'label' && !studio">
-      <h2>{{ at.page === 'era' ? 'Pull out another' : 'Pull out a decade' }}</h2>
+      <h2>{{ at.page === 'era' ? words.group.another : words.decades }}</h2>
       <DecadeTapes />
-      <h2>Browse by genre</h2>
-      <TagLinks aria-label="Genres" :genres="start!.genres" />
+      <h2>{{ words.byGenre }}</h2>
+      <TagLinks :aria-label="words.genres" :genres="start!.genres" />
     </template>
     <template v-if="more.length">
-      <h2>More acts</h2>
+      <h2>{{ words.group.more }}</h2>
       <div class="list many">
-        <a v-for="a in more" :key="a.id" :href="`/artist/${a.id}`"
+        <a v-for="a in more" :key="a.id" :href="local(`/artist/${a.id}`)"
           ><div>{{ a.name }}</div>
-          <span>{{ count(a.records, 'record') }}</span></a
+          <span>{{ words.records(a.records) }}</span></a
         >
       </div>
       <p v-if="group.actCount > group.acts.length">
-        With the shelf, these are the {{ group.acts.length }} acts with the most records, of
-        {{ group.actCount.toLocaleString('en') }}.
+        {{ words.group.shelf(group.acts.length, words.number(group.actCount)) }}
       </p>
     </template>
     <template v-if="group.listed.length">
-      <h2>{{ at.page === 'label' || studio ? 'Records' : 'Compilations' }}</h2>
+      <h2>{{ at.page === 'label' || studio ? words.group.records : words.group.compilations }}</h2>
       <div class="list many">
-        <a v-for="r in group.listed" :key="r.id" :href="`/release/${r.id}`"
+        <a v-for="r in group.listed" :key="r.id" :href="local(`/release/${r.id}`)"
           ><div>{{ r.title }}</div>
           <span>{{ r.year ?? '?' }}</span></a
         >
       </div>
       <p v-if="group.listedCount > group.listed.length">
-        The first {{ group.listed.length }} of {{ group.listedCount.toLocaleString('en') }}.
+        {{ words.group.first(group.listed.length, words.number(group.listedCount)) }}
       </p>
     </template>
   </article>

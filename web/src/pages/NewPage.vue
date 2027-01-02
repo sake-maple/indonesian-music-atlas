@@ -4,26 +4,28 @@ import { computed } from 'vue';
 import { isRecent, type NewPair, type NewRecord } from '../../../src/news.ts';
 import type { MonthNews } from '../lib/api.ts';
 import { hop } from '../lib/credits.ts';
-import { count, monthName } from '../lib/words.ts';
+
 import { byDecade, perCassette } from '../map/decades.ts';
 import { kept } from '../state/place.ts';
 import { wide } from '../state/screen.ts';
+import { local } from '../state/address.ts';
+import { words } from '../state/atlas.ts';
 
 const props = defineProps<{ news: MonthNews; heading: string }>();
 
 /** The colours of the cassettes are those of an act's page. */
 const KINDS = {
-  new: { name: 'By an act that is new here', look: 'main' },
-  known: { name: 'By an act that was here already', look: 'credit' },
-  various: { name: 'Compilations', look: 'track' },
-};
+  new: { name: 'byNew', look: 'main' },
+  known: { name: 'byKnown', look: 'credit' },
+  various: { name: 'compilations', look: 'track' },
+} as const;
 type Kind = NewRecord['kind'];
 /** What is chosen and unfolded, such as "new 2010 acts". Back finds it the same way. */
 const chosen = computed(() => new Set(kept.value.split(' ').filter(Boolean)));
 function toggle(word: string) {
-  const words = new Set(chosen.value);
-  if (!words.delete(word)) words.add(word);
-  kept.value = [...words].join(' ');
+  const picked = new Set(chosen.value);
+  if (!picked.delete(word)) picked.add(word);
+  kept.value = [...picked].join(' ');
 }
 const kinds = computed(() =>
   (Object.keys(KINDS) as Kind[])
@@ -32,11 +34,11 @@ const kinds = computed(() =>
 );
 const only = computed(() => kinds.value.find((k) => chosen.value.has(k.kind)));
 function pick(kind: Kind) {
-  const words = [...chosen.value].filter((w) => !(w in KINDS));
-  kept.value = (only.value?.kind === kind ? words : [...words, kind]).join(' ');
+  const picked = [...chosen.value].filter((w) => !(w in KINDS));
+  kept.value = (only.value?.kind === kind ? picked : [...picked, kind]).join(' ');
 }
 
-const label = (decade: number | null) => (decade ? `${decade}s` : 'No year');
+const label = (decade: number | null) => (decade ? words.value.decade(decade) : words.value.noYear);
 const decades = (records: NewRecord[]) =>
   byDecade(records.map((record) => ({ record, records: [record] }))).map((d) => ({
     decade: d.decade,
@@ -90,8 +92,8 @@ const shelves = computed(() => {
 const onShelves = computed(() => shelves.value.reduce((sum, s) => sum + s.length, 0));
 const how = (p: NewPair) =>
   p.main
-    ? 'Both have their name on'
-    : `${p.other.name} ${hop({ artistId: p.other.id, albumId: p.record.id, main: false, track: p.track, roles: p.roles, verified: true, edition: null }, true)}`;
+    ? words.value.news.both
+    : `${p.other.name} ${hop({ artistId: p.other.id, albumId: p.record.id, main: false, track: p.track, roles: p.roles, verified: true, edition: null }, true, words.value)}`;
 
 /** An address of its own would leave this page, so these are buttons. */
 function go(id: string) {
@@ -109,41 +111,35 @@ function goTo(decade: number | null) {
   <article :key="news.month">
     <div class="card arrivals">
       <section class="front">
-        <b class="year">{{ monthName(news.month) }}</b>
+        <b class="year">{{ words.month(news.month) }}</b>
         <h2>{{ heading }}</h2>
         <p>
-          <b>{{ count(news.records.length, 'record') }}</b> and <b>{{ count(news.acts.length, 'act') }}</b> joined the
-          atlas.
+          <b>{{ words.records(news.records.length) }}</b>{{ words.news.and }}<b>{{ words.acts(news.acts.length) }}</b
+          >{{ words.news.joined }}
           <template v-if="news.pairCount">
-            <b>{{ count(news.pairCount, 'pair') }}</b> of names {{ news.pairCount === 1 ? 'shares' : 'share' }} a record
-            for the first time.
+            <b>{{ words.news.pairs(news.pairCount) }}</b>{{ words.news.share(news.pairCount) }}
           </template>
         </p>
-        <p v-if="older > recent">Most of it isn’t brand new. Somebody has just added it to Discogs.</p>
+        <p v-if="older > recent">{{ words.news.older }}</p>
         <div class="row">
-          <button v-if="news.pairs.length" class="go" @click="go('pairs')">New connections</button>
-          <button v-if="news.acts.length" class="go" @click="go('acts')">New acts</button>
-          <button class="go" @click="go('records')">All records</button>
+          <button v-if="news.pairs.length" class="go" @click="go('pairs')">{{ words.news.connections }}</button>
+          <button v-if="news.acts.length" class="go" @click="go('acts')">{{ words.news.acts }}</button>
+          <button class="go" @click="go('records')">{{ words.news.all }}</button>
         </div>
         <p v-if="news.editions" class="aside">
-          {{ count(news.editions, 'record') }} that {{ news.editions === 1 ? 'was' : 'were' }} already here got another
-          edition.
+          {{ words.news.editions(news.editions) }}
         </p>
       </section>
       <section class="credited ages">
-        <h2>How old the new arrivals are</h2>
+        <h2>{{ words.news.ages }}</h2>
         <p>
-          {{
-            per === 1
-              ? 'One cassette is one record, in the decade it came out.'
-              : `One cassette is up to ${per} records, in the decade they came out.`
-          }}
+          {{ per === 1 ? words.news.one : words.news.upTo(per) }}
         </p>
         <ol class="pile">
           <li v-for="d in ages" :key="d.decade ?? 0">
             <button
               :disabled="!d.records"
-              :aria-label="`${label(d.decade)}, ${count(d.records, 'record')}`"
+              :aria-label="`${label(d.decade)}, ${words.records(d.records)}`"
               @click="goTo(d.decade)"
             >
               <span
@@ -154,56 +150,49 @@ function goTo(decade: number | null) {
             </button>
           </li>
         </ol>
-        <p v-if="recent" class="small key">
-          <i class="mini recent"></i>Came out in {{ thisYear - 1 }} or {{ thisYear }} ({{ recent }})
-        </p>
-        <p class="small key">
-          <i class="mini"></i>Older, and new here ({{ older }}){{ undated ? `, or without a year (${undated})` : '' }}
-        </p>
+        <p v-if="recent" class="small key"><i class="mini recent"></i>{{ words.news.recent(thisYear, recent) }}</p>
+        <p class="small key"><i class="mini"></i>{{ words.news.old(older, undated) }}</p>
       </section>
     </div>
 
     <template v-if="news.pairs.length">
-      <h2 id="pairs" tabindex="-1">New connections</h2>
-      <p>Names that had never shared a record in the atlas, until now.</p>
+      <h2 id="pairs" tabindex="-1">{{ words.news.connections }}</h2>
+      <p>{{ words.news.connectionsHow }}</p>
       <ul class="meets">
         <li v-for="p in news.pairs" :key="`${p.act.id}-${p.other.id}`">
           <div class="ends">
-            <a :href="`/artist/${p.act.id}`">{{ p.act.name }}</a>
-            <a :href="`/artist/${p.other.id}`">{{ p.other.name }}</a>
+            <a :href="local(`/artist/${p.act.id}`)">{{ p.act.name }}</a>
+            <a :href="local(`/artist/${p.other.id}`)">{{ p.other.name }}</a>
           </div>
           <div class="way" :class="{ none: p.between === null }" aria-hidden="true">
-            Before
+            {{ words.news.before }}
             <span
-              ><template v-if="p.between === null">no route</template><i v-for="n in p.between ?? 0" v-else :key="n"></i
+              ><template v-if="p.between === null">{{ words.news.noRoute }}</template
+              ><i v-for="n in p.between ?? 0" v-else :key="n"></i
             ></span>
           </div>
           <div class="way now" aria-hidden="true">
-            Now <span><i class="mini recent"></i></span>
+            {{ words.news.now }} <span><i class="mini recent"></i></span>
           </div>
           <p>
-            {{ how(p) }} <a class="name" :href="`/release/${p.record.id}`">{{ p.record.title }}</a>{{
+            {{ how(p) }} <a class="name" :href="local(`/release/${p.record.id}`)">{{ p.record.title }}</a>{{
               p.record.year ? `, ${p.record.year}` : ''
             }}.
           </p>
           <p class="small">
-            {{
-              p.between === null
-                ? 'Nothing linked these two before.'
-                : `It used to take ${p.between === 1 ? 'one name' : `${p.between} names`} in between.`
-            }}
+            {{ p.between === null ? words.news.nothing : words.news.between(p.between) }}
           </p>
         </li>
       </ul>
     </template>
 
     <template v-if="news.acts.length">
-      <h2 id="acts" tabindex="-1">New acts</h2>
-      <p>{{ count(news.acts.length, 'act') }} with a first record in the atlas, and the year of that record.</p>
+      <h2 id="acts" tabindex="-1">{{ words.news.acts }}</h2>
+      <p>{{ words.news.actsHow(news.acts.length) }}</p>
       <div v-for="(acts, s) in shelves" :key="s" class="rack debuts" :style="{ '--n': acts.length }">
         <ol>
           <li v-for="(a, i) in acts" :key="a.id" :style="{ '--i': i }">
-            <a :href="`/artist/${a.id}`" :title="a.name"
+            <a :href="local(`/artist/${a.id}`)" :title="a.name"
               ><b>{{ a.name }}</b
               ><span>{{ a.year ?? '?' }}</span></a
             >
@@ -211,15 +200,19 @@ function goTo(decade: number | null) {
         </ol>
       </div>
       <button v-if="onShelves < news.acts.length" class="all" @click="toggle('acts')">
-        Show all {{ news.acts.length }}
+        {{ words.news.showAll(news.acts.length) }}
       </button>
     </template>
 
     <section class="credited wall every">
       <h2 id="records" tabindex="-1" aria-live="polite">
-        {{ only ? `${only.records} of ` : '' }}{{ count(news.records.length, 'new record') }}
+        {{
+          only
+            ? words.showing(only.records, words.news.records(news.records.length))
+            : words.news.records(news.records.length)
+        }}
       </h2>
-      <div v-if="kinds.length > 1" class="kinds" role="group" aria-label="Show only">
+      <div v-if="kinds.length > 1" class="kinds" role="group" :aria-label="words.only">
         <button
           v-for="k in kinds"
           :key="k.kind"
@@ -227,14 +220,14 @@ function goTo(decade: number | null) {
           :aria-pressed="only?.kind === k.kind"
           @click="pick(k.kind)"
         >
-          <i></i>{{ k.name }} <b>{{ k.records }}</b>
+          <i></i>{{ words.news[k.name] }} <b>{{ k.records }}</b>
         </button>
       </div>
       <template v-for="d in walls" :key="d.decade ?? 0">
         <h3 :id="`in-${d.decade}`" tabindex="-1">{{ label(d.decade) }}</h3>
         <ol>
           <li v-for="(r, i) in d.records" :key="r.id" :class="KINDS[r.kind].look" :style="{ '--i': Math.min(i, 24) }">
-            <a :href="`/release/${r.id}`"
+            <a :href="local(`/release/${r.id}`)"
               ><i class="tape">{{ r.year ?? '?' }}</i
               >{{ r.title }}</a
             >
@@ -242,39 +235,26 @@ function goTo(decade: number | null) {
           </li>
         </ol>
         <button v-if="d.records.length < d.total" class="all" @click="toggle(String(d.decade))">
-          Show all {{ d.total }}
+          {{ words.news.showAll(d.total) }}
         </button>
       </template>
     </section>
 
     <template v-if="news.months.length > 1">
-      <h2>Other months</h2>
-      <nav class="tags" aria-label="Months">
+      <h2>{{ words.news.others }}</h2>
+      <nav class="tags" :aria-label="words.news.months">
         <a
           v-for="(m, i) in news.months"
           :key="m"
-          :href="i ? `/new/${m}` : '/new'"
+          :href="local(i ? `/new/${m}` : '/new')"
           :aria-current="m === news.month ? 'page' : undefined"
-          >{{ monthName(m) }}</a
+          >{{ words.month(m) }}</a
         >
       </nav>
     </template>
     <details class="how">
-      <summary>How this list is made</summary>
-      <p>
-        Once a month the atlas reads all of Discogs again and compares it with the data before. A record is new here
-        when it wasn’t there last time. Usually somebody has just added it to Discogs. That says nothing about when it
-        came out.
-      </p>
-      <p>
-        Noise, goregrind and grindcore are often most of a month, because those scenes put everything on Discogs. So
-        that they don’t hide the rest, they only show under “Show all”. Every count includes them.
-      </p>
-      <p>
-        Connections leave out compilations and later editions, because people on those often didn’t work together. They
-        do include songwriters, also when somebody else recorded their song. “Before” is the shortest way between two
-        names in the earlier data, through records and bands.
-      </p>
+      <summary>{{ words.howMade }}</summary>
+      <p v-for="text in words.news.how" :key="text">{{ text }}</p>
     </details>
   </article>
 </template>
