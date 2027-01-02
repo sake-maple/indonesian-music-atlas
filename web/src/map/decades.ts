@@ -12,3 +12,8 @@ export function byDecade<T extends { records: { year: number | null }[] }>(
   const rest = acts.filter((a) => decade(a) === null);
   return rest.length ? [...found, { decade: null, acts: rest }] : found;
 }
+
+/** How many records one cassette in a heap stands for: 1, 2, 5, 10, 20 and so on, so that the highest heap has 60 at most. */
+export function perCassette(highest: number): number {
+  for (let ten = 1; ; ten *= 10) for (const n of [ten, ten * 2, ten * 5]) if (highest <= n * 60) return n;
+}

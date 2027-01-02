@@ -5,7 +5,7 @@ import { isRecent, type NewPair, type NewRecord } from '../../../src/news.ts';
 import type { MonthNews } from '../lib/api.ts';
 import { hop } from '../lib/credits.ts';
 import { count, monthName } from '../lib/words.ts';
-import { byDecade } from '../map/decades.ts';
+import { byDecade, perCassette } from '../map/decades.ts';
 import { kept } from '../state/place.ts';
 import { wide } from '../state/screen.ts';
 
@@ -49,6 +49,13 @@ const ages = computed(() =>
     recent: d.records.filter((r) => isRecent(r.year, props.news.month)).length,
   })),
 );
+const per = computed(() => perCassette(Math.max(...ages.value.map((d) => d.records))));
+/** The cassettes in a heap, with the recent ones on top. */
+const heap = (d: { records: number; recent: number }) => {
+  const all = Math.ceil(d.records / per.value);
+  const old = all - Math.ceil(d.recent / per.value);
+  return Array.from({ length: all }, (_, i) => i >= old);
+};
 const recent = computed(() => ages.value.reduce((sum, d) => sum + d.recent, 0));
 const undated = computed(() => ages.value.find((d) => !d.decade)?.records ?? 0);
 const older = computed(() => props.news.records.length - recent.value - undated.value);
@@ -107,10 +114,7 @@ function goTo(decade: number | null) {
             for the first time.
           </template>
         </p>
-        <p v-if="older > recent">
-          Most of it isn’t new music. Somebody has just added it to Discogs, from a cassette or record on their own
-          shelf.
-        </p>
+        <p v-if="older > recent">Most of it isn’t brand new. Somebody has just added it to Discogs.</p>
         <div class="row">
           <button v-if="news.pairs.length" class="go" @click="go('pairs')">New connections</button>
           <button v-if="news.acts.length" class="go" @click="go('acts')">New acts</button>
@@ -123,7 +127,13 @@ function goTo(decade: number | null) {
       </section>
       <section class="credited ages">
         <h2>How old the new arrivals are</h2>
-        <p>One cassette is one record, in the decade it came out.</p>
+        <p>
+          {{
+            per === 1
+              ? 'One cassette is one record, in the decade it came out.'
+              : `One cassette is up to ${per} records, in the decade they came out.`
+          }}
+        </p>
         <ol class="pile">
           <li v-for="d in ages" :key="d.decade ?? 0">
             <button
@@ -132,7 +142,7 @@ function goTo(decade: number | null) {
               @click="goTo(d.decade)"
             >
               <span
-                ><i v-for="n in d.records" :key="n" class="mini" :class="{ recent: n > d.records - d.recent }"></i
+                ><i v-for="(fresh, i) in heap(d)" :key="i" class="mini" :class="{ recent: fresh }"></i
                 ><em v-if="d.records">{{ d.records }}</em></span
               >
               <b>{{ d.decade ? `’${String(d.decade).slice(2)}` : '?' }}</b>
@@ -408,8 +418,9 @@ function goTo(decade: number | null) {
 
 .ends {
   display: flex;
+  flex-wrap: wrap; /* two long names go below each other */
   justify-content: space-between;
-  gap: 20px;
+  gap: 2px 20px;
   font: 900 27px/1 var(--big);
 }
 
@@ -419,6 +430,7 @@ function goTo(decade: number | null) {
 }
 
 .ends a + a {
+  margin-left: auto;
   text-align: right;
 }
 
